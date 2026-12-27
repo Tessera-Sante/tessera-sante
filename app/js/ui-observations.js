@@ -231,8 +231,8 @@
     var TIERS = '[information concernant un tiers, non communiquée]', entete = ['Date', 'Nature', 'Auteur', 'Contenu', 'Suite'];
     // Écartés pour erreur de patient : ils concernent quelqu'un d'autre
     return O.dePatient(etat, pt.id).filter(function (x) { return !x.ecartee; }).map(function (x) {
-      var tiers = x.conf && x.conf.tiers;
-      return { libelle: 'Observation médicale du ' + lib(x.heure), entete: entete, cellules: [x.heure.replace('T', ' '), x.nature, qui(x), tiers ? TIERS : x.texte, x.rectificatifs.map(function (y) { return 'Rectificatif : ' + (tiers ? TIERS : y.texte); }).join(' | ')] };
+      var exclu = x.conf && x.conf.tiers ? TIERS : TC.cache(x.conf, x) ? T.RESERVE : '';
+      return { libelle: 'Observation médicale du ' + lib(x.heure), entete: entete, cellules: [x.heure.replace('T', ' '), x.nature, qui(x), exclu || x.texte, x.rectificatifs.map(function (y) { return 'Rectificatif : ' + (exclu || y.texte); }).join(' | ')] };
     }).concat((etat.somatique[pt.id] || []).map(function (x) {
       return { libelle: 'Repères somatiques du ' + RX.quand(x.le), entete: entete, cellules: [T.local(new Date(x.le).getTime()).replace('T', ' '), 'Repères somatiques', qui(x), [x.antecedents && 'Antécédents : ' + x.antecedents, x.avis && 'Avis spécialisés : ' + x.avis].filter(Boolean).join(' | '), x.reevaluation ? 'Réévaluation le ' + fr(x.reevaluation) : ''] };
     }), O.bonsDe(etat, pt.id).filter(function (b) { return !b.annulation || b.annulation.motif !== O.PATIENT; }).map(function (b) {

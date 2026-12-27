@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.170.1', date: '2026-12-27', lignes: [
+      { roles: ['IDE', 'AS', 'CADRE', 'MEDECIN'], module: 'secours', fonction: 'secours-dpi', texte: 'Reprise après une panne du DPI : un texte « réservé au pôle » n’est plus montré aux agents des autres pôles. La ligne indique qu’un agent du pôle doit la ressaisir.' },
+      { roles: ['CADRE'], module: 'transmissions', fonction: 'transmissions', texte: 'Droit d’accès du patient : si vous n’êtes pas du pôle, l’export signale le texte réservé sans le montrer. Demandez-le à un agent du pôle avant de remettre le document.' }
+    ] },
     { version: '0.170.0', date: '2026-12-27', lignes: [
       { roles: ['IDE', 'AS', 'SECRETAIRE', 'CADRE'], module: 'apprentissage', onglet: 'formation', texte: 'Nouvelle fenêtre « Se former » : des exercices guidés sur l’isolement et la contention, dans les vrais écrans, avec des patients fictifs. Deux niveaux, à votre rythme.' },
       { roles: ['CADRE', 'CADRE_SUP'], module: 'apprentissage', onglet: 'suivi', fonction: 'suivi-apprentissage', texte: '« Se former », Suivi de l’équipe : les niveaux réussis par les agents de vos services, avec leur date. Vous pouvez noter ceux que vous avez vérifiés.' }

@@ -170,6 +170,12 @@
     var p = (M.poles(config) || []).filter(function (x) { return x.code === origine.pole; })[0], ok = p ? p.services : [origine.service];
     return !(services || []).some(function (s) { return s === origine.service || ok.indexOf(s) >= 0; });
   }
+  /**
+   * Texte réservé remplacé hors du module (reprise après un incident, droit d'accès). `masquer(conf, origine)` dit si l'agent
+   * ne doit pas le lire ; sans cette fonction, tout texte réservé au pôle est masqué.
+   */
+  var RESERVE = '[Réservé au pôle : texte à demander à un agent du pôle]';
+  function aMasquer(masquer, conf, origine) { return !!(conf && conf.pole) && (typeof masquer !== 'function' || !!masquer(conf, origine)); }
   /** Un rectificatif suit les restrictions de la transmission qu'il corrige : son texte peut reprendre n'importe quel champ. */
   function confRectificatif(t) { var l = Object.keys(t.conf).map(function (k) { return t.conf[k]; }).concat(t.suites.map(function (x) { return x.conf || {}; })); return { tiers: l.some(function (x) { return x.tiers; }), pole: l.some(function (x) { return x.pole; }) }; }
   /** Non lue par l'agent : ni la sienne, ni dans ses lectures, et plus récente que la durée réglée. Une suite ou un rectificatif d'un autre la rend à relire. */
@@ -232,7 +238,10 @@
     return Object.keys((st && st.transmissions) || {}).map(function (k) { return st.transmissions[k]; }).filter(function (t) { return !t.ecartee && t.lien && t.lien.type === 'evenement' && t.lien.id === id && t.lien.rx === occurrence; })
       .sort(function (a, b) { return a.patientId < b.patientId ? -1 : a.patientId > b.patientId ? 1 : a.heure < b.heure ? -1 : 1; });
   }
-  /** Ce qui a été saisi pendant un incident (module Secours) : `o` = { service, debut (heure locale), fin (date ISO ou '') }. */
+  /**
+   * Ce qui a été saisi pendant un incident (module Secours) : `o` = { service, debut (heure locale), fin (date ISO ou ''),
+   * masquer(conf, origine) }. `cache` : une partie du texte n'est pas montrée à cet agent, qui ne peut donc pas la ressaisir.
+   */
   function aReprendre(st, o) {
     var de = new Date(o.debut).toISOString(), a = o.fin || '9999', finLocale = o.fin ? local(new Date(o.fin).getTime()) : '9999', r = [];
     function dans(x) { return (x.le >= de && x.le <= a) || (x.heure && x.heure >= o.debut && x.heure <= finLocale); }
@@ -240,10 +249,11 @@
     Object.keys((st && st.transmissions) || {}).forEach(function (k) {
       var t = st.transmissions[k];
       if (t.service !== o.service || (t.ecartee && !(o.fin && t.rectificatifs.some(function (x) { return x.motif === PATIENT && x.le > o.fin; })))) return;
-      var complements = t.suites.concat(t.rectificatifs);
+      var complements = t.suites.concat(t.rectificatifs), cache = false;
+      function montrer(conf, origine, v) { if (!aMasquer(o.masquer, conf, origine)) return v; cache = true; return RESERVE; }
       if (!dans(t) && !complements.some(dans)) return;
       r.push({ id: 'tra:' + version(t), patientId: t.patientId, qui: 'soin', type: 'Transmission', groupe: false, libelle: t.cible + (t.ecartee ? ' (écartée depuis : erreur de patient)' : ''), heure: t.heure, le: t.le, par: t.par, nom: t.nom,
-        detail: CHAMPS.filter(function (c) { return t[c.code]; }).map(function (c) { return c.code.toUpperCase() + reserve(t, c.code) + ' : ' + t[c.code]; }).concat(t.suites.map(function (x) { return 'R complété' + (x.conf ? reserve({ conf: { r: x.conf } }, 'r') : '') + ' : ' + x.texte; }), t.rectificatifs.map(function (x) { return 'Rectificatif' + reserve({ conf: { x: confRectificatif(t) } }, 'x') + ' : ' + x.texte; })).join(' · ') });
+        detail: CHAMPS.filter(function (c) { return t[c.code]; }).map(function (c) { return c.code.toUpperCase() + reserve(t, c.code) + ' : ' + montrer(t.conf[c.code], t, t[c.code]); }).concat(t.suites.map(function (x) { return 'R complété' + (x.conf ? reserve({ conf: { r: x.conf } }, 'r') : '') + ' : ' + montrer(x.conf, x, x.texte); }), t.rectificatifs.map(function (x) { return 'Rectificatif' + reserve({ conf: { x: confRectificatif(t) } }, 'x') + ' : ' + montrer(confRectificatif(t), x, x.texte); })).join(' · '), cache: cache });
     });
     return r;
   }
@@ -284,10 +294,10 @@
       { nom: 'transmissions.evenement', version: 1, libelle: 'Transmission de groupe depuis un événement', niveau: 'clinique',
       champs: [{ cle: 'patients', libelle: 'Patients inscrits (identifiants)' }, { cle: 'evenement', libelle: 'Événement' }, { cle: 'occurrence', libelle: 'Date de l’événement' }, { cle: 'libelle', libelle: 'Intitulé, sans nom de patient' }, { cle: 'heure', libelle: 'Heure de fin' }] }],
     fournitures: [
-      { nom: 'transmissions.aReprendre', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Transmissions à reporter dans le DPI après un incident', champs: ['id', 'patientId', 'qui', 'type', 'groupe', 'libelle', 'detail', 'heure', 'le', 'par', 'nom'], lire: aReprendre }],
+      { nom: 'transmissions.aReprendre', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Transmissions à reporter dans le DPI après un incident', champs: ['id', 'patientId', 'qui', 'type', 'groupe', 'libelle', 'detail', 'heure', 'le', 'par', 'nom', 'cache'], lire: aReprendre }],
     besoins: [{ fourniture: 'prescriptions.deTransmission', version: 1, obligatoire: false }, { fourniture: 'prescriptions.soinsPropres', version: 1, obligatoire: false }, { fourniture: 'observations.deTransmission', version: 1, obligatoire: false }]
   };
   registre.declarer(contrat);
   return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, CIBLES: CIBLES, ACTIONS: ACTIONS, BON: BON, MOTIFS: MOTIFS, PATIENT: PATIENT, EQUIPES: EQUIPES, CHAMPS: CHAMPS, DEFAUT: DEFAUT, options: options, controlerReglage: controlerReglage, lireCibles: lireCibles, cleCible: cleCible, fonctionActive: fonctionActive,
-    equipe: equipe, depuisReleve: depuisReleve, reduire: reduire, dePatient: dePatient, cloture: cloture, reevaluation: reevaluation, cibles: cibles, masque: masque, confRectificatif: confRectificatif, version: version, nonLue: nonLue, liens: liens, deEvenement: deEvenement, lireActions: lireActions, texteActions: texteActions, aReprendre: aReprendre, controler: controler, local: local, texte: texte };
+    equipe: equipe, depuisReleve: depuisReleve, reduire: reduire, dePatient: dePatient, cloture: cloture, reevaluation: reevaluation, cibles: cibles, masque: masque, RESERVE: RESERVE, aMasquer: aMasquer, confRectificatif: confRectificatif, version: version, nonLue: nonLue, liens: liens, deEvenement: deEvenement, lireActions: lireActions, texteActions: texteActions, aReprendre: aReprendre, controler: controler, local: local, texte: texte };
 });

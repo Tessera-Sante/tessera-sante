@@ -405,9 +405,11 @@
     var TIERS = '[information concernant un tiers, non communiquée]', fr = function (v) { return lib(v); };
     // Écartée pour erreur de patient : elle concerne quelqu'un d'autre, elle n'est pas communiquée
     return T.dePatient(etat, pt.id).filter(function (t) { return !t.ecartee; }).map(function (t) {
-      function v(k) { return t[k] ? (t.conf[k] && t.conf[k].tiers ? TIERS : t[k]) : ''; }
+      // Texte réservé que l'agent qui exporte ne doit pas lire : l'export le signale, un agent du pôle le complète
+      function p(conf, origine, x) { return conf && conf.tiers ? TIERS : cache(conf, origine) ? T.RESERVE : x; }
+      function v(k) { return t[k] ? p(t.conf[k], t, t[k]) : ''; }
       return { libelle: 'Transmission du ' + fr(t.heure) + ' : ' + t.cible, entete: ['Date', 'Cible', 'Donnée liée', 'Données', 'Actions', 'Résultats', 'Rectificatifs'],
-        cellules: [t.heure.replace('T', ' '), t.cible, t.lien ? t.lien.libelle : '', v('d'), v('a'), [v('r')].concat(t.suites.map(function (x) { return fr(x.heure) + ' : ' + (x.conf && x.conf.tiers ? TIERS : x.texte); })).filter(Boolean).join(' | '), t.rectificatifs.map(function (x) { return T.confRectificatif(t).tiers ? TIERS : (x.motif ? x.motif + ' : ' : '') + x.texte; }).join(' | ')] };
+        cellules: [t.heure.replace('T', ' '), t.cible, t.lien ? t.lien.libelle : '', v('d'), v('a'), [v('r')].concat(t.suites.map(function (x) { return fr(x.heure) + ' : ' + p(x.conf, x, x.texte); })).filter(Boolean).join(' | '), t.rectificatifs.map(function (x) { return p(T.confRectificatif(t), x, (x.motif ? x.motif + ' : ' : '') + x.texte); }).join(' | ')] };
     });
   }
   var LIB = { TRANSMISSION: 'Transmission ciblée', TRANSMISSION_SUITE: 'Transmission complétée', TRANSMISSION_RECTIFICATIF: 'Transmission rectifiée', TRANSMISSION_CIBLE: 'Cible close ou rouverte', TRANSMISSION_EPINGLE: 'Transmission épinglée' };
@@ -433,5 +435,5 @@
       action: function (e) { return LIB[e.type] || e.type; }, libelleType: function (t) { return LIB[t] || t; }
     }
   });
-  U.transmissionsCiblees = { sectionEvenement: sectionEvenement, reperes: reperes, repere: repere, boutonLien: boutonLien, origine: origine, champConf: champConf, noteConf: noteConf, champListe: champListe, zone: zone, contenu: contenu, reserves: reserves };
+  U.transmissionsCiblees = { sectionEvenement: sectionEvenement, reperes: reperes, repere: repere, boutonLien: boutonLien, origine: origine, champConf: champConf, noteConf: noteConf, champListe: champListe, zone: zone, contenu: contenu, reserves: reserves, cache: cache };
 })();

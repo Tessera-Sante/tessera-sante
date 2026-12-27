@@ -97,6 +97,12 @@ test('Réglages : service, sinon établissement, sinon proposés ; onglets des b
   assert.equal(cadre({}, { U1: { bons: false } }, { services: ['U1'] }), true); assert.equal(cadre({}, { '*': { bons: false } }, { services: ['U1'] }), false);
 });
 
+test('Secours : observation réservée au pôle non montrée hors du pôle', () => {
+  const st = O.reduire([obs(T1, { texte: 'Texte sensible (fictif)', conf: { pole: true } })]), o = { service: 'U1', debut: '2026-12-22T09:00', fin: '' };
+  const x = O.aReprendre(st, o)[0], y = O.aReprendre(st, Object.assign({ masquer: () => false }, o))[0];
+  assert.doesNotMatch(x.detail, /sensible/); assert.equal(x.cache, true); assert.match(y.detail, /Texte sensible/); assert.equal(y.cache, false);
+});
+
 test('Transmissions et secours : bon rattaché à sa transmission sans son contenu ; reprise dans le DPI', () => {
   const b = bon(T1, { transmission: 'TC1' }), st = O.reduire([obs(T1, { conf: { tiers: true } }), b, sur(b, '2026-12-22T11:00', 'med', 'BON_SOMATIQUE_CONCLUSION', { texte: 'RAS (fictif)' }), obs('2026-12-20T10:00', { id: 'O0' })]);
   assert.deepEqual(SIC.modules.lire('observations.deTransmission', st, { transmissions: ['TC1'] }).map((x) => Object.assign({}, x)), [{ id: 'B1', transmission: 'TC1', motif: 'Malaise', delai: 'Dans la journée', statut: 'Conclu' }]);
