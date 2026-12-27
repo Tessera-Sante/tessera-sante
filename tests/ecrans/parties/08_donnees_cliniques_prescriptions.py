@@ -6,11 +6,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from commun import *
 
 with parcours() as (a, ctx, nav):
-    # DIAGNOSTIC PROVISOIRE (PR 93), à retirer : ordre d'arrivée de quatre téléchargements lancés ensemble
-    import collections; ordres = collections.Counter(); q = nav.new_page(); q.goto(ARGS.url); lot = []; q.on('download', lambda d: lot.append(d.suggested_filename[0])); fin = time.time() + 75
-    while time.time() < fin:
-        lot.clear(); q.evaluate("() => { for (let i = 0; i < 4; i++) SIC.ui.telechargerOctets(i + '.txt', new Uint8Array(300), 'text/plain'); }"); q.wait_for_timeout(350); ordres[''.join(lot)] += 1
-    print('DIAGNOSTIC ordres', dict(ordres), flush=True); q.close()
     # Données cliniques du séjour : feuille de staff clinique, dépendance, séjour précédent, notes (phase 5, 15 novembre 2026)
     for _ in range(3): a.keyboard.press('Escape'); time.sleep(0.3)
     fenetre(a, 'Données cliniques')
@@ -284,6 +279,15 @@ with parcours() as (a, ctx, nav):
     tdim = telechargements(a, dim.get_by_role('button', name='Enregistrer les fichiers').click, ['_sequences_', '_isolement-contention_', '_RPS-', '_FICHCOMP-'])
     verifier(len(tdim) >= 3 and 'Diagnostic principal' in tdim[0] and 'F311' in tdim[0] and 'ALPHA' not in tdim[0] and 'Type de mesure' in tdim[1], 'fichier : deux tableaux, sans nom')
     verifier(len(tdim) >= 3 and tdim[2].startswith('999999999999999999P12') and all((len(x) - 154) % 8 == 0 for x in tdim[2].splitlines()), 'fichier : séquences complètes au format officiel')
+    # DIAGNOSTIC PROVISOIRE (PR 93), à retirer : délai d'arrivée des fichiers après le vrai bouton
+    tps = []; vus = lambda d: tps.append(round(time.time() - t0, 2)); a.on('download', vus); bilan = []
+    for _ in range(25):
+        a.get_by_role('button', name='Préparer le fichier').click(); time.sleep(0.4); tps.clear(); t0 = time.time()
+        dim.get_by_role('button', name='Enregistrer les fichiers').click(); a.wait_for_timeout(1200)
+        if len(tps) < 3: print('DIAGNOSTIC manque', list(tps), 'fenêtre :', dim.inner_text()[:300] if dim.count() else 'fermée', a.locator('.toast').all_inner_texts(), flush=True); a.wait_for_timeout(8000)
+        bilan.append(list(tps))
+        if dim.count(): a.keyboard.press('Escape'); time.sleep(0.4)
+    a.remove_listener('download', vus); print('DIAGNOSTIC délais', bilan, flush=True)
     a.evaluate("SIC.ui.ouvrirFenetre('recueil', 'patient')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P02'); time.sleep(0.8)
     a.locator('.im-sequence summary').first.click() if not a.locator('.im-sequence details[open]').count() else None; a.get_by_role('button', name=re.compile('^Compléter la mesure')).first.click(); time.sleep(0.6)
     dim.get_by_role('button', name=re.compile('^Répondre « Non »')).click(); verifier(all(v == '0' for v in dim.locator('fieldset select').evaluate_all('l => l.map(x => x.value)')), 'motifs d’une mesure : questions restantes à « Non »'); capture(a, 'information-medicale-mesure')
