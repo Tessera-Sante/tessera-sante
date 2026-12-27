@@ -250,7 +250,7 @@
     }
   }
 
-  function id(prefixe) { return prefixe + Math.random().toString(36).slice(2, 8).toUpperCase() + Date.now().toString(36).slice(-4).toUpperCase(); }
+  function id(prefixe) { return prefixe + Array.from(globalThis.crypto.getRandomValues(new Uint8Array(6)), function (o) { return (o % 36).toString(36); }).join('').toUpperCase() + Date.now().toString(36).slice(-4).toUpperCase(); }
 
   /**
    * Saisies à enregistrer (lot du module Patients). decisions : { doublons: { n: idFiche | 'nouveau' | 'ignorer' },
