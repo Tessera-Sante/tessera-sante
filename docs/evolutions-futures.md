@@ -12,7 +12,9 @@ Les cinq phases du plan d'action du 13 novembre 2026 sont réalisées (versions 
 
 **Gardé pour plus tard** (à développer sur demande du porteur) : reliquats des lots C, D, E et F ; module Signalement et export du droit d'accès des agents (F) ; colonnes cliniques de la Vue d'ensemble (G) ; lot H hors canaux ; effets personnels, tabac et argent de poche (K) ; étudiants, intégration, tableau de bord (L) ; formulaires sur mesure, indicateur d'activité (M) ; écran du poste de soins, accessibilité, modèles partagés (N) ; import automatique de la liste des patients (O) ; plans d'action (P) ; montée en charge (R).
 
-**État au 25 décembre 2026** : réalisés depuis, plusieurs clés de sécurité par agent (H), relevé automatique d'accessibilité (N, restent l'audit manuel et la déclaration), vérification des signatures gardée sur le poste (R, livrée désactivée), catalogue de modules, modules cliniques et mode secours, travail à plusieurs postes sans réseau et gardien des postes. Restent, avec l'accord du porteur pour chaque lot : recueil pour l'information médicale, import de la sauvegarde du DPI, lien avec le logiciel d'admission (fin du document), isolement des modules du dépôt.
+**Ajoutées le 27 décembre 2026** (demande du porteur) : revue annuelle des droits des agents (E), secret demandé par un mineur (F).
+
+**État au 25 décembre 2026** : réalisés depuis, plusieurs clés de sécurité par agent (H), relevé automatique d'accessibilité (N, restent l'audit manuel et la déclaration), vérification des signatures gardée sur le poste (R, livrée désactivée), catalogue de modules, modules cliniques et mode secours, travail à plusieurs postes sans réseau et gardien des postes. Recueil pour l'information médicale (0.160.0 à 0.163.0), import des patients et des séjours de la sauvegarde du DPI (0.172.0) : faits depuis. Restent, avec l'accord du porteur pour chaque lot : autres données de cette sauvegarde, lien avec le logiciel d'admission (fin du document), isolement des modules du dépôt.
 
 **Écartées pour le moment** : trame et roulement du personnel, remplacements (J) ; réunions, questionnaire de sortie (L) ; renforts entre services (M) ; commandes et stocks, matériel remis par poste, budget des activités (Q). Elles restent décrites ci-dessous.
 
@@ -20,8 +22,8 @@ Les cinq phases du plan d'action du 13 novembre 2026 sont réalisées (versions 
 | --- | --- | --- | --- |
 | **C. Temps de travail** | Articulation avec le logiciel de gestion du temps de travail : mode « planification seulement », lecture de ses exports (comparaison des soldes, pointage de l'étape « Enregistré »), export réglable pour la saisie | Délégué à la protection des données (imports et exports de données du personnel) | Moyenne |
 | **D. Documents, suite** | Graphiques dans l'export et l'import Excel ; fichier joint rattaché à une mesure d'isolement ou de contention ; place totale par service ; photos jointes aux demandes de travaux | Photos : délégué à la protection des données | Petite (graphiques) à moyenne |
-| **E. Rôles et droits, suite** | Droits par domaine des référents (si un établissement le demande) ; administrateur de garde limité à ses périodes de garde | Responsable de la sécurité informatique pour ce qui change la remise des clés | Petite à moyenne |
-| **F. Données du personnel et conformité** | Notes libres du cadre sur un agent (si le porteur le souhaite) ; export du droit d'accès des agents ; module Signalement (lanceur d'alerte) | Délégué à la protection des données ; direction des ressources humaines ; direction juridique (signalement) | Moyenne à grande |
+| **E. Rôles et droits, suite** | Droits par domaine des référents (si un établissement le demande) ; administrateur de garde limité à ses périodes de garde ; revue annuelle des droits des agents | Responsable de la sécurité informatique pour ce qui change la remise des clés | Petite à moyenne |
+| **F. Données du personnel et conformité** | Notes libres du cadre sur un agent (si le porteur le souhaite) ; export du droit d'accès des agents ; module Signalement (lanceur d'alerte) ; secret demandé par un mineur | Délégué à la protection des données ; direction des ressources humaines ; direction juridique (signalement, secret du mineur) ; commission médicale (secret du mineur) | Moyenne à grande |
 | **G. Données cliniques** | Colonnes cliniques dans la Vue d'ensemble ; import depuis l'export du DPI plutôt qu'une saisie en double | Ceux de la fonction « données cliniques » (délégué, responsable de la sécurité informatique, direction des soins, commission médicale) | Petite à moyenne |
 | **H. Socle, déploiement et liens avec le système d'information** | Connexion rapide (carte CPS, badge FIDO2, code PIN sur poste personnel) ; protection du dossier de données contre les modifications et suppressions accidentelles ; connexion avec la session Windows ; stockage sur un partage autre que SMB ; lecture et envoi des courriels de Zimbra depuis Tessera, synchronisation avec Exchange ou Microsoft 365 | Service informatique (DSI ou direction du numérique, selon l'établissement), responsable de la sécurité informatique (RSSI) ; Zimbra et Exchange : délégué à la protection des données | Moyenne à grande |
 | **J. Planning du personnel et remplacements** *(écarté pour le moment)* | Trame et roulement des agents par cycle, effectif minimum par poste et alerte de sous-effectif ; postes à pourvoir après une absence, appel aux volontaires, suivi des remplacements | Délégué à la protection des données ; direction des ressources humaines | Grande |
@@ -77,6 +79,15 @@ Joindre une photo à une demande de travaux (fuite, dégradation). Stockage chif
 - **Administrateur de garde : limitation aux périodes de garde** (planning des gardes), au lieu d'un rôle permanent ; option **désactivable, désactivée par défaut** (décision du porteur du 13 novembre 2026).
 - Avis du responsable de la sécurité informatique pour tout ce qui change la remise des clés.
 
+### Revue annuelle des droits des agents (demande du porteur, 27 décembre 2026)
+
+- **Origine** : projet de recommandation de la Commission nationale de l'informatique et des libertés (CNIL) sur le dossier patient informatisé (mars 2025, § 201) : revue annuelle des habilitations, manuelle ou automatique. Recommandation, pas une obligation légale.
+- **Existant** : comptes temporaires avec un dernier jour d'accès, rôles par service, changement des clés au retrait d'un droit. Manquent le rendez-vous annuel et la preuve qu'il a eu lieu.
+- **Fonctionnement envisagé** : le cadre voit la revue à faire dans « Aujourd'hui » ; pour chaque agent du service, « Droits confirmés », « À modifier » ou « A quitté le service » ; il corrige ce qu'il peut déjà régler, le reste part en demande à l'administrateur ; celui-ci revoit les comptes sans service, les rôles de direction et les autres administrateurs ; bilan daté, inscrit au journal et exportable.
+- **En tête de liste** : compte temporaire échu ou bientôt échu, agent de plusieurs services, rôle avec bris de glace ou données cliniques, compte jamais activé. Dernière connexion affichée seulement si l'historique des connexions est activé.
+- **Règle** : aucun droit retiré automatiquement ; une revue en retard déclenche un rappel, jamais un blocage.
+- **À trancher** : rythme (proposé : 12 mois, réglable de 3 à 12) ; active d'office et désactivable (proposé), ou livrée désactivée.
+
 ## F. Données du personnel et conformité
 
 ### Notes libres du cadre sur un agent (reliquat, demande du porteur du 8 novembre 2026)
@@ -88,6 +99,17 @@ Joindre une photo à une demande de travaux (fuite, dégradation). Stockage chif
 - **Besoin** : un agent qui exerce son droit d'accès (RGPD) reçoit, en un export, les données le concernant tenues dans Tessera : fiche de l'Équipe et données ajoutées d'agent, congés et droits, formations, heures supplémentaires, entretiens partagés ou non, réservations de véhicules, saisies faites par lui (auteur au journal), données des fonctions désactivées (masquées mais conservées).
 - **Règles déjà prévues** : les entretiens marqués « retiré de l'export du droit d'accès » par le cadre (éléments concernant d'autres agents, motif enregistré) en sont exclus ; les informations concernant un tiers sont à exclure (point à valider listé dans `CLAUDE.md` § 7).
 - **À trancher** : qui produit l'export (administrateur, sur demande tracée ; le contenu chiffré pour le seul cadre impose que l'auteur, ou une clé de consultation tracée, l'ouvre) ; format (PDF lisible, plus un fichier de données) ; délai et traçabilité de la demande ; avis du délégué à la protection des données.
+
+### Secret demandé par un mineur (demande du porteur, 27 décembre 2026)
+
+Repérer une information que le mineur demande de garder secrète vis-à-vis de ses parents, et l'écarter de ce qui leur est remis (projet de recommandation de la CNIL de mars 2025, § 198).
+
+- **Règle de droit** (code de la santé publique) : les parents titulaires de l'autorité parentale accèdent au dossier (L. 1111-7), sauf opposition du mineur pour les soins donnés sans leur accord afin de sauvegarder sa santé, par un médecin ou une sage-femme (L. 1111-5), ou par un infirmier pour la seule santé sexuelle et reproductive (L. 1111-5-1). Opposition mentionnée par écrit ; à chaque demande des parents, l'accord du mineur est de nouveau recherché, et rien n'est communiqué tant qu'il s'oppose (R. 1111-6). Un simple désaccord sur des soins connus des parents ne suffit pas (Commission d'accès aux documents administratifs ou CADA, conseil 20200059) ; refus possible si la communication menace l'enfant.
+- **À vérifier** : articles lus dans des reproductions, Légifrance n'étant pas accessible ; relecture par la direction juridique avant tout développement.
+- **Fonctionnement envisagé** : case à la saisie pour un patient de moins de 18 ans, avec la mention écrite (auteur, date, soin concerné, recherche de l'accord, majeur accompagnant) ; protection immédiate, « à confirmer par un médecin » si l'auteur n'est pas un professionnel prévu par la loi ; bandeau « Ne pas communiquer aux parents » à la lecture ; à l'export du dossier, choix du destinataire et éléments écartés d'office pour un parent ; alerte avant une impression ; levée du secret datée et tracée. L'équipe de soins continue de lire l'information.
+- **Vigilance** : le document remis aux parents ne doit pas révéler qu'un secret existe (même phrase dans tous les dossiers) ; l'intitulé d'un rendez-vous ou d'un traitement peut suffire à le trahir ; les informations dues aux parents lors d'un isolement ou d'une contention ne changent pas ; le DPI est à marquer à part.
+- **Étapes** : 1. Transmissions, Observations, Suivi social et export du dossier ; 2. Prescriptions et impressions ; 3. Agenda, Données cliniques, Documents.
+- **À trancher** : qui pose et qui confirme le repère ; conduite devant une demande des parents ; confidences hors de L. 1111-5. Fonction soumise à avis, à livrer désactivée.
 
 ### Module Signalement (lanceur d'alerte, demande du porteur, 11 novembre 2026)
 
@@ -386,7 +408,7 @@ Suites du test de charge (`docs/test-de-charge.md`), versées ici à la demande 
 
 ### Secours du DPI, suite
 
-- **Import de la sauvegarde du DPI** : reprendre dans Tessera, au début d'une panne, le plan de soins et les prescriptions de la sauvegarde. Fichier lu dans le navigateur, structure à étudier sur un exemple sans donnée réelle.
+- **Import de la sauvegarde du DPI** : patients et séjours faits (0.172.0). Restent, sans demande à ce jour : allergies, mode légal, diagnostics et poids ; puis traitements **recopiés mot pour mot**, relus à côté du PDF, jamais interprétés. Proches : aucune place prévue dans la fiche.
 - **Plusieurs postes sans réseau, gardien des postes** : faits (0.144.0 à 0.154.0). Saisies d'un poste retiré mises à l'écart : fait (0.158.0). Restent : signature des scripts, enveloppe post-quantique de la copie du DPI.
 - **Signature d'un médecin ayant un numéro RPPS** (répertoire partagé des professionnels de santé ; porteur, 25 décembre 2026) : pour certains actes non développés (certificats des 24 et 72 heures, contre-signature de prescriptions…), distinguer la qualité du signataire de ses droits. Pour le moment, un interne ou un praticien à diplôme hors Union européenne a les mêmes droits qu'un médecin. Règles exactes à demander au porteur avant tout développement.
 

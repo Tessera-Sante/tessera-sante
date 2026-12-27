@@ -109,7 +109,9 @@ Module **Secours du DPI**, fonction soumise à avis, **livrée désactivée**. I
 
 **Compte provisoire** pour un médecin ou un agent sans compte : document 04. **Sauvegarde du DPI lisible dans Tessera** : document 22, § 6.
 
-**Limite** : l'import de la sauvegarde du DPI dans les modules de Tessera reste à construire.
+**Patients et séjours** : ils peuvent être mis à jour depuis la sauvegarde du DPI (document 11, § 2 bis). **Limite** : ses traitements, allergies et observations ne s'importent pas ; ils se lisent dans la copie.
+
+**Nouvelle version sur un poste qui garde l'outil** : *Recharger la page* la fait chercher aussitôt, si le réseau est là.
 
 ## 5 ter. Travailler à plusieurs postes sans réseau
 

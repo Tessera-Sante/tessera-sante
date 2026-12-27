@@ -1,6 +1,6 @@
 # Fiche pour la direction des soins et la commission médicale — Tessera Santé
 
-*Destinataires : directeur des soins, cadres supérieurs de santé, président de la commission médicale d'établissement (CME) et chefs de pôle. Objet : ce que Tessera Santé apporte à la qualité et à la sécurité des soins, en particulier pour l'isolement et la contention, ce qu'il change par rapport aux fichiers Word et Excel des services, et les décisions attendues. Présentation générale : fiche projet (`docs/fiche-projet.md`). Version du 26 décembre 2026 (Tessera 0.165.0).*
+*Destinataires : directeur des soins, cadres supérieurs de santé, président de la commission médicale d'établissement (CME) et chefs de pôle. Objet : ce que Tessera Santé apporte à la qualité et à la sécurité des soins, en particulier pour l'isolement et la contention, ce qu'il change par rapport aux fichiers Word et Excel des services, et les décisions attendues. Présentation générale : fiche projet (`docs/fiche-projet.md`). Version du 27 décembre 2026 (Tessera 0.176.1).*
 
 | En bref | |
 | --- | --- |
@@ -56,7 +56,7 @@ Lors d'une panne du dossier patient informatisé, le mode **Secours du DPI** ouv
 | Module | Règles à connaître avant de décider |
 | --- | --- |
 | **Prescriptions et surveillance** | Un médecin seul fait une prescription médicale ; l'IDE agit dans son rôle propre, sur la liste IDE de l'établissement ou par un protocole dont il donne la référence ; l'aide-soignant valide les soins que la liste lui ouvre. Aucune validation en avance (1 heure au plus, réglable). **Aucun contrôle de dose, d'interaction ni d'allergie** : Tessera compare seulement à ce qu'a écrit le prescripteur (seuils d'appel, intervalle, maximum sur 24 heures) et convertit les débits en montrant la formule. Les allergies ne figurent pas dans Tessera. |
-| **Transmissions** | Transmissions ciblées ; cibles et actions dans des listes réglables ; une transmission ne se modifie pas, elle se rectifie avec un motif. |
+| **Transmissions** | Transmissions ciblées ; cibles et actions dans des listes réglables ; une transmission ne se modifie pas, elle se rectifie avec un motif. Un texte peut être **réservé au pôle** (Observations aussi) : seuls les agents du pôle le lisent, sans bris de glace possible. |
 | **Observations médicales** | Écrites par les médecins. Un bon somatique est émis par un IDE, un médecin ou le cadre, conclu par un médecin ; **il ne remplace pas l'appel au médecin de garde**. |
 | **Suivi social** | Écrit par le service social (rôle à créer) ; un texte peut lui être réservé. |
 
@@ -65,6 +65,8 @@ Lors d'une panne du dossier patient informatisé, le mode **Secours du DPI** ouv
 **Comptes provisoires** (0.147.0, livrés désactivés) : pendant un incident, le cadre crée le compte d'un médecin, interne, infirmier, aide-soignant ou secrétaire qui n'en a pas, après avoir vérifié son identité. Un médecin provisoire peut prescrire. L'administrateur valide ou refuse ensuite. Pour le moment, un interne a les mêmes droits qu'un médecin.
 
 **Sauvegarde du DPI lisible dans Tessera** (0.154.0, livrée désactivée) : pendant un incident, par les rôles que vous désignez ; chaque ouverture est tracée.
+
+**Patients et séjours** (0.172.0) : ils peuvent être mis à jour depuis la sauvegarde du DPI, après un aperçu. Les traitements et les allergies ne sont pas repris.
 
 **Exercices de panne** (0.157.0) : rappel tous les 180 jours (réglable) et court bilan : durée, saisies reprises, difficultés, suites.
 
@@ -99,6 +101,8 @@ Présentation, avis du service informatique, du responsable de la sécurité inf
 - [ ] **Documents légaux**, avec le bureau des soins sans consentement : circuit des signatures et des envois, signataire de chaque document, certificat joint à la saisine en isolement et en contention, valeur d'un certificat signé par un interne (avec la direction juridique).
 - [ ] **Information médicale**, avec le médecin de l'information médicale : périmètre (tout, ou isolement et contention seulement), qui code les diagnostics, correspondances des modes légaux et de sortie, double saisie avec le DPI.
 - [ ] **Saisies d'un poste retiré** : relecture par l'IDE ou le cadre.
+- [ ] **Textes réservés au pôle** : rôles lecteurs ; consigne « une information utile à la sécurité du patient ne reste pas dans un texte réservé ».
+- [ ] **Se former** : relecture du contenu des exercices sur l'isolement et la contention ; place dans la formation des équipes.
 - [ ] **Bris de glace** : liste des motifs proposés.
 - [ ] **Unité**, avec le bureau des entrées : admission et sorties saisies dans Tessera, modes de sortie, traits d'identité obligatoires.
 - [ ] Agenda : identité des patients affichée par défaut (proposé : initiales) ; délais de validation des permissions pour les soins sans consentement (proposé : 24 h).

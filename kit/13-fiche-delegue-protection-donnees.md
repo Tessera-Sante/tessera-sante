@@ -1,6 +1,6 @@
 # Fiche pour le délégué à la protection des données — Tessera Santé
 
-*Destinataire : délégué à la protection des données (DPO, référent RGPD) de l'établissement. Objet : présenter les traitements de Tessera Santé, ce qu'ils changent par rapport aux fichiers Word et Excel rangés aujourd'hui sur les partages du réseau, et les points sur lesquels votre avis est attendu. Version du 26 décembre 2026 (Tessera 0.165.0).*
+*Destinataire : délégué à la protection des données (DPO, référent RGPD) de l'établissement. Objet : présenter les traitements de Tessera Santé, ce qu'ils changent par rapport aux fichiers Word et Excel rangés aujourd'hui sur les partages du réseau, et les points sur lesquels votre avis est attendu. Version du 27 décembre 2026 (Tessera 0.176.1).*
 
 | En bref | |
 | --- | --- |
@@ -47,7 +47,7 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - **Fichiers importés** (export du DPI, registre) : lus dans le navigateur, jamais copiés sur le partage.
 - **Saisies falsifiées** : une saisie altérée, écrite au nom d'un autre agent ou hors des droits de son auteur est écartée sur tous les postes et signalée à l'administrateur.
 - **Exports** (PDF, CSV) : seule sortie en clair ; rangés dans un dossier dédié, tracés, purgés après 31 jours par défaut.
-- **Traçabilité des consultations** (fonction soumise à avis, livrée désactivée, 0.101.0) : l'ouverture d'une fiche patient, des mesures d'isolement et de contention, des données cliniques d'un séjour et les exports au nom d'un patient sont tracés (date, agent, patient, écran, mention « hors de ses services »). Registre lisible par les rôles choisis par l'établissement (cadre, cadre supérieur, directeur des soins par défaut), traces chiffrées, purgées par mois entiers à la fin de leur durée (5 ans par défaut, réglable).
+- **Traçabilité des consultations** (fonction soumise à avis, livrée désactivée, 0.101.0) : l'ouverture d'une fiche patient, des mesures d'isolement et de contention, des données cliniques d'un séjour, des Transmissions, des Observations, du Suivi social, des Documents légaux et de l'Information médicale (ces cinq écrans depuis la 0.175.0 ; leurs ouvertures antérieures n'ont pas laissé de trace) et les exports au nom d'un patient sont tracés (date, agent, patient, écran, mention « hors de ses services »). Registre lisible par les rôles choisis par l'établissement (cadre, cadre supérieur, directeur des soins par défaut), traces chiffrées, purgées par mois entiers à la fin de leur durée (5 ans par défaut, réglable).
 - **Conservation et effacement** (fonction soumise à avis, livrée désactivée, 0.103.0 à 0.106.0) : une durée par type de donnée (patients, registre d'isolement et de contention, organisation du service, audits, documents, congés et absences, heures, formations, entretiens), « non fixée » par défaut. L'administrateur lance l'effacement des données échues ; une **archive chiffrée** est écrite avant (code d'ouverture affiché une fois, à garder sous scellé), puis chaque fichier effacé est déclaré au journal. Un séjour ou une mesure en cours n'est jamais effacé ; une donnée qui concerne aussi un patient non échu est gardée. **Attention** : la messagerie a déjà une durée (12 mois par défaut), qui devient effaçante dès l'activation.
 - **Identifiants de connexion** masqués dans le coffre (0.104.0).
 - **Consultation tracée d'un message** : son motif n'est lu au journal que par son auteur, l'administrateur, le directeur des soins et les rôles habilités à consulter (0.112.2, 0.114.1).
@@ -56,7 +56,10 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - **Documents légaux** (module livré désactivé, 0.164.0) : certificats, décisions et saisines préparés dans Tessera. Le contenu médical est écrit par le médecin, ou tapé par la secrétaire sous sa dictée puis relu avant signature. L'envoi au préfet d'un certificat concernant des soins à la demande d'un tiers ou en péril imminent est bloqué : il ne reçoit que l'identité et la situation administrative. Tessera n'envoie rien.
 - **Information médicale** (module livré désactivé, 0.160.0 à 0.163.0) : fichiers sans nom ni prénom, mais avec l'IPP (identifiant permanent du patient), le numéro de séjour, la date de naissance et les diagnostics **en clair** ; enregistrés sur le poste de l'agent, à remettre par la voie prévue par l'établissement, puis à supprimer.
 - **Historique des connexions** (fonction livrée désactivée, 0.158.0) : agent, date et heure, poste, type de dossier, version. Jamais de durée ; heure de fin seulement si l'établissement le choisit. Gardé 6 mois (1 à 12), lu par le cadre, le cadre supérieur et le directeur des soins pour les agents de leurs services, et par l'administrateur.
-- **Analyse de la sauvegarde du DPI** (0.159.0) : page à part, sans aucune connexion, qui décrit la structure des fichiers avec lettres et chiffres masqués. Limite : un nom de famille identique à un mot du soin resterait lisible ; relire le rapport avant de le transmettre.
+- **Analyse de la sauvegarde du DPI** (0.159.0) : page à part, sans aucune connexion, qui décrit la structure des fichiers avec lettres et chiffres masqués. Depuis la 0.168.0, quand la sauvegarde est rangée par patient, seules les données des patients et les noms des professionnels sont masqués : un mot partagé par plusieurs patients reste lisible. Relire le rapport et décocher ce qui pourrait être un nom avant de le transmettre.
+- **Texte réservé au pôle** (Transmissions, Observations ; 0.173.0) : chiffré par une clé propre au pôle, sans accès par bris de glace ; hors du pôle, l'export du droit d'accès indique « Réservé au pôle : texte à demander à un agent du pôle ».
+- **Patients et séjours repris de la sauvegarde du DPI** (0.172.0) : liste des patients seulement, lue sur le poste ; ni médecins, ni proches, ni documents.
+- **Se former** (0.170.0) : exercices sur des données fictives, jamais écrites sur le partage ; suivi des niveaux réussis par le cadre livré désactivé, sans durée ni erreurs.
 - **Rapports d'essai** : sans nom de patient, d'agent, de poste ni de serveur, jamais envoyés.
 
 ## 5. Limites à connaître
@@ -65,7 +68,7 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - La consultation d'une fiche n'est tracée que si l'établissement active la traçabilité des consultations ; seule l'application trace (un détenteur de clé qui lirait les fichiers directement ne laisserait pas de trace).
 - Après un effacement, les sauvegardes du service informatique, le dossier de secours copié par robocopy et l'historique du coffre gardent leurs copies jusqu'à leur propre rotation.
 - Un fichier exporté ou imprimé sort du chiffrement ; le plan de soins imprimé sur 24 heures est nominatif.
-- « Réservée au pôle » et « réservé au service social » masquent un texte à l'écran, sans clé distincte.
+- « Réservé au service social » masque un texte à l'écran, sans clé distincte. « Réservé au pôle » a sa clé, mais l'administrateur peut l'ouvrir, et le patient, la cible, l'auteur et l'heure restent visibles ; les textes d'avant la 0.173.0 sont seulement masqués à l'écran.
 - Un poste ou une clé USB volés emportent des données chiffrées ; un fichier retiré d'un disque n'est pas effacé physiquement (chiffrement du disque) ; une donnée effacée reste sur une clé jusqu'à son remplacement.
 - Un document de la sauvegarde du DPI que Tessera ne sait pas afficher est téléchargé en clair sur le poste.
 - La perte simultanée de tous les moyens de déverrouillage rend les données irrécupérables (contrepartie d'un chiffrement effectif) : deux clés d'administration et un code de secours sous scellé y répondent.
@@ -84,10 +87,10 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - [ ] Synchronisation de Mes tâches et de Mon agenda avec l'agenda de la messagerie et le téléphone de l'agent (fonction soumise à avis livrée désactivée) : copie des tâches, rendez-vous et éléments de l'agenda du service (sans identité de patient) sur le serveur de messagerie (hébergé dans l'établissement ou non) et sur le téléphone (professionnel ou personnel, verrouillage) ; participants d'une tâche ou d'un rendez-vous partagé visibles des agents de l'Agenda.
 - [ ] Fichiers joints des Documents (fonction soumise à avis livrée désactivée) : durée de conservation ; documents concernant des agents (frontière avec le dossier administratif, avec les ressources humaines).
 - [ ] Usage de GitHub Pages pendant le pilote : seul le code y est servi, aucune donnée saisie n'y transite ; mais GitHub (société établie aux États-Unis) voit l'adresse IP du poste, l'heure de connexion et le navigateur de chaque ouverture : données de connexion des agents, transfert hors de l'Union européenne à apprécier et à inscrire au registre (hébergement sur l'intranet : plus aucune trace).
-- [ ] Traçabilité des consultations : durée de conservation des traces (5 ans proposés par le porteur ; la CNIL recommande en général de 6 mois à 1 an pour les journaux techniques : à arbitrer), rôles lecteurs (un rôle pour vous-même est à créer), inscription au registre, information des agents et droit du patient à connaître les accès à son dossier.
+- [ ] Traçabilité des consultations : cinq écrans de plus tracés d'office ; durée de conservation des traces (5 ans proposés par le porteur ; la CNIL recommande en général de 6 mois à 1 an pour les journaux techniques : à arbitrer), rôles lecteurs (un rôle pour vous-même est à créer), inscription au registre, information des agents et droit du patient à connaître les accès à son dossier.
 - [ ] Durées de conservation par type de donnée (patients, registre, organisation, audits, documents, données du personnel avec les ressources humaines), procédure d'archivage, garde du code d'ouverture des archives, rotation des sauvegardes après un effacement ; messagerie à 12 mois effaçants.
-- [ ] Modules cliniques (traitements 20 à 27 du document 05) : activation permanente ou seulement pendant une panne du DPI ; analyse d'impact ; durées de conservation ; double saisie avec le DPI ; plan imprimé.
-- [ ] Données de tiers et textes réservés : exclusion ou non de l'export du droit d'accès (texte réservé au service social en particulier) ; transmission écartée pour erreur de patient.
+- [ ] Modules cliniques et psychiatrie (traitements 20 à 27 du document 05) : activation permanente ou seulement pendant une panne du DPI ; analyse d'impact ; durées de conservation ; double saisie avec le DPI ; plan imprimé.
+- [ ] Données de tiers et textes réservés : exclusion ou non de l'export du droit d'accès (textes réservés au service social et au pôle) ; transmission écartée pour erreur de patient.
 - [ ] Mouvements et permissions des patients, mode et destination de sortie : inscription au registre, conservation.
 - [ ] Lecture des changements de traitement tracée par agent (avec les représentants du personnel).
 - [ ] Saisies vérifiées gardées sur le poste ; modules ajoutés par l'établissement (fonctions livrées désactivées).
@@ -99,6 +102,8 @@ Le cœur de Tessera est la traçabilité des actions d'un service : échéances 
 - [ ] Information médicale : fichiers en clair sur le poste, voie de remise, conservation ; les secrétaires qui codent les actes lisent aussi les séquences et la dépendance ; recherche d'un patient d'un autre service (seuls son nom et son service s'affichent).
 - [ ] Historique des connexions : durée (6 mois), rôles lecteurs, heure de fin, information des agents.
 - [ ] Analyse sur place de la sauvegarde du DPI : accord avant tout usage sur une vraie sauvegarde.
+- [ ] Mise à jour des fiches depuis la sauvegarde du DPI ; numéro de séjour inscrit au journal à l'ouverture d'un dossier de la copie.
+- [ ] Suivi des niveaux réussis dans « Se former » (traitement 28) : registre, conservation, information des agents.
 - [ ] Durée de conservation des exports (31 jours par défaut ; 1, 7 et 14 jours possibles).
 - [ ] Information des patients et des agents (mentions proposées au document 05, § 4).
 

@@ -1,6 +1,6 @@
 # Fiche pour la direction juridique — Tessera Santé
 
-*Destinataire : direction des affaires juridiques de l'établissement. Objet : présenter les questions de droit soulevées par Tessera Santé (registre légal, droits des patients et des agents, preuve, conservation, licence, conditions de création), ce que l'outil change par rapport aux fichiers Word et Excel des services, et les points sur lesquels votre avis est attendu. Version du 26 décembre 2026 (Tessera 0.165.0).*
+*Destinataire : direction des affaires juridiques de l'établissement. Objet : présenter les questions de droit soulevées par Tessera Santé (registre légal, droits des patients et des agents, preuve, conservation, licence, conditions de création), ce que l'outil change par rapport aux fichiers Word et Excel des services, et les points sur lesquels votre avis est attendu. Version du 27 décembre 2026 (Tessera 0.176.1).*
 
 | En bref | |
 | --- | --- |

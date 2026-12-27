@@ -106,5 +106,6 @@ Décocher l'ouverture dans *Gardien des postes*, enregistrer pour les postes. Te
 ## 9. Points à valider
 
 - [ ] Service informatique : PowerShell dans la session des agents, dossier `gardien` et ses droits, charge des copies, essai sur un vrai poste.
+- [ ] Service informatique : essai de la copie avec une vraie sauvegarde du DPI.
 - [ ] Responsable de la sécurité informatique : scripts non signés et gardés dans le profil des agents, réglages communs, dossier relais partagé, clés USB, seuil de 20 saisies changées.
 - [ ] Délégué à la protection des données : copies sur les postes et sur les clés, copie de la sauvegarde du DPI.

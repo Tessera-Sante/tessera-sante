@@ -8,7 +8,7 @@ L'outil ne remplace pas le dossier patient informatisé (DPI) : la prescription 
 
 ## 1. Se connecter
 
-Ouvrez le lien de l'outil, saisissez votre identifiant et votre mot de passe, laissez **Données réelles** coché, puis **Se connecter**. Le *Mode formation* sert à s'entraîner sur des données fictives.
+Ouvrez le lien de l'outil, saisissez votre identifiant et votre mot de passe, laissez **Données réelles** coché, puis **Se connecter**. Le *Mode formation* sert à s'entraîner sur des données fictives. Le module **Se former** propose des exercices guidés sur les gestes de ce guide, en deux niveaux.
 
 ![Écran de connexion](images/guide-ide-as/01-connexion.png)
 

@@ -1,6 +1,6 @@
 # Fiche pour les ressources humaines — Tessera Santé
 
-*Destinataire : direction des ressources humaines de l'établissement. Objet : présenter les fonctions de Tessera Santé qui concernent les agents (équipe, congés, formations, heures supplémentaires, entretiens), leur articulation avec les outils des ressources humaines, et les points sur lesquels votre avis est attendu. Version du 26 décembre 2026 (Tessera 0.165.0).*
+*Destinataire : direction des ressources humaines de l'établissement. Objet : présenter les fonctions de Tessera Santé qui concernent les agents (équipe, congés, formations, heures supplémentaires, entretiens), leur articulation avec les outils des ressources humaines, et les points sur lesquels votre avis est attendu. Version du 27 décembre 2026 (Tessera 0.176.1).*
 
 | En bref | |
 | --- | --- |
@@ -46,6 +46,8 @@ Elle n'a pas pour objet l'évaluation individuelle : la consultation des dossier
 | Équipe — entretiens | Recadrage, reprise, intégration, autres types écrits par le cadre ; lus par le cadre seul | Désactivé (soumis à avis) |
 | Congés | Demandes, validation, droits, base des repos | Activé (existant), soumis à avis |
 | Formations | Formations suivies, à prévoir, validation | Désactivé (soumis à avis) |
+| Se former | Exercices guidés sur Tessera, sur des données fictives | Activé |
+| Se former — suivi par le cadre | Niveaux réussis et date, vérifiés par le cadre ; ni durée, ni erreurs | Désactivé (soumis à avis) |
 | Heures supplémentaires | Horaires prévus et effectués, heures en plus, en moins, payées ; récupérations jamais bloquées | Désactivé (soumis à avis) |
 
 ## 5. Points sur lesquels votre avis est attendu
@@ -57,6 +59,7 @@ Elle n'a pas pour objet l'évaluation individuelle : la consultation des dossier
 - [ ] Entretiens des agents : types, partage avec l'agent, signature, frontière avec le dossier administratif, durée de conservation.
 - [ ] Engagement écrit sur l'usage du journal (pas d'évaluation individuelle), avec les représentants du personnel.
 - [ ] Durées de conservation des données du personnel (fonction d'effacement soumise à avis, livrée désactivée, 0.106.0) : une durée par type (congés et absences, heures, formations, entretiens), « non fixée » par défaut, comptée depuis la fin de chaque année civile close ; les soldes des années gardées ne changent pas ; les fiches des agents (coordonnées, référents) ne sont pas concernées. Avec le délégué à la protection des données.
+- [ ] Suivi des niveaux réussis dans « Se former » : usage, conservation, distinction avec les formations du plan de l'établissement, information des agents.
 - [ ] Export du droit d'accès d'un agent à ses données (remis à plus tard dans l'outil ; procédure manuelle d'ici là).
 
 ## 6. Documents de référence

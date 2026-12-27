@@ -1,6 +1,6 @@
 # Fiche pour les représentants du personnel — Tessera Santé
 
-*Destinataires : représentants du personnel au comité social d'établissement (CSE) et à sa formation spécialisée en matière de santé, de sécurité et de conditions de travail (F3SCT), selon l'organisation de l'établissement. Objet : présenter ce que Tessera Santé change dans le travail des équipes, ce qu'il trace et ce qu'il ne trace pas, les protections prévues pour les agents, et les points sur lesquels votre avis est attendu. Version du 26 décembre 2026 (Tessera 0.165.0).*
+*Destinataires : représentants du personnel au comité social d'établissement (CSE) et à sa formation spécialisée en matière de santé, de sécurité et de conditions de travail (F3SCT), selon l'organisation de l'établissement. Objet : présenter ce que Tessera Santé change dans le travail des équipes, ce qu'il trace et ce qu'il ne trace pas, les protections prévues pour les agents, et les points sur lesquels votre avis est attendu. Version du 27 décembre 2026 (Tessera 0.176.1).*
 
 | En bref | |
 | --- | --- |
@@ -39,12 +39,13 @@ Ce que Tessera **ne fait pas** :
 - il ne tient pas d'**historique des connexions**, sauf si l'établissement active cette fonction, livrée désactivée et soumise à votre avis : agent, date, heure et poste, gardés 6 mois, jamais la durée ; l'heure de fin n'est inscrite que sur choix de l'établissement ; lecture par le cadre, le cadre supérieur et le directeur des soins pour leurs services, et par l'administrateur ;
 - pour les prescriptions (module livré désactivé), chaque IDE confirme avoir lu un changement de traitement : cette confirmation est nominative, sert la sécurité du patient et ne bloque pas le travail par défaut ;
 - il ne mesure ni temps de saisie, ni nombre de clics, ni présence à l'écran ;
+- le suivi des niveaux réussis dans **Se former** (exercices guidés) est livré désactivé et soumis à votre avis : le cadre verrait le niveau et la date, jamais la durée ni les erreurs ;
 - la **mesure d'usage**, prévue pour évaluer le pilote, est **anonyme** : nombre de saisies par module et par semaine et nombre d'agents ayant saisi, jamais leur identité (nombre masqué en dessous de 3 agents) ; elle est désactivée par défaut et soumise à votre avis et à celui du délégué à la protection des données ;
 - les données saisies ne sont pas destinées à l'appréciation de la valeur professionnelle : l'établissement peut l'inscrire dans une charte d'utilisation, avec vous (proposition).
 
 ## 4. Conditions de travail
 
-- **Formation courte** : 20 à 30 minutes par agent, avec un mode formation sur données fictives.
+- **Formation courte** : 20 à 30 minutes par agent, avec un mode formation sur données fictives et des exercices guidés que chacun fait à son rythme.
 - **Accessibilité et ergonomie** : améliorations identifiées par l'audit du 15 novembre 2026 faites le 16 novembre (versions 0.79 à 0.81) : en-tête sur une rangée et plus de place pour les tableaux, fenêtres de confirmation de l'outil au lieu de celles du navigateur, contrastes conformes en thème clair et sombre, textes de 12 px au moins ; relevé automatique de tous les écrans selon les critères du référentiel général d'amélioration de l'accessibilité (RGAA) fait le 14 décembre 2026, défauts corrigés (version 0.112.0) ; audit manuel (clavier, lecteur d'écran) encore à faire, idéalement avec un agent volontaire ; retours des agents par le bouton « Signaler ».
 - **Mot de passe** : personnel, robuste (une phrase de 7 mots est acceptée) ; clé de sécurité seulement pour les rôles choisis par l'établissement.
 - **Panne** : procédure dégradée papier, puis ressaisie avec les heures réelles.
@@ -54,9 +55,10 @@ Ce que Tessera **ne fait pas** :
 - [ ] Mesure d'usage de l'outil (désactivée par défaut).
 - [ ] Données du personnel : congés, formations, heures supplémentaires, entretiens des agents (registre, conservation, frontière avec le dossier administratif ; avec les ressources humaines et le délégué à la protection des données).
 - [ ] Charte d'utilisation : usage du journal, absence d'évaluation individuelle fondée sur les traces, information des agents.
-- [ ] Traçabilité des consultations des dossiers patients (fonction soumise à avis, livrée désactivée) : l'ouverture d'un dossier patient est tracée au nom de l'agent ; finalité : protection des patients et contrôle des accès, pas l'évaluation du travail ; information des agents avant activation.
+- [ ] Traçabilité des consultations des dossiers patients (fonction soumise à avis, livrée désactivée) : l'ouverture d'un dossier patient est tracée au nom de l'agent, dans tous les modules du dossier depuis la 0.175.0 ; finalité : protection des patients et contrôle des accès, pas l'évaluation du travail ; information des agents avant activation.
 - [ ] Modules cliniques et secours pendant une panne du dossier patient informatisé (livrés désactivés) : charge de la reprise dans le DPI, administrations et lectures nominatives, formation des équipes ; exercices de panne ; ouverture nominative de la sauvegarde du DPI.
 - [ ] Historique des connexions (livré désactivé) : finalité de sécurité seulement, durée, lecteurs, heure de fin, information des agents avant activation.
+- [ ] Suivi des niveaux réussis dans « Se former » (livré désactivé) : usage, lecteurs, conservation.
 - [ ] Conditions du pilote : unité concernée, durée, formation, recueil des retours des agents.
 
 ## 6. Documents de référence

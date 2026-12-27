@@ -1,5 +1,61 @@
 # Journal des modifications — Tessera Santé
 
+## 0.176.1 — 27 décembre 2026
+
+**Documentation à jour** pour les versions 0.166.0 à 0.176.1. **Évolutions futures** : revue annuelle des droits des agents, secret demandé par un mineur.
+
+## 0.176.0 — 27 décembre 2026
+
+**« Recharger la page » et « Réessayer »** relisent les fichiers sur le serveur et contrôlent leur empreinte, comme Ctrl + F5.
+
+## 0.175.0 — 27 décembre 2026
+
+**Registre des consultations** (livré désactivé) : corrections. Transmissions, Observations, Suivi social, Documents légaux et Information médicale n'étaient pas tracés ; l'agent suivant sur le même poste non plus.
+
+## 0.174.0 — 27 décembre 2026
+
+**Ouverture plus rapide** : fichiers de la page demandés ensemble.
+
+## 0.173.0 — 27 décembre 2026
+
+**Transmissions et Observations** (livrées désactivées) : le texte « réservé au pôle » a sa propre clé, sans accès par bris de glace.
+
+## 0.172.0 — 27 décembre 2026
+
+**Patients** : mise à jour des patients et des séjours depuis la sauvegarde du DPI, avec aperçu et lot annulable. Chaque patient peut être décoché, pour l'export du DPI aussi.
+
+## 0.171.0 — 27 décembre 2026
+
+**Copie de la sauvegarde du DPI** (livrée désactivée) : une archive chiffrée par sauvegarde, lecture par patient, alerte au cadre et à l'administrateur si la copie manque.
+
+## 0.170.1 — 27 décembre 2026
+
+**Correction** : texte réservé au pôle masqué hors du pôle dans l'export du droit d'accès et la reprise après une panne.
+
+## 0.170.0 — 27 décembre 2026
+
+**Se former** : exercices guidés dans les vrais écrans, sur des données fictives ; première formation sur l'isolement et la contention. Suivi par le cadre livré désactivé.
+
+## 0.169.0 — 27 décembre 2026
+
+**Choix du patient** en haut à gauche de la fenêtre « Patient », gardé d'un onglet à l'autre ; onglets à la ligne quand la largeur manque.
+
+## 0.168.1 — 27 décembre 2026
+
+**Ouverture** : page rechargée si un fichier n'arrive pas ; Tessera ne s'ouvre plus incomplet.
+
+## 0.168.0 — 27 décembre 2026
+
+**Analyse de la sauvegarde du DPI** : un dossier par patient reconnu, seules les données des patients et les noms des professionnels sont masqués.
+
+## 0.167.1 — 26 décembre 2026
+
+**Nouvelle adresse** : dépôt et site sous l'organisation GitHub `tessera-sante`.
+
+## 0.167.0 — 26 décembre 2026
+
+**Barre et Paramètres par groupes** activés par défaut ; le choix déjà fait par un établissement ou un agent est gardé.
+
 ## 0.166.0 — 26 décembre 2026
 
 **Documents légaux** : expertise ordonnée par le juge. Une fois notée, la date limite de sa décision est prolongée de 14 jours au plus à compter de l'ordonnance (art. L. 3211-12-1), pour la première décision comme pour le contrôle des 6 mois.

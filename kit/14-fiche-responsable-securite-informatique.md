@@ -1,6 +1,6 @@
 # Fiche pour le responsable de la sécurité informatique — Tessera Santé
 
-*Destinataire : responsable de la sécurité informatique (RSSI) de l'établissement. Objet : décrire le modèle de sécurité de Tessera Santé, le comparer aux fichiers Word et Excel rangés aujourd'hui sur les partages, rendre compte de l'audit du 15 novembre 2026 et lister les points à arbitrer. Détail technique complet : fiche technique (`docs/fiche-technique.md`). Version du 26 décembre 2026 (Tessera 0.165.0).*
+*Destinataire : responsable de la sécurité informatique (RSSI) de l'établissement. Objet : décrire le modèle de sécurité de Tessera Santé, le comparer aux fichiers Word et Excel rangés aujourd'hui sur les partages, rendre compte de l'audit du 15 novembre 2026 et lister les points à arbitrer. Détail technique complet : fiche technique (`docs/fiche-technique.md`). Version du 27 décembre 2026 (Tessera 0.176.1).*
 
 | En bref | |
 | --- | --- |
@@ -134,12 +134,25 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 | Identifiants réservés du langage refusés au premier niveau seulement | Une saisie construite à la main pouvait gêner les calculs d'un poste | Contrôle à toute profondeur, y compris dans un lot |
 | Agenda de la messagerie rendu vide par le serveur | Tâches et rendez-vous personnels supprimés aussi dans Tessera | Liste vide jugée anormale : rien n'est supprimé, tout est renvoyé |
 
+## 4 septies. Sauvegarde du DPI, clé du pôle, ouverture de la page (26 et 27 décembre 2026, versions 0.166.0 à 0.176.1)
+
+| Mécanisme | Ce qu'il apporte, ce qu'il change | Version |
+| --- | --- | --- |
+| **Ouverture complète ou refusée** | Tessera ne démarre plus si un fichier de la page manque ; deux rechargements au plus, puis la liste des fichiers | 0.168.1 |
+| **Copie de la sauvegarde du DPI** (fonction livrée désactivée) | Une archive chiffrée par sauvegarde et par unité ; sauvegarde incomplète refusée ; fichiers « .js » lus comme du texte, jamais exécutés ; alerte si la copie manque | 0.171.0 |
+| **Import des patients et des séjours** | Lecture sur le poste, ou depuis la copie chiffrée avec les mêmes droits et la même trace | 0.172.0 |
+| **Clé propre au pôle** (modules livrés désactivés) | Texte réservé rangé à part sous la clé du pôle, remise d'office aux agents du pôle qui lisent le module ; rôles réglables par l'administrateur ; rôle retiré : nouvelle clé | 0.173.0 |
+| **« Recharger » relit les fichiers sur le serveur** | Page `rafraichir.html` avec `connect-src 'self'`, sans donnée transmise, empreintes contrôlées ; la page de Tessera garde `connect-src 'none'` | 0.176.0 |
+
+**Défauts corrigés** : texte réservé au pôle visible hors du pôle dans l'export du droit d'accès et la reprise après une panne (0.170.1) ; cinq écrans absents du registre des consultations, et agent suivant sur le même poste non tracé (0.175.0).
+
 ## 5. Limites assumées
 
 - **Cloisonnement entre services d'un même module** par l'interface (choix du porteur) ; la séparation entre modules est cryptographique.
 - **Hors du contrôle des droits à la lecture** : permissions qui dépendent de l'état du module, données ajoutées, contrôles fins (service visé, règles métier) ; ces saisies restent signées et nominatives.
 - **Bris de glace, limite « patients présents », lecture tracée d'un message chiffré** : garantis par l'application et la traçabilité, pas par la cryptographie.
-- **Textes réservés** (« réservée au pôle », « réservé au service social ») : masqués par l'application, sans clé distincte.
+- **Texte « réservé au service social »** : masqué par l'application, sans clé distincte.
+- **Texte « réservé au pôle »** : l'administrateur et le code de secours peuvent l'ouvrir ; un service qui rejoint le pôle lit les anciens textes ; ceux d'avant la 0.173.0 restent sous la clé du module.
 - **Mode secours** : l'état « seulement pendant un incident » règle l'affichage ; les droits et les clés ne changent pas, un agent habilité détient déjà la clé du module.
 - **Module de l'établissement exécuté dans la page** (si l'administrateur renonce au cadre isolé) : l'approbation fixe son code, elle ne remplace pas sa relecture ; Tessera ne peut pas savoir si le navigateur place le cadre isolé dans un processus séparé.
 - **Métadonnées en clair** : auteur et dates des entretiens chiffrés, liste des détenteurs des clés maîtresses, participants des tâches et rendez-vous partagés.
@@ -181,7 +194,7 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 - [ ] Nombre maximal de clés de sécurité par agent (5 proposé).
 - [ ] Saisies vérifiées gardées sur le poste (fonction `memoire-poste`, livrée désactivée) : chiffrement du disque, profils Windows partagés.
 - [ ] Modules ajoutés par l'établissement : activation, qui relit le code, cadre isolé obligatoire ou non, permissions sensibles et cliniques ; clés par service remises aussi aux rôles qui voient tous les services.
-- [ ] Modules cliniques : activation permanente ou seulement pendant une panne ; textes réservés sans clé distincte ; rôles qui activent et arrêtent le mode secours.
+- [ ] Modules cliniques : activation permanente ou seulement pendant une panne ; texte réservé au service social sans clé distincte ; clé du pôle remise d'office, accès de l'administrateur ; rôles qui activent et arrêtent le mode secours.
 - [ ] Installation des postes : avec ou sans administrateur ; pilote avec `app` modifiable ; tâche sous le compte système ; scripts non signés, gardés dans le profil des agents.
 - [ ] Gardien : activation, droits du dossier `gardien`, seuil de 20 saisies changées.
 - [ ] Plusieurs postes sans réseau : dossier relais partagé sur un poste, clés USB dédiées, noms des postes en clair ; copie complète faite par un infirmier pour un nouveau poste.
@@ -190,6 +203,8 @@ Le porteur a aussi mis de côté le **second facteur obligatoire** sur les modul
 - [ ] Copie de la sauvegarde du DPI : activation, algorithmes, durée de garde (7 jours).
 - [ ] Historique des connexions : activation, durée, rôles lecteurs.
 - [ ] Documents légaux et information médicale : droits de signature, fichiers en clair sur le poste.
+- [ ] Page `rafraichir.html` (`connect-src 'self'`) : acceptée, ou bloquée par l'en-tête de l'intranet (rechargement simple).
+- [ ] Organisation GitHub `tessera-sante` : membres, double authentification exigée.
 - [ ] Suites proposées : relecture extérieure du socle (tests d'attaque complémentaires et test de charge faits le 14 décembre 2026).
 
 ## 7. Documents de référence

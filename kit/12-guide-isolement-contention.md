@@ -17,6 +17,8 @@
 | Violet | Fait hors délai |
 | Gris | Sans objet (mesure terminée avant l'échéance) |
 
+**S'exercer** : le module *Se former* propose des exercices guidés dans ces écrans, sur des données inventées. Niveau 1 : ajouter une mesure, surveillance du poste, tiers prévenu, arrêt. Niveau 2 : pause et reprise, contention pendant un isolement, mesure commencée ailleurs, décompte, rectification d'une erreur.
+
 ## IDE et aides-soignants (AS)
 
 IDE et AS disposent des mêmes droits.
@@ -77,7 +79,7 @@ Onglet *Juge* : les mesures en cours, triées par urgence.
 
 *Les rubriques communes à toute la plateforme (sauvegardes, dossier de secours, travail hors réseau, exports, réglages, choix du dossier bloqué) sont rappelées ici telles qu'elles s'appliquent au module ; elles valent pour tous les modules.*
 
-**Nouvelle version** (outil ouvert depuis sa page GitHub seulement) : un bandeau en bas de l'écran annonce une version plus récente ; enregistrez la saisie en cours, puis *Recharger la page* (ou *Plus tard*). Si le bandeau indique que la version n'est pas encore entièrement disponible, réessayez quelques minutes plus tard. L'administrateur peut désactiver cette vérification (*Administration → À propos → Mise à jour de l'outil*), qui propose aussi *Vérifier maintenant*.
+**Nouvelle version** (outil ouvert depuis sa page GitHub seulement) : un bandeau en bas de l'écran annonce une version plus récente ; enregistrez la saisie en cours, puis *Recharger la page* (ou *Plus tard*) ; ce bouton relit tous les fichiers sur le serveur, comme Ctrl + F5. Si le bandeau indique que la version n'est pas encore entièrement disponible, réessayez quelques minutes plus tard. L'administrateur peut désactiver cette vérification (*Administration → À propos → Mise à jour de l'outil*), qui propose aussi *Vérifier maintenant*.
 
 **Sauvegardes et exports** (*Administration → Sauvegardes et exports*) : un seul sous-onglet réunit l'état des données et les sauvegardes (copie sous scellé, copie complète, contrôle d'intégrité, restauration), le dossier de secours et le travail hors réseau, le dossier des exports (emplacement, chemin réseau, durée de conservation, bouton *Voir les fichiers exportés*), l'archive annuelle et l'export ou l'import des réglages. Le détail de chaque rubrique suit.
 
