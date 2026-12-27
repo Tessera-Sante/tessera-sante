@@ -395,7 +395,17 @@
     // ------------------------------------------------------------ Parties des modules (0.128.0)
     // Base commune ci-dessus (services, patients, chambres, médecins, dates) ; chaque module ajoute ensuite ses données
     // fictives (fichiers demo-<module>.js), dans l’ordre de leur rang ; rang 1000 et plus : après le tri chronologique
-    var c = { H: H, J: J, options: options, reel: reel, now: now, arrondi: arrondi, t: t, jourIso: jourIso, file: file, ajouter: ajouter, cfg: cfg, U1: U1, U2: U2, CSI1: CSI1, CSI2: CSI2, CSIA: CSIA, periodes: periodes, svs: svs, l1: l1, l2: l2, lieux: lieux, ch: ch, idMoi: idMoi, jD: jD, jC: jC, moiG: moiG, lundiISO: lundiISO, patients: patients, naissances: naissances, jISO: jISO, complements: complements, minuitAuj: minuitAuj, jour: jour, lundi: lundi, lundiDe: lundiDe, avant: avant, rdv: rdv, profA: profA, profC: profC };
+    // Texte réservé au pôle (0.173.0) : dans le jeu de formation, avec les autres ; dans la démonstration, après la création
+    // des clés, dans le journal du pôle (moment « cles »)
+    var reserves = [], cfgLu = {};
+    function reserver(mod, quand, type, data, by) {
+      file.forEach(function (x) { if (x.type === 'CONFIG') cfgLu[x.data.cle] = x.data.valeur; });
+      var x = mod.separer(type, data, reel || cfgLu, null, 'R-' + data.id);
+      if (x.reserve) { if (reel) ajouter(quand, mod.RESERVEE, x.reserve, by); else reserves.push({ at: new Date(quand).toISOString(), by: by, type: mod.RESERVEE, data: x.reserve }); }
+      ajouter(quand, type, x.data, by);
+    }
+    SIC.demoReserves = reserves;
+    var c = { reserver: reserver, H: H, J: J, options: options, reel: reel, now: now, arrondi: arrondi, t: t, jourIso: jourIso, file: file, ajouter: ajouter, cfg: cfg, U1: U1, U2: U2, CSI1: CSI1, CSI2: CSI2, CSIA: CSIA, periodes: periodes, svs: svs, l1: l1, l2: l2, lieux: lieux, ch: ch, idMoi: idMoi, jD: jD, jC: jC, moiG: moiG, lundiISO: lundiISO, patients: patients, naissances: naissances, jISO: jISO, complements: complements, minuitAuj: minuitAuj, jour: jour, lundi: lundi, lundiDe: lundiDe, avant: avant, rdv: rdv, profA: profA, profC: profC };
     var parties = SIC.demo.parties();
     parties.forEach(function (p) { if (p.rang < 1000) p.generer(c); });
     file.sort(function (a, b) { return a.at - b.at || a.n - b.n; });
@@ -460,6 +470,10 @@
       } catch (e) { if (typeof console !== 'undefined') console.warn('Démonstration incomplète : ' + e.message); /* démonstration sans ces valeurs */ }
     }
   };
+  (SIC.demoSession = SIC.demoSession || []).push({ id: 'reserve-pole', module: 'socle', rang: 65, moment: 'cles', generer: async function (session) {
+    var l = SIC.demoReserves || [];
+    if (l.length) await session.enregistrerLot(l, { libelle: 'Textes réservés au pôle (fictifs)', by: 'demo', sansControle: true });
+  } });
   // Parties du socle (0.128.0) : rôles « Psychologue » et « Assistant(e) de service social » de la démonstration
   (SIC.demoParties = SIC.demoParties || []).push({ id: 'roles', module: 'socle', rang: 110, generer: function (c) {
     var cfg = c.cfg, reel = c.reel, suivi = c.suivi;
@@ -486,7 +500,7 @@
         }
   } });
   // Fichiers des parties propres aux modules (chargés à la demande avec demo.js ; même liste que chargement.js)
-  var FICHIERS = ['demo-isocont', 'demo-agenda', 'demo-travaux', 'demo-vehicules', 'demo-suivi', 'demo-salles', 'demo-infos', 'demo-equipe', 'demo-messagerie', 'demo-controles', 'demo-audits', 'demo-conges', 'demo-clinique', 'demo-prescriptions', 'demo-secours', 'demo-transmissions', 'demo-observations', 'demo-social', 'demo-recueil', 'demo-legaux', 'demo-documents', 'demo-apprentissage'];
+  var FICHIERS = ['demo-isocont', 'demo-agenda', 'demo-travaux', 'demo-vehicules', 'demo-suivi', 'demo-salles', 'demo-infos', 'demo-equipe', 'demo-messagerie', 'demo-controles', 'demo-audits', 'demo-conges', 'demo-clinique', 'demo-prescriptions', 'demo-dpi', 'demo-secours', 'demo-transmissions', 'demo-observations', 'demo-social', 'demo-recueil', 'demo-legaux', 'demo-documents', 'demo-apprentissage'];
   SIC.demo = {
     FICHIERS: FICHIERS,
     /** Parties du jeu de démonstration (socle et modules), rangées par rang. */

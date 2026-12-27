@@ -301,3 +301,13 @@ with parcours() as (a, ctx, nav):
     capture(a, 'admin-organisation')
     fenetre(a, 'Vue d’ensemble')
     verifier(a.locator('table.table-vue td[data-couleur=bleu]', has_text='Actée').count() >= 1, 'couleur de la sortie actée réglée, reprise dans la Vue d’ensemble')
+
+    print('Import des patients depuis la sauvegarde du DPI (0.172.0)')
+    a.evaluate("() => { SIC.ui.importPatients.ouvrir(); }"); d = a.locator('dialog[open]').last
+    d.get_by_role('button', name='Sauvegarde fictive').click(); d.locator('[data-import-sauvegarde]').wait_for(timeout=15000)
+    verifier('4 patient(s)' in d.locator('[data-import-sauvegarde]').inner_text() and d.locator('table').count() == 0, 'import de la sauvegarde : unité lue, aucune colonne à attribuer')
+    d.locator('label', has_text='PSY FICTIF (294000)').locator('select').select_option('U1'); d.get_by_role('button', name='Voir l’aperçu').click(); time.sleep(0.6)
+    nouv = d.locator('details', has_text='Nouveaux patients')
+    verifier('KILO' in nouv.inner_text() and 'BRAVO' in d.locator('details', has_text='Fiches ou séjours mis à jour').inner_text(), 'import de la sauvegarde : patient nouveau et lit changé dans l’aperçu'); capture(a, 'import-sauvegarde-dpi')
+    d.get_by_role('button', name='Importer', exact=True).click(); a.wait_for_function("() => Object.values(SIC.ui.App.session.etat.patients).some(p => p.ipp === '900121')", timeout=15000); time.sleep(1.5)
+    verifier(a.evaluate("(() => { const l = Object.values(SIC.ui.App.session.etat.patients), k = l.find(p => p.ipp === '900121'), b = l.find(p => p.ipp === '900102'); return k.sejours[0].chambre === '3' && b.sejours.some(s => s.iep === '7900102' && s.chambre === '16' && s.lit === 'F'); })()"), 'import de la sauvegarde : fiche créée, lit mis à jour')

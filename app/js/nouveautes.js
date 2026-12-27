@@ -15,6 +15,17 @@
     { version: '0.174.0', date: '2026-12-27', lignes: [
       { texte: 'Tessera s’ouvre plus vite : ses fichiers sont maintenant demandés tous ensemble, et non plus l’un après l’autre.' }
     ] },
+    { version: '0.173.0', date: '2026-12-27', lignes: [
+      { roles: ['IDE', 'AS', 'CADRE', 'MEDECIN'], module: 'transmissions', fonction: 'transmissions', texte: 'Transmission « réservée au pôle » : le texte est maintenant chiffré à part, seuls les agents du pôle peuvent l’ouvrir. La cible et l’auteur restent visibles : choisissez une cible neutre.' },
+      { roles: ['CADRE', 'MEDECIN'], module: 'observations', fonction: 'observations', texte: 'Observation « réservée au pôle » : le texte est maintenant chiffré à part, seuls les agents du pôle peuvent l’ouvrir, même après un « bris de glace ».' }
+    ] },
+    { version: '0.172.0', date: '2026-12-27', lignes: [
+      { roles: ['IDE', 'SECRETAIRE', 'CADRE', 'ADMIN'], module: 'patients', texte: '« Importer la liste du DPI » sait lire la sauvegarde du DPI : choisissez son dossier, vérifiez les patients nouveaux ou modifiés, décochez ceux que vous ne voulez pas, puis importez.' }
+    ] },
+    { version: '0.171.0', date: '2026-12-27', lignes: [
+      { module: 'secours', fonction: 'copie-sauvegarde-dpi', texte: 'La sauvegarde du DPI rangée par patient se lit maintenant dans Tessera : la liste des patients de l’unité, puis les documents de chacun. Chaque dossier ouvert est inscrit au journal.' },
+      { roles: ['CADRE', 'ADMIN'], fonction: 'copie-sauvegarde-dpi', texte: 'Un message en haut de l’écran prévient le cadre et l’administrateur quand aucune nouvelle sauvegarde du DPI n’est arrivée. Le délai se règle dans Sauvegardes et exports, Gardien des postes.' }
+    ] },
     { version: '0.170.1', date: '2026-12-27', lignes: [
       { roles: ['IDE', 'AS', 'CADRE', 'MEDECIN'], module: 'secours', fonction: 'secours-dpi', texte: 'Reprise après une panne du DPI : un texte « réservé au pôle » n’est plus montré aux agents des autres pôles. La ligne indique qu’un agent du pôle doit la ressaisir.' },
       { roles: ['CADRE'], module: 'transmissions', fonction: 'transmissions', texte: 'Droit d’accès du patient : si vous n’êtes pas du pôle, l’export signale le texte réservé sans le montrer. Demandez-le à un agent du pôle avant de remettre le document.' }

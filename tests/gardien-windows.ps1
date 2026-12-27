@@ -135,6 +135,42 @@ Get-ChildItem $copies -Filter '*.tdpi' | Remove-Item
 Start-Sleep -Seconds 61; $r = Gardien @('-Action', 'secours', '-Maintenant'); Verifier ((Copies-Dpi $la).Count -eq 3) 'sauvegarde du DPI : dossier principal vidé, le secours garde ses copies'
 foreach ($f in Get-ChildItem $dpi -Recurse -File) { [System.IO.File]::SetLastWriteTimeUtc($f.FullName, (Get-Date).ToUniversalTime().AddDays(-3)) }
 $r = Gardien @('-Action', 'dpi'); Verifier ($r.Code -eq 3 -and (Resultat-De 'dpi').texte -match 'non renouvel') 'sauvegarde du DPI non renouvelée : signalée'
+# Sauvegarde rangée par patient (0.171.0, fictive) : une archive, contrôle des dossiers, allègement
+$dpiSeul = $dpi; $dpi = Join-Path $base 'uf_fictif'; Get-ChildItem $copies -Filter '*.tdpi' -ErrorAction SilentlyContinue | Remove-Item
+$lotJs = Join-Path $base 'lot.js'
+[System.IO.File]::WriteAllText($lotJs, @'
+const [,, depot, action, dossier] = process.argv, fs = require('fs'), path = require('path');
+const D = require(path.join(depot, 'app/js/sauvegarde-dpi.js')), L = require(path.join(depot, 'app/js/lecture-dpi.js')), cle = new Uint8Array(32).fill(5);
+(async () => {
+  if (action === 'faire') { for (const f of require(path.join(depot, 'app/js/demo-dpi.js')).fichiers()) { const n = path.join(dossier, f.nom); fs.mkdirSync(path.dirname(n), { recursive: true }); fs.writeFileSync(n, f.contenu); } return; }
+  const n = fs.readdirSync(dossier).filter(D.estLot).sort().pop(), r = await D.ouvrir(new Uint8Array(fs.readFileSync(path.join(dossier, n))), (await D.paire(cle, 4)).privee), s = L.depuisArchive(r.octets), u = await L.lire(s);
+  const p = u[0].patients[0], pdf = Buffer.from(await s.lire(p.documents[0].fichier)).toString('latin1');
+  console.log([r.nom, r.patients, r.fichiers, r.absents, u[0].patients.length, u[0].sansDossier.length, p.ipp, pdf.slice(0, 4)].join('|'));
+})().catch((e) => { console.error(e.message); process.exit(1); });
+'@, $UTF8)
+function Vieillir([int]$minutes) { foreach ($f in Get-ChildItem $dpi -Recurse -File) { $le = (Get-Date).ToUniversalTime().AddMinutes(-$minutes); [System.IO.File]::SetLastWriteTimeUtc($f.FullName, $le); [System.IO.File]::SetCreationTimeUtc($f.FullName, $le) } }
+& node $lotJs $depot 'faire' $dpi; Regler-Dpi $env:COMPUTERNAME 7
+$r = Gardien @('-Action', 'dpi'); Verifier ($r.Code -eq 0 -and (Resultat-De 'dpi').texte -match 'en cours' -and (Copies-Dpi $copies).Count -eq 0) 'sauvegarde entière : pas copiée pendant son arrivée'
+Vieillir 30; $r = Gardien @('-Action', 'dpi'); Write-Host (Resultat-De 'dpi').texte
+Verifier ($r.Code -eq 0 -and (Resultat-De 'dpi').texte -match '^1 sauvegarde\(s\) enti' -and (Copies-Dpi $copies).Count -eq 1 -and (Copies-Dpi $copies)[0].Name -like '*.lot.tdpi') 'sauvegarde entière : une seule archive chiffrée'
+$s = & node $lotJs $depot 'lire' $copies | Out-String; Write-Host $s
+Verifier ($s.Trim() -eq 'uf_fictif.zip|4|26|0|4|0|900101|%PDF') 'sauvegarde entière : relue par Tessera, patients et documents'
+$r = Gardien @('-Action', 'dpi'); Verifier ($r.Code -eq 0 -and (Resultat-De 'dpi').texte -notmatch 'enti' -and (Copies-Dpi $copies).Count -eq 1) 'sauvegarde entière : rien de nouveau, rien de refait'
+# Allègement : deux archives d'un même jour ancien, une d'un autre jour, une au-delà de la garde
+$unite = (Copies-Dpi $copies)[0].Name.Substring(16, 8)
+function Fausse([int]$jours, [string]$heure, [string]$lettre) { $n = (Get-Date).ToUniversalTime().AddDays(-$jours).ToString('yyyyMMdd') + '-' + $heure + '-' + $unite + ($lettre * 24) + '.lot.tdpi'; 'fictif' | Set-Content (Join-Path $copies $n); return $n }
+$a1 = Fausse 5 '060000' 'a'; $a2 = Fausse 5 '180000' 'b'; $a3 = Fausse 4 '060000' 'c'; $a4 = Fausse 20 '060000' 'd'
+New-Item -ItemType Directory $la -Force | Out-Null; Get-ChildItem $la -Filter '*.tdpi' | Remove-Item; foreach ($n in $a1, $a2, $a3) { Copy-Item (Join-Path $copies $n) $la }
+$r = Gardien @('-Action', 'dpi'); $noms = @((Copies-Dpi $copies) | ForEach-Object { $_.Name })
+Verifier ($noms.Count -eq 3 -and $noms -contains $a2 -and $noms -contains $a3 -and $noms -notcontains $a1 -and $noms -notcontains $a4) 'sauvegarde entière : dernière de chaque jour gardée, trop ancienne retirée'
+Start-Sleep -Seconds 61; $r = Gardien @('-Action', 'secours', '-Maintenant'); $noms = @((Copies-Dpi $la) | ForEach-Object { $_.Name })
+Verifier ($noms.Count -eq 3 -and $noms -contains $a2 -and $noms -notcontains $a1) 'sauvegarde entière : même allègement dans le dossier de secours'
+# Dossier d'un patient manquant : refusée, copies précédentes gardées ; dossier de plusieurs unités : refusé
+$un = @(Get-ChildItem $dpi -Directory)[0]; Remove-Item $un.FullName -Recurse; Vieillir 20; $r = Gardien @('-Action', 'dpi'); Write-Host (Resultat-De 'dpi').texte
+Verifier ($r.Code -eq 3 -and (Resultat-De 'dpi').texte -match 'incompl' -and (Copies-Dpi $copies).Count -eq 3) 'sauvegarde entière incomplète : signalée, non copiée'
+$dpi = Join-Path $base 'plusieurs'; New-Item -ItemType Directory $dpi | Out-Null; Copy-Item (Join-Path $base 'uf_fictif') $dpi -Recurse; Regler-Dpi $env:COMPUTERNAME 7
+$r = Gardien @('-Action', 'dpi'); Verifier ($r.Code -eq 3 -and (Resultat-De 'dpi').texte -match 'plusieurs unit' -and (Copies-Dpi $copies).Count -eq 3) 'dossier de plusieurs unités : demander celui du service'
+$dpi = $dpiSeul
 
 # ------------------------------------------------------------------ Fenêtre
 $images = Join-Path $base 'images'; New-Item -ItemType Directory $images | Out-Null

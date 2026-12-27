@@ -73,6 +73,39 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **Règle** : hors du pôle, le texte est remplacé par « Réservé au pôle : texte à demander à un agent du pôle ». Dans la reprise, l'agent ne peut pas noter la ligne « Ressaisi » ni « Rien à ressaisir » : elle attend un agent du pôle. L'administrateur voit tout, comme avant. `aReprendre` masque par défaut si l'appelant ne fournit pas `masquer`.
 - **À reprendre dans** : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/fiche-technique.md`, `kit/13` (droit d'accès), guide du mode secours.
 
+## 0.171.0 — Copie de la sauvegarde du DPI : une archive par sauvegarde, alerte dans Tessera (27 décembre 2026)
+
+- **Demandes du porteur** (27 décembre 2026) : adapter la copie chiffrée sur 7 jours à la vraie sauvegarde ; prévenir si la sauvegarde ne s'est pas faite.
+- **Structure reconnue** (`app/js/lecture-dpi.js`) : `data_listePatients.js` à la racine de l'unité (31 colonnes, dont le dossier du patient et ses documents), puis `<PATIENT>_<IPP>/<séjour>/` avec `donneesPatient.js`, `listeAutres.js`, `listeDocuments.js`, `listeFiches.js`, `autres/`, `documents/`, `fiches/`. Fichiers « .js » lus comme du texte, jamais exécutés (`app/js/donnees-js.js`, partagé avec la page d'analyse). Nombre de colonnes différent : rien n'est lu.
+- **Gardien** : archive ZIP faite en mémoire, puis chiffrée au format « TESDPI1 » inchangé ; nom `AAAAMMJJ-HHMMSS-<unité, 8><signature, 24>.lot.tdpi`. Attente de deux minutes d'après la date d'écriture et de création ; sauvegarde refusée si le dossier d'un patient cité manque ; documents cités mais absents seulement comptés ; dossier de plusieurs unités refusé. Autres sauvegardes : un fichier chiffré par document, comme avant.
+- **Allègement** : tout sur deux jours, puis la dernière archive de chaque jour et de chaque unité ; même règle dans `gardien.ps1`, `miroir-robocopy.ps1` et `sauvegarde-dpi.js`.
+- **Tessera** : liste des patients, puis documents ; `SECOURS_SAUVEGARDE` porte `iep` (numéro de séjour) à l'ouverture du dossier d'un patient, jamais son nom. Alerte au cadre du service et à l'administrateur (`bandeau`, `app/js/ui-sauvegarde-dpi.js`), même délai que le gardien.
+- **Choix de Claude, à confirmer** : deux jours entiers puis une archive par jour ; numéro de séjour au journal ; délai par défaut laissé à 36 heures.
+- **Déjà à jour** : `kit/22` § 6 (PDF à régénérer).
+- **À reprendre dans** : `docs/architecture.md` § 7 septdecies, `docs/fiche-technique.md`, `docs/cryptographie.md` (nom et contenu des copies), `kit/05`, `kit/14`, `CHANGELOG.md`.
+- **À valider** : essai sur un vrai poste avec la vraie sauvegarde (service informatique) ; numéro de séjour au journal (délégué à la protection des données).
+
+## 0.172.0 — Import des patients et des séjours depuis la sauvegarde du DPI (27 décembre 2026)
+
+- **Demande du porteur** (27 décembre 2026) : mettre à jour les patients depuis la sauvegarde du DPI, après la copie chiffrée (0.171.0).
+- **Sources** (`app/js/ui-import-patients.js`) : export CSV ou Excel, dossier de la sauvegarde sur le poste (`depuisDossier`, `app/js/lecture-dpi.js` : seuls les noms des fichiers et la liste des patients sont lus), dernière copie chiffrée (`derniereCopie`, mêmes droits et même trace `SECOURS_SAUVEGARDE` que la lecture), sauvegarde fictive en démonstration.
+- **Règles** (`depuisSauvegarde`, `app/js/import-patients.js`) : mêmes règles que l'export, lot annulable ; sauvegarde refusée en entier si le dossier d'un patient manque ; hospitalisations et séances seulement ; dossiers de suivi écartés ; même patient dans deux unités : une fiche, deux séjours ; chambre, lit ou service changés dans Tessera après l'extraction : gardés et signalés ; patient entré dans Tessera après l'extraction : jamais proposé à la sortie.
+- **Aussi pour l'export CSV ou Excel** : chaque patient nouveau ou modifié peut être décoché ; un séjour ouvert à la main sans numéro, entré le même jour, est complété au lieu d'être doublé ; un nom qui ne diffère que par les majuscules n'est plus un changement.
+- **Réglage** : `importPatients` garde les unités et les lits ; les colonnes mémorisées pour l'export ne sont pas touchées.
+- **Choix de Claude, à confirmer** : médecins et proches non importés (les proches sont des données de tiers, sans place prévue dans la fiche) ; import par dossier ouvert à tous ceux qui importent déjà la liste, sans fonction à activer.
+- **Déjà à jour** : `kit/06`, `kit/11` § 2 bis (PDF à régénérer).
+- **À reprendre dans** : `docs/architecture.md` § 8, `docs/fiche-technique.md`, `kit/05`, `CHANGELOG.md`.
+- **À valider** : essai avec la vraie sauvegarde sur un poste de l'établissement (service informatique) ; usage de la sauvegarde du DPI pour mettre à jour les fiches (délégué à la protection des données).
+
+## 0.173.0 — Clé propre au pôle pour les textes réservés des Transmissions et des Observations (27 décembre 2026)
+
+- **Décision du porteur** (27 décembre 2026) : développer la clé propre au pôle, sans accès par bris de glace ; modules toujours livrés désactivés.
+- **Mécanisme** (`app/js/reserve-pole.js`, commun aux deux modules) : la saisie principale garde un renvoi `reserve` (pièce, champs) sans le texte ; le texte part dans `TRANSMISSION_RESERVE` ou `OBSERVATION_RESERVE`, au journal `tc-p.<pôle>` ou `om-p.<pôle>` (`sv-<service>` pour un service sans pôle), sous la clé de même nom. Texte réservé écrit en premier ; réuni à l'écran seulement si l'auteur et le patient sont les mêmes. Un texte réservé en clair est refusé à l'enregistrement.
+- **Qui a la clé** : les agents affectés à un service du pôle qui lisent le module. Réglage de l'établissement `lecteursReserve` (administrateur seul, vide au départ : tous ces rôles) ; un rôle retiré perd la clé, et une nouvelle est créée. Un cadre supérieur ou un directeur hors du pôle ne l'a pas.
+- **Limites à écrire** : l'administrateur et le code de secours peuvent ouvrir ; patient, cible, auteur et heure restent visibles ; un auteur hors du pôle ne peut pas écrire de texte réservé ; un service qui rejoint le pôle lit les anciens textes ; un pôle supprimé laisse ses textes au seul administrateur (recréer le même code les rend) ; les textes réservés saisis avant cette version restent sous la clé du module, masqués à l'écran seulement.
+- **À reprendre dans** : `docs/architecture.md` (contrat `cles`, `cles.libelle`, modules cliniques), `docs/fiche-technique.md` (familles de clés ; « réservé au pôle »), `docs/cryptographie.md`, `docs/reprise.md`, `docs/historique-decisions.md`, `kit/05`, `kit/13`, `kit/14` (retirer « sans clé distincte » pour le pôle ; « réservé au service social » reste sans clé), `CLAUDE.md` § 7, `CHANGELOG.md`.
+- **À valider** : rôles qui lisent les textes réservés et consigne « une information utile à la sécurité du patient ne reste pas dans un texte réservé » (direction des soins, commission médicale) ; clé remise d'office, accès de l'administrateur, limites ci-dessus (responsable de la sécurité informatique) ; texte réservé dans l'export du droit d'accès (délégué à la protection des données).
+
 ## 0.174.0 — Ouverture plus rapide : fichiers de la page demandés ensemble (27 décembre 2026)
 
 - **Origine** : deux rapports d'essais du porteur (poste personnel, Edge, site GitHub) : 19,5 s puis 25,7 s pour charger les scripts, alors que la suite de l'outil arrivait en 0,5 s.
