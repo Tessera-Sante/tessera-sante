@@ -378,6 +378,7 @@
   }
   var LIB = { RECUEIL_AVQ: 'Dépendance cotée', RECUEIL_SEQUENCE: 'Diagnostics codés', RECUEIL_SEJOUR: 'Entrée et sortie codées', RECUEIL_MESURE: 'Motifs d’une mesure renseignés', RECUEIL_RELECTURE: 'Séquence relue', RECUEIL_FICHIER: 'Fichier préparé pour l’information médicale', RECUEIL_ACTE: 'Acte ambulatoire relevé', RECUEIL_ACTE_RETRAIT: 'Acte ambulatoire retiré ou écarté', RECUEIL_SUIVI: 'Suivi codé', RECUEIL_PRISE: 'Prise en charge à temps partiel', RECUEIL_PRISE_RETRAIT: 'Prise en charge à temps partiel retirée', RECUEIL_VENUE: 'Venue à temps partiel relevée', RECUEIL_VENUE_RETRAIT: 'Venue retirée, ou patient non venu' };
   SIC.modules.completerInterface('recueil', {
+    choixPatient: true,
     vues: { sequences: vueSequences, dependance: vueDependance, actes: function () { return U.recueilActes.ecran(); }, venues: function () { return U.recueilVenues.ecran(); }, patient: vuePatient },
     pastille: function () { var r = rappels(); return r.avq.length + r.sequences.length + r.actes.length + r.incomplets.length + r.venues.length + r.partiel.length; }, informations: informations,
     admin: { onglets: function () { return [['recueil-reglages', 'Information médicale', [panneauReglages()]]]; }, cadre: function () { return [panneauReglages()]; } },

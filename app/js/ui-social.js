@@ -205,6 +205,7 @@
   }
   var LIB = { SOCIAL_NOTE: 'Note sociale', SOCIAL_RECTIFICATIF: 'Note sociale rectifiée', SOCIAL_SITUATION: 'Situation sociale', SOCIAL_DEMARCHE: 'Démarche sociale ouverte', SOCIAL_DEMARCHE_SUIVI: 'Démarche sociale suivie' };
   SIC.modules.completerInterface('social', {
+    choixPatient: true,
     vues: { patient: vuePatient, service: vueService },
     pastille: function () { return aSuivre().length; }, informations: informations,
     admin: { onglets: function () { return [['social-reglages', 'Suivi social', [panneauReglages()]]]; }, cadre: function () { return [panneauReglages()]; } },

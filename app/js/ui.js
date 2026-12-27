@@ -1168,9 +1168,26 @@
   }
   /** Fenêtre affichée : bandeau de titre et onglets propres au module. */
   function titreFenetre(ici) {
+    // Groupe « Patient » (0.169.0) : le choix du patient, commun à ses onglets, prend la place du titre (placerChoixPatient)
+    App.titrePatient = ici && ici.groupe.code === 'patient' ? h('div', { class: 'choix-patient' }, h('b', { text: ici.groupe.libelle })) : null;
+    if (App.titrePatient) return h('div', { class: 'fenetre-titre titre-patient' }, App.titrePatient);
     if (ici && !ici.groupe.module) return h('div', { class: 'fenetre-titre' }, icone(ici.groupe.code, GB.dessin(ici.groupe.code)), h('b', { text: ici.groupe.libelle }));
     var f = fenetres().filter(function (x) { return x.id === App.fenetre; })[0] || { id: App.fenetre, libelle: (SIC.modules.obtenir(App.fenetre) || {}).libelle || '' };
     return h('div', { class: 'fenetre-titre' }, icone(f.id), h('b', { text: f.libelle }));
+  }
+
+  /** Met le choix du patient en tête de la fenêtre, une fois par affichage ; faux hors du groupe « Patient » (il reste alors dans la page). */
+  function placerChoixPatient(elements) {
+    if (!App.titrePatient) return false;
+    App.titrePatient.replaceChildren.apply(App.titrePatient, elements.filter(Boolean));
+    App.titrePatient = null;
+    return true;
+  }
+  /** Onglets du groupe « Patient » qui concernent tout le service (tour, listes, journal) : choisir un patient ouvre son dossier. */
+  function choixPatientParDefaut(ici) {
+    var m = App.titrePatient && SIC.modules.obtenir(App.fenetre), o = m && ((ici.entree.onglets || [])[0] || m.vues.onglets[0].code);
+    if (!m || !m.interface || !m.interface.choixPatient || o === App.onglet || !SIC.ui.prescriptions) return;
+    SIC.ui.prescriptions.choixVersDossier(function () { ouvrirFenetre(m.id, o); });
   }
 
   /** Liste « Affichage » de l'en-tête (administrateur) : voir l'outil comme un agent portant un autre rôle. */
@@ -1444,7 +1461,7 @@
     try { var bm = SIC.ui.medecins && SIC.ui.medecins.bandeauAConfirmer ? SIC.ui.medecins.bandeauAConfirmer() : null; if (bm) messages.push(bm); } catch (e) { /* sans effet sur la vue */ }
     try { var bp = SIC.ui.psychologues && SIC.ui.psychologues.bandeauAConfirmer ? SIC.ui.psychologues.bandeauAConfirmer() : null; if (bp) messages.push(bp); } catch (e) { /* sans effet sur la vue */ }
     if (messages.length) corps.appendChild(messagesPerso(messages));
-    try { var vueEl = vue(maintenant); corps.appendChild(vueEl); if (!estOngletAdmin(App.onglet)) replierVue(vueEl, App.fenetre + '|' + App.onglet); }
+    try { var vueEl = vue(maintenant); corps.appendChild(vueEl); choixPatientParDefaut(ici); if (!estOngletAdmin(App.onglet)) replierVue(vueEl, App.fenetre + '|' + App.onglet); }
     catch (e) { corps.appendChild(h('div', { class: 'erreur', text: 'Erreur d’affichage : ' + e.message })); console.error(e); }
   }
   /**
@@ -2867,7 +2884,7 @@
     h: h, vider: vider, date: date, court: court, duree: duree, relatif: relatif, versSaisie: versSaisie, depuisSaisie: depuisSaisie,
     /** Redessine l'écran, sauf pendant une saisie ou dans les réglages. */
     redessinerSiLibre: function () { if (App.session && App.session.cle && !estOngletAdmin(App.onglet) && !saisieEnCours()) rendreContenu(); },
-    ouvrirFenetre: ouvrirFenetre, fenetres: fenetres, ongletsFenetre: onglets, rubriquesAdmin: rubriquesAdmin, barreGroupes: barreGroupes, affichageBarre: affichageBarre, toast: toast, alerte: alerte, encreSur: encreSur, encreSurTeinte: encreSurTeinte, confirmer: confirmer, demander: demander, reponsesAutomatiques: reponsesAutomatiques, modale: modale, imprimer: imprimer, imprimerPage: imprimerPage, impressionNB: impressionNB, erreurDans: erreurDans, fmtJour: fmtJour,
+    ouvrirFenetre: ouvrirFenetre, placerChoixPatient: placerChoixPatient, fenetres: fenetres, ongletsFenetre: onglets, rubriquesAdmin: rubriquesAdmin, barreGroupes: barreGroupes, affichageBarre: affichageBarre, toast: toast, alerte: alerte, encreSur: encreSur, encreSurTeinte: encreSurTeinte, confirmer: confirmer, demander: demander, reponsesAutomatiques: reponsesAutomatiques, modale: modale, imprimer: imprimer, imprimerPage: imprimerPage, impressionNB: impressionNB, erreurDans: erreurDans, fmtJour: fmtJour,
     App: App, st: st, config: config, affiche: affiche, services: services, tousServices: tousServices, libService: libService, etablissement: etablissement,
     patient: patient, nomPatient: nomPatient, modeActuel: modeActuel, dansService: dansService, idMesure: idMesure,
     boutonEnregistrer: boutonEnregistrer, enregistrerConfig: enregistrerConfig, lignesDe: lignesDe, zoneTexte: zoneTexte, periodeDepuis: periodeDepuis, changerDossier: function () { return changerDossier(); },

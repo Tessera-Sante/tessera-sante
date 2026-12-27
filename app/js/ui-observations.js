@@ -241,6 +241,7 @@
   }
   var LIB = { OBSERVATION: 'Observation médicale', OBSERVATION_RECTIFICATIF: 'Observation rectifiée', REPERES_SOMATIQUES: 'Repères somatiques', BON_SOMATIQUE: 'Bon somatique émis', BON_SOMATIQUE_PRISE: 'Bon somatique pris en charge', BON_SOMATIQUE_CONCLUSION: 'Bon somatique conclu', BON_SOMATIQUE_ANNULATION: 'Bon somatique annulé' };
   SIC.modules.completerInterface('observations', {
+    choixPatient: true,
     vues: { patient: vuePatient, somatique: vueSomatique, bons: vueBons },
     pastille: function () { return enAttente().length; }, informations: informations,
     // Action croisée : bon demandé depuis une transmission ciblée, complété et signé par l'agent

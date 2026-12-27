@@ -116,7 +116,7 @@ input[type=text], input[type=password], input[type=datetime-local], input[type=d
 .point { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .utilisateur { text-align: right; font-size: .85rem; line-height: 1.2; }
 .utilisateur b { display: block; font-size: .9rem; }
-nav.onglets { display: flex; gap: 2px; padding: 0 14px; overflow-x: auto; }
+nav.onglets { display: flex; gap: 2px; padding: 0 14px; overflow-x: auto; overflow-y: hidden; }
 nav.onglets button { border: none; background: none; padding: 10px 12px; border-bottom: 3px solid transparent; cursor: pointer; color: var(--ink-2); font-weight: 500; white-space: nowrap; }
 nav.onglets button[aria-current=page] { color: var(--ink); border-bottom-color: var(--accent); }
 nav.onglets .pastille { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--bad); color: var(--bad-ink); font-size: .8rem; margin-left: 4px; }
@@ -1782,6 +1782,13 @@ html.barre-gauche.barre-retractable .barre-modules:not(:hover):not(:focus-within
 :root[data-theme="dark"] .onglets-groupe-barre button[aria-current=page] { color: var(--ink); }
 .onglets-groupe-barre .pastille, .bouton-entete-module .pastille { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--bad); color: var(--bad-ink); font-size: .8rem; font-weight: 700; line-height: 18px; text-align: center; }
 .onglets-groupe-barre .pastille { margin-left: 6px; }
+/* Choix du patient (0.169.0) : à la place du titre dans le groupe « Patient », sinon dans la barre de titre de la page */
+.choix-patient { display: flex; align-items: center; min-width: 0; }
+.choix-patient select { width: 240px; max-width: 100%; min-width: 0; font-weight: 650; text-overflow: ellipsis; }
+.fenetre-tete .titre-patient { padding: 8px 10px; }
+.titre-patient ~ .onglets-groupe-barre { gap: 2px; padding: 8px; }
+.titre-patient ~ .onglets-groupe-barre button { padding: 7px 10px; }
+@media (max-width: 900px) { .titre-patient .choix-patient, .titre-patient .choix-patient select { flex: 1; } }
 .bouton-entete-module { display: inline-flex; align-items: center; gap: 5px; }
 .bouton-entete-module .icone-module { width: 22px; height: 22px; }
 .entete-haut .btn.petit.bouton-entete-module.actif { background: var(--accent-soft); color: var(--accent); }
