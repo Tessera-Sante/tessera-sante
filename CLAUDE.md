@@ -18,7 +18,7 @@ Ce fichier rassemble les consignes du porteur du projet et les conventions de tr
 | `docs/fiche-projet.md` | Présentation à la direction des soins |
 | `docs/fiche-technique.md` | Présentation au service informatique et au responsable de la sécurité informatique ; mécanismes marqués « existant » ou « à construire » |
 | `docs/evolutions-futures.md` | Pistes gardées pour plus tard : ne pas les développer sans demande du porteur |
-| `docs/historique-decisions.md` | Détail des décisions et réalisations des versions 0.21 à 0.165 (saisies, réglages, fichiers, points à valider) |
+| `docs/historique-decisions.md` | Détail des décisions et réalisations des versions 0.21 à 0.176 (saisies, réglages, fichiers, points à valider) |
 | `docs/consignes-isocont.md` | Règles métier du module Isocont |
 | `docs/cryptographie.md` | Inventaire cryptographique : algorithmes, identifiants d'algorithme, solidité face à l'IA et au quantique, plan de migration (lots PQ) — à tenir à jour à chaque changement d'algorithme |
 | `docs/modules.md` | Écrire un module : contrat, charte, permissions, cadre isolé, catalogue |
