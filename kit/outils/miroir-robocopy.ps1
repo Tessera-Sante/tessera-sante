@@ -282,17 +282,21 @@ if ($tri) {
 # Copies périmées de la sauvegarde du DPI (même règle que Tessera : sauvegarde-dpi.js, « perimees »)
 if ((Test-Path -LiteralPath $dpiPrincipal) -and (Test-Path -LiteralPath $dpiSecours)) {
   $jours = 7; $x = Lire-Json (Join-Path $dpiPrincipal 'garde.json'); if ($x -and $x -ne 'illisible' -and [string]$x.jours -match '^([1-9]|[12]\d|30)$') { $jours = [int]$x.jours }
-  $motifDpi = '^\d{8}-\d{6}-[0-9a-f]{32}\.tdpi$'; $demain = (Get-Date).ToUniversalTime().AddDays(1).ToString('yyyyMMdd-HHmmss'); $n = 0
+  $motifDpi = '^\d{8}-\d{6}-[0-9a-f]{32}(\.lot)?\.tdpi$'; $demain = (Get-Date).ToUniversalTime().AddDays(1).ToString('yyyyMMdd-HHmmss'); $n = 0
   foreach ($d in Get-ChildItem -LiteralPath $dpiSecours -Directory) {
     $source = Join-Path $dpiPrincipal $d.Name; if (-not (Test-Path -LiteralPath $source)) { continue }
     $ici = @([System.IO.Directory]::GetFiles($source, '*.tdpi') | ForEach-Object { [System.IO.Path]::GetFileName($_) } | Where-Object { $_ -match $motifDpi -and [string]::CompareOrdinal($_.Substring(0, 15), $demain) -le 0 } | Sort-Object)
     if (-not $ici.Count) { continue }
     $presentes = New-Object 'System.Collections.Generic.HashSet[string]'; foreach ($x in $ici) { [void]$presentes.Add($x) }
     $limite = [datetime]::MinValue; if (-not [datetime]::TryParseExact($ici[-1].Substring(0, 15), 'yyyyMMdd-HHmmss', [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$limite)) { continue }
+    # Archives d'une sauvegarde entière : tout sur deux jours, puis la dernière de chaque jour et de chaque unité
+    $entieres = $limite.AddDays(-2).ToString('yyyyMMdd-HHmmss'); $der = @{}
+    foreach ($x in ($ici + @([System.IO.Directory]::GetFiles($d.FullName, '*.lot.tdpi') | ForEach-Object { [System.IO.Path]::GetFileName($_) }))) { if ($x -notmatch $motifDpi -or $x -notlike '*.lot.tdpi') { continue }; $k = $x.Substring(0, 8) + $x.Substring(16, 8); if (-not $der[$k] -or [string]::CompareOrdinal($x, $der[$k]) -gt 0) { $der[$k] = $x } }
     $limite = $limite.AddDays(-$jours).ToString('yyyyMMdd-HHmmss'); $horsTri = $null -ne $dpiGardes -and $dpiGardes -notcontains $d.Name
     foreach ($f in [System.IO.Directory]::GetFiles($d.FullName, '*.tdpi')) {
       $x = [System.IO.Path]::GetFileName($f); if ($x -notmatch $motifDpi) { continue }
-      if ($(if ($horsTri) { $presentes.Contains($x) } else { -not $presentes.Contains($x) -and [string]::CompareOrdinal($x.Substring(0, 15), $limite) -lt 0 })) { try { [System.IO.File]::Delete($f); $n++ } catch { Ecrire-Journal ('Copie de la sauvegarde du DPI non retirée : ' + $x) } }
+      $trop = $x -like '*.lot.tdpi' -and [string]::CompareOrdinal($x.Substring(0, 15), $entieres) -lt 0 -and $der[$x.Substring(0, 8) + $x.Substring(16, 8)] -ne $x
+      if ($(if ($horsTri) { $presentes.Contains($x) } else { -not $presentes.Contains($x) -and ($trop -or [string]::CompareOrdinal($x.Substring(0, 15), $limite) -lt 0) })) { try { [System.IO.File]::Delete($f); $n++ } catch { Ecrire-Journal ('Copie de la sauvegarde du DPI non retirée : ' + $x) } }
     }
   }
   if ($n) { Ecrire-Journal ($n.ToString() + ' ancienne(s) copie(s) de la sauvegarde du DPI retirée(s)') }

@@ -1377,6 +1377,7 @@
       h('span', { text: 'Aperçu de l’affichage du rôle « ' + s.apercu.libelle + ' », sur tous les services : aucune saisie n’est enregistrée. Choisissez un service dans la liste pour voir ce qu’un agent de ce service voit.' }),
       h('button', { class: 'btn petit', type: 'button', onclick: function () { s.definirApercu(null); rendreContenu(); } }, 'Revenir à mon affichage')));
     try { var bsd = SIC.ui.secours ? SIC.ui.secours.bandeau() : null; if (bsd) zoneEntete.appendChild(bsd); } catch (e) { console.error(e); }
+    try { var bdp = SIC.ui.sauvegardeDpi ? SIC.ui.sauvegardeDpi.bandeau() : null; if (bdp) zoneEntete.appendChild(bdp); } catch (e) { console.error(e); }
     try { var bpo = SIC.ui.postes ? SIC.ui.postes.bandeau() : null; if (bpo) zoneEntete.appendChild(bpo); } catch (e) { console.error(e); }
     try { var bnv = SIC.ui.nouveautes ? SIC.ui.nouveautes.bandeau() : null; if (bnv) zoneEntete.appendChild(bnv); } catch (e) { console.error(e); }
     var bl = SIC.ui.miroir.bandeauLocal(); if (bl) zoneEntete.appendChild(bl);

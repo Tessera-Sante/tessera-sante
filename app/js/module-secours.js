@@ -207,7 +207,7 @@
       var V = SIC_validations();
       if (V && !V.actif(cfg, 'copie-sauvegarde-dpi')) throw new Error('Copie de la sauvegarde du DPI : fonction désactivée par l’établissement (onglet « Validations »).');
       if (!peutLireSauvegarde(st, cfg, d.service, roles)) throw new Error('La sauvegarde du DPI se lit avec un rôle autorisé, pendant que le mode secours est activé dans le service.');
-      if (!/^[0-9]{8}-[0-9]{6}-[0-9a-f]{32}\.tdpi$/.test(d.copie) || ['lu', 'telecharge'].indexOf(d.forme) < 0) throw new Error('Copie inconnue.');
+      if (!/^[0-9]{8}-[0-9]{6}-[0-9a-f]{32}(\.lot)?\.tdpi$/.test(d.copie) || (d.iep !== undefined && !/^[0-9A-Za-z-]{1,20}$/.test(d.iep)) || ['lu', 'telecharge'].indexOf(d.forme) < 0) throw new Error('Copie inconnue.');
       return;
     }
     if (type === 'SECOURS_ACTIVATION') {

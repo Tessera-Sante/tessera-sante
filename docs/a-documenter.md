@@ -73,6 +73,30 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **Règle** : hors du pôle, le texte est remplacé par « Réservé au pôle : texte à demander à un agent du pôle ». Dans la reprise, l'agent ne peut pas noter la ligne « Ressaisi » ni « Rien à ressaisir » : elle attend un agent du pôle. L'administrateur voit tout, comme avant. `aReprendre` masque par défaut si l'appelant ne fournit pas `masquer`.
 - **À reprendre dans** : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/fiche-technique.md`, `kit/13` (droit d'accès), guide du mode secours.
 
+## 0.171.0 — Copie de la sauvegarde du DPI : une archive par sauvegarde, alerte dans Tessera (27 décembre 2026)
+
+- **Demandes du porteur** (27 décembre 2026) : adapter la copie chiffrée sur 7 jours à la vraie sauvegarde ; prévenir si la sauvegarde ne s'est pas faite.
+- **Structure reconnue** (`app/js/lecture-dpi.js`) : `data_listePatients.js` à la racine de l'unité (31 colonnes, dont le dossier du patient et ses documents), puis `<PATIENT>_<IPP>/<séjour>/` avec `donneesPatient.js`, `listeAutres.js`, `listeDocuments.js`, `listeFiches.js`, `autres/`, `documents/`, `fiches/`. Fichiers « .js » lus comme du texte, jamais exécutés (`app/js/donnees-js.js`, partagé avec la page d'analyse). Nombre de colonnes différent : rien n'est lu.
+- **Gardien** : archive ZIP faite en mémoire, puis chiffrée au format « TESDPI1 » inchangé ; nom `AAAAMMJJ-HHMMSS-<unité, 8><signature, 24>.lot.tdpi`. Attente de deux minutes d'après la date d'écriture et de création ; sauvegarde refusée si le dossier d'un patient cité manque ; documents cités mais absents seulement comptés ; dossier de plusieurs unités refusé. Autres sauvegardes : un fichier chiffré par document, comme avant.
+- **Allègement** : tout sur deux jours, puis la dernière archive de chaque jour et de chaque unité ; même règle dans `gardien.ps1`, `miroir-robocopy.ps1` et `sauvegarde-dpi.js`.
+- **Tessera** : liste des patients, puis documents ; `SECOURS_SAUVEGARDE` porte `iep` (numéro de séjour) à l'ouverture du dossier d'un patient, jamais son nom. Alerte au cadre du service et à l'administrateur (`bandeau`, `app/js/ui-sauvegarde-dpi.js`), même délai que le gardien.
+- **Choix de Claude, à confirmer** : deux jours entiers puis une archive par jour ; numéro de séjour au journal ; délai par défaut laissé à 36 heures.
+- **Déjà à jour** : `kit/22` § 6 (PDF à régénérer).
+- **À reprendre dans** : `docs/architecture.md` § 7 septdecies, `docs/fiche-technique.md`, `docs/cryptographie.md` (nom et contenu des copies), `kit/05`, `kit/14`, `CHANGELOG.md`.
+- **À valider** : essai sur un vrai poste avec la vraie sauvegarde (service informatique) ; numéro de séjour au journal (délégué à la protection des données).
+
+## 0.172.0 — Import des patients et des séjours depuis la sauvegarde du DPI (27 décembre 2026)
+
+- **Demande du porteur** (27 décembre 2026) : mettre à jour les patients depuis la sauvegarde du DPI, après la copie chiffrée (0.171.0).
+- **Sources** (`app/js/ui-import-patients.js`) : export CSV ou Excel, dossier de la sauvegarde sur le poste (`depuisDossier`, `app/js/lecture-dpi.js` : seuls les noms des fichiers et la liste des patients sont lus), dernière copie chiffrée (`derniereCopie`, mêmes droits et même trace `SECOURS_SAUVEGARDE` que la lecture), sauvegarde fictive en démonstration.
+- **Règles** (`depuisSauvegarde`, `app/js/import-patients.js`) : mêmes règles que l'export, lot annulable ; sauvegarde refusée en entier si le dossier d'un patient manque ; hospitalisations et séances seulement ; dossiers de suivi écartés ; même patient dans deux unités : une fiche, deux séjours ; chambre, lit ou service changés dans Tessera après l'extraction : gardés et signalés ; patient entré dans Tessera après l'extraction : jamais proposé à la sortie.
+- **Aussi pour l'export CSV ou Excel** : chaque patient nouveau ou modifié peut être décoché ; un séjour ouvert à la main sans numéro, entré le même jour, est complété au lieu d'être doublé ; un nom qui ne diffère que par les majuscules n'est plus un changement.
+- **Réglage** : `importPatients` garde les unités et les lits ; les colonnes mémorisées pour l'export ne sont pas touchées.
+- **Choix de Claude, à confirmer** : médecins et proches non importés (les proches sont des données de tiers, sans place prévue dans la fiche) ; import par dossier ouvert à tous ceux qui importent déjà la liste, sans fonction à activer.
+- **Déjà à jour** : `kit/06`, `kit/11` § 2 bis (PDF à régénérer).
+- **À reprendre dans** : `docs/architecture.md` § 8, `docs/fiche-technique.md`, `kit/05`, `CHANGELOG.md`.
+- **À valider** : essai avec la vraie sauvegarde sur un poste de l'établissement (service informatique) ; usage de la sauvegarde du DPI pour mettre à jour les fiches (délégué à la protection des données).
+
 ## 0.173.0 — Clé propre au pôle pour les textes réservés des Transmissions et des Observations (27 décembre 2026)
 
 - **Décision du porteur** (27 décembre 2026) : développer la clé propre au pôle, sans accès par bris de glace ; modules toujours livrés désactivés.

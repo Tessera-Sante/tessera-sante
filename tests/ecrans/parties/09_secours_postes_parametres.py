@@ -60,6 +60,17 @@ with parcours() as (a, ctx, nav):
     verifier(sdp.locator('[data-dpi=document]').count() == 2 and '1 version précédente' in sdp.inner_text() and a.locator('[data-sauvegarde-dpi]').count() == 1, 'sauvegarde du DPI : documents du service en incident, dernière version d’abord'); capture(a, 'sauvegarde-dpi')
     sdp.get_by_role('button', name=re.compile('^Ouvrir Plan de soins')).first.click(); dp.locator('.dpi-document').wait_for(timeout=15000)
     verifier('Patient A (fictif)' in dp.inner_text() and a.evaluate("SIC.ui.App.session.evts.filter(e => e.type === 'SECOURS_SAUVEGARDE').length") == 1, 'sauvegarde du DPI : document lu, ouverture inscrite au journal'); capture(a, 'sauvegarde-dpi-document'); dp.get_by_role('button', name='Fermer').last.click(); time.sleep(0.4)
+    # Sauvegarde entière en une archive (0.171.0) : liste des patients, puis dossier d'un patient
+    verifier(sdp.locator('[data-dpi=lot]').count() == 1 and '4 patient(s)' in sdp.locator('[data-dpi=lot]').inner_text(), 'sauvegarde du DPI entière : une seule ligne, nombre de patients')
+    sdp.locator('[data-dpi=lot]').get_by_role('button', name=re.compile('^Ouvrir')).first.click(); dp.locator('[data-dpi=patient]').first.wait_for(timeout=15000)
+    verifier(dp.locator('[data-dpi=patient]').count() == 4 and 'absent de l’unité' in dp.inner_text(), 'sauvegarde du DPI entière : patients de l’unité, absent signalé'); capture(a, 'sauvegarde-dpi-patients')
+    dp.get_by_label('Chercher un patient').fill('kilo'); dp.get_by_role('button', name=re.compile('^Voir le dossier de KILO')).click(); dp.locator('[data-dpi=piece]').first.wait_for(timeout=8000)
+    verifier(dp.locator('[data-dpi=piece]').count() == 3 and a.evaluate("SIC.ui.App.session.evts.filter(e => e.type === 'SECOURS_SAUVEGARDE' && e.data.iep === '7900121').length") == 1, 'sauvegarde du DPI entière : documents du patient, dossier ouvert inscrit au journal'); capture(a, 'sauvegarde-dpi-dossier')
+    dp.get_by_role('button', name='Fermer').last.click(); time.sleep(0.4)
+    # Alerte au cadre quand aucune nouvelle sauvegarde n'arrive : délai d'une heure, copies fictives de deux heures
+    a.evaluate("() => { const g = SIC.ui.App.session.etat.config.gardien; g.dpi.delai = 1; g.dpiDepose = { g: 1, publique: 'A'.repeat(87) + '=' }; SIC.ui.ouvrirFenetre('secours', 'incident'); }"); time.sleep(1.5)
+    verifier('aucune nouvelle copie' in (a.locator('[data-dpi-alerte]').first.inner_text() if a.locator('[data-dpi-alerte]').count() else ''), 'sauvegarde du DPI : absence de nouvelle copie signalée au cadre'); capture(a, 'sauvegarde-dpi-alerte')
+    a.evaluate("() => { const g = SIC.ui.App.session.etat.config.gardien; g.dpi.delai = 36; delete g.dpiDepose; }")
     a.evaluate("SIC.ui.ouvrirFenetre('secours', 'incident')"); time.sleep(1)
     # Comptes provisoires (0.147.0) : créé par le cadre pendant l'incident, fermé avec un motif ; celui du jeu fictif, validé par l'administrateur
     pcp = a.locator('[data-panneau=comptes-provisoires]'); verifier(pcp.locator('[data-compte="dr.remplacant"]').count() == 1, 'comptes provisoires : compte du jeu fictif affiché au cadre')

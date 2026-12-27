@@ -500,7 +500,7 @@
         }
   } });
   // Fichiers des parties propres aux modules (chargés à la demande avec demo.js ; même liste que chargement.js)
-  var FICHIERS = ['demo-isocont', 'demo-agenda', 'demo-travaux', 'demo-vehicules', 'demo-suivi', 'demo-salles', 'demo-infos', 'demo-equipe', 'demo-messagerie', 'demo-controles', 'demo-audits', 'demo-conges', 'demo-clinique', 'demo-prescriptions', 'demo-secours', 'demo-transmissions', 'demo-observations', 'demo-social', 'demo-recueil', 'demo-legaux', 'demo-documents', 'demo-apprentissage'];
+  var FICHIERS = ['demo-isocont', 'demo-agenda', 'demo-travaux', 'demo-vehicules', 'demo-suivi', 'demo-salles', 'demo-infos', 'demo-equipe', 'demo-messagerie', 'demo-controles', 'demo-audits', 'demo-conges', 'demo-clinique', 'demo-prescriptions', 'demo-dpi', 'demo-secours', 'demo-transmissions', 'demo-observations', 'demo-social', 'demo-recueil', 'demo-legaux', 'demo-documents', 'demo-apprentissage'];
   SIC.demo = {
     FICHIERS: FICHIERS,
     /** Parties du jeu de démonstration (socle et modules), rangées par rang. */

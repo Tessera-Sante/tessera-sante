@@ -59,3 +59,44 @@ test('Lecture : rôle autorisé, mode secours activé dans le service, fonction 
   assert.throws(() => essai(act, ['IDE'], {}, Object.assign({}, cfg, { validations: { etats: { 'secours-dpi': E } } })), /désactivée/);
   essai([], ['IDE'], {}, Object.assign({}, cfg, { secours: { sauvegarde: 'toujours' } }));
 });
+
+const L = require('../app/js/lecture-dpi.js'), DD = require('../app/js/demo-dpi.js'), JS = require('../app/js/donnees-js.js');
+const zip = require('../app/js/documents-export.js').zip;
+
+test('Sauvegarde entière : tout sur deux jours, puis la dernière de chaque jour et de chaque unité', () => {
+  const n = (j, h, u) => '202612' + j + '-' + h + '0000-' + (u || 'a').repeat(8) + h.repeat(12) + '.lot.tdpi', t = Date.UTC(2026, 11, 24, 20), ici = [n('24', '18')];
+  assert.match(n('24', '18'), D.NOM); assert.ok(D.estLot(n('24', '18'))); assert.ok(!D.estLot('20261224-180000-' + 'a'.repeat(32) + '.tdpi'));
+  const la = [n('24', '06'), n('23', '06'), n('23', '12'), n('20', '06'), n('20', '18'), n('20', '06', 'b'), n('16', '18')];
+  assert.deepEqual(D.perimees(ici, la, 7, t), [n('20', '06'), n('16', '18')]);
+  assert.deepEqual(D.perimees([], la, 7, t), [], 'dossier vidé : rien n’est retiré ailleurs');
+  const d = (h) => '20261220-' + h + '0000-' + h.repeat(16) + '.tdpi';
+  assert.deepEqual(D.perimees(ici, [d('06'), d('18')], 7, t), [], 'documents isolés : règle inchangée');
+  assert.equal(D.derniere(la, t), Date.UTC(2026, 11, 24, 6)); assert.equal(D.derniere([], t), 0);
+});
+
+test('Lecture d’une sauvegarde entière : unité, patients, documents, dossiers manquants', async () => {
+  const f = DD.fichiers({ t: Date.UTC(2026, 11, 24, 5) }), p = await D.paire(cle, 1);
+  const c = await D.chiffrer(p.publique, 1, 'U1', Object.assign({ patients: 4, fichiers: f.length }, META), zip(f), true), o = await D.ouvrir(c.octets, p.privee);
+  assert.ok(D.estLot(c.nom)); assert.equal(o.patients, 4);
+  const s = L.depuisArchive(o.octets), u = await L.lire(s);
+  assert.equal(u.length, 1); assert.equal(u[0].libelle, 'PSY FICTIF'); assert.equal(u[0].patients.length, 4); assert.deepEqual(u[0].sansDossier, []); assert.equal(u[0].absents, 0);
+  const k = u[0].patients[3]; assert.equal(k.nom, 'KILO (fictif)'); assert.equal(k.prenom, 'Jean Charles'); assert.equal(k.nomNaissance, 'LIMA (fictif)'); assert.equal(k.iep, '7900121'); assert.equal(k.lit, 'HD3-P'); assert.ok(k.present); assert.ok(!u[0].patients[2].present);
+  assert.equal(k.documents.length, 3); assert.equal(k.documents.filter((x) => x.numerise).length, 1);
+  assert.match(Buffer.from(await s.lire(k.documents[0].fichier)).toString('latin1'), /^%PDF/);
+  // Dossier d'un patient absent, document absent : comptés ; plusieurs unités dans un même dossier
+  const moins = f.filter((x) => !/900102/.test(x.nom) && !/900121.*Courrier/.test(x.nom)), src = (l) => ({ noms: l.map((x) => x.nom), lire: async (n) => l.find((x) => x.nom === n).contenu });
+  const m = await L.lire(src(moins)); assert.equal(m[0].sansDossier.length, 1); assert.ok(m[0].absents >= 1);
+  const deux = await L.lire(src(DD.fichiers({ base: 'uf_1/' }).concat(DD.fichiers({ base: 'uf_2/' })))); assert.equal(deux.length, 2); assert.ok(deux[1].patients[0].fiche.startsWith('uf_2/'));
+  await assert.rejects(L.lire(src([])), /Aucune liste/);
+  await assert.rejects(L.lire(src([{ nom: 'data_listePatients.js', contenu: Buffer.from("var myData=[['0','a']];") }])), /nombre de colonnes/);
+});
+
+test('Données lues sans être exécutées ; chemin hors de la sauvegarde refusé', async () => {
+  globalThis.execute = 0;
+  const v = JS.variables("var a='l\\'eau \\u00e9';\nvar b=[1,['x',null],{c:true}];\nglobalThis.execute=1;var d=(function(){globalThis.execute=2})();");
+  assert.equal(v.a, "l'eau é"); assert.equal(v.b[1][0], 'x'); assert.equal(globalThis.execute, 0);
+  const f = DD.fichiers(), i = f.findIndex((x) => x.nom === 'data_listePatients.js'), t = Buffer.from(f[i].contenu).toString().replace(/autres\/allergies_et_antecedents\.pdf/, '../../secret.pdf');
+  f[i] = { nom: f[i].nom, contenu: Buffer.from(t) }; f.push({ nom: 'secret.pdf', contenu: Buffer.from('x') });
+  const u = await L.lire({ noms: f.map((x) => x.nom), lire: async (n) => f.find((x) => x.nom === n).contenu });
+  assert.equal(u[0].patients[0].documents[0].fichier, '');
+});
