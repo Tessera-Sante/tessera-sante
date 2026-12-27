@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.176.0', date: '2026-12-27', lignes: [
+      { texte: '« Recharger la page » et « Réessayer » relisent maintenant tous les fichiers de Tessera sur le serveur, comme Ctrl + F5. Vos réglages et vos données ne sont pas touchés.' }
+    ] },
     { version: '0.175.0', date: '2026-12-27', lignes: [
       { roles: ['CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS', 'ADMIN'], module: 'patients', onglet: 'consultations', fonction: 'tracabilite-consultations', texte: 'Le registre des consultations montre aussi qui a ouvert les Transmissions, les Observations, le Suivi social, les Documents légaux et l’Information médicale d’un patient.' }
     ] },
