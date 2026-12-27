@@ -180,7 +180,7 @@
         d.feuilles.forEach(function (x) {
           var c = x.chemin.join('/'), a = i || rangs.get(x.rang); if (!a || !x.v) return;
           // Une valeur partagée par beaucoup de patients (nom de l'unité, du service) n'identifie personne
-          if (i && !/liste|donn[ée]es?List/i.test(x.chemin[0] + '') || /contact|adresse|patient$/i.test(c)) { if (PERSO.test(c) && valeurs.get(c + '\u0001' + x.v).size < Math.max(COMMUN, patients.size * PART)) retenir(a, x.v, /adresse|rue/i.test(c)); }
+          if (i && !/liste|donn[ée]es?List/i.test(x.chemin[0] + '') || /contact|adresse/i.test(c) || /patient$/i.test(c)) { if (PERSO.test(c) && valeurs.get(c + '\u0001' + x.v).size < Math.max(COMMUN, patients.size * PART)) retenir(a, x.v, /adresse|rue/i.test(c)); }
           if (/^(num\w*|ipp|iep|nda|ins)$|ipp$|iep$/i.test(x.chemin[x.chemin.length - 1]) && /^\d{4,}$/.test(x.v)) a.nombres.add(x.v);
           entete(a, x.v);
         });
