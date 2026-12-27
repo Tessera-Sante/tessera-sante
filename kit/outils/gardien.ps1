@@ -608,7 +608,7 @@ function Faire-Dpi($communs) {
   if (-not $communs.dpiActif) { return (Resultat 6 'Copie de la sauvegarde du DPI non activée dans les réglages communs.') }
   if (-not $communs.dpiSources.Count) { return (Resultat 6 'Ce poste ne reçoit pas de sauvegarde du DPI, d''après les réglages communs.') }
   $data = Dossier-Donnees; if (-not (Test-Path -LiteralPath (Join-Path $data 'coffre.json'))) { return (Resultat 1 'Dossier principal injoignable : nouvel essai au retour du réseau.') }
-  $ano = @(); $faites = 0; $presentes = 0; $attente = 0; $refusees = 0; $recente = $null; $retirees = 0; $lots = 0
+  $ano = @(); $faites = 0; $presentes = 0; $attente = 0; $refusees = 0; $recente = $null; $retirees = 0; $lots = 0; $arrivent = 0
   # Empreintes déjà calculées par cette session, pour ne relire que les fichiers nouveaux ou changés
   $f_vus = Join-Path $DOSSIER 'dpi-vus.json'; $vus = @{}; $ancien = Lire-Json $f_vus; if ($ancien) { foreach ($x in $ancien.PSObject.Properties) { $vus[$x.Name] = [string]$x.Value } }
   $gardes = @{}; $racineDpi = Join-Path $data 'sauvegarde-dpi'
@@ -621,10 +621,10 @@ function Faire-Dpi($communs) {
       try {
         $x = Copier-Lot $dossier $cible $communs $s; $derniere = $x.date
         if ($x.nom) { [void]$noms.Add($x.nom); $presentes++; if ($x.faite) { $faites++; $lots++ } }
-        if ($x.attente) { $attente++ }; if ($x.anomalie) { $ano += $x.anomalie }
+        if ($x.attente) { $arrivent++ }; if ($x.anomalie) { $ano += $x.anomalie }
       } catch {
         $err = $_.Exception.GetBaseException(); $f = New-Object System.IO.FileInfo (Join-Path $dossier $DPI_LISTE); if ($f.Exists) { $derniere = $f.LastWriteTimeUtc }
-        if (@(32, 33) -contains ($err.HResult -band 0xFFFF) -or $err -is [System.IO.FileNotFoundException] -or $err -is [System.IO.DirectoryNotFoundException]) { $attente++ } else { $refusees++; Noter 'Sauvegarde du DPI' ('Archive non faite : ' + $err.GetType().Name) }
+        if (@(32, 33) -contains ($err.HResult -band 0xFFFF) -or $err -is [System.IO.FileNotFoundException] -or $err -is [System.IO.DirectoryNotFoundException]) { $arrivent++ } else { $refusees++; Noter 'Sauvegarde du DPI' ('Archive non faite : ' + $err.GetType().Name) }
       }
     }
     foreach ($f in $(if ($lot) { @() } else { Fichiers-Origine $dossier })) {
@@ -667,7 +667,8 @@ function Faire-Dpi($communs) {
   if ($refusees) { $ano += ('Sauvegarde du DPI : ' + $refusees + ' fichier(s) non copié(s) (illisibles, plus de 500 Mo, ou écriture impossible).') }
   $t = $(if ($lots) { $lots.ToString() + ' sauvegarde(s) entière(s) chiffrée(s), ' } else { '' }) + ($faites - $lots) + ' document(s) chiffré(s), ' + $presentes + ' à jour dans Tessera.'
   if ($recente) { $t += ' Sauvegarde du DPI la plus récente : ' + $recente.ToLocalTime().ToString('dd/MM à HH:mm') + '.' }
-  if ($attente) { $t += ' ' + $attente + ' fichier(s) ou sauvegarde(s) en cours d''écriture : au prochain passage.' }
+  if ($attente) { $t += ' ' + $attente + ' fichier(s) en cours d''écriture : au prochain passage.' }
+  if ($arrivent) { $t += ' ' + $arrivent + ' sauvegarde(s) en cours d''arrivée : au prochain passage.' }
   if ($retirees) { $t += ' ' + $retirees + ' ancienne(s) copie(s) retirée(s).' }
   if ($ano.Count) { return (Resultat 3 (($ano -join ' ') + ' ' + $t) $ano) }
   return (Resultat 0 $t)
