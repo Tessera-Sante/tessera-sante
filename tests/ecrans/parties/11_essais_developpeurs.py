@@ -40,7 +40,9 @@ with parcours() as (a, ctx, nav):
     c2 = nav.new_context(locale='fr-FR'); o = c2.new_page(); o.route('**/*.js', perdre); o.goto(ARGS.url)
     o.get_by_role('button', name='Mode démonstration (données fictives)').wait_for(timeout=30000)
     verifier(o.evaluate("SIC.modules.liste().some(m => m.id === 'patients') && SIC.ouverture.rechargements().n === 1"), 'ouverture : fichier perdu une fois, page rechargée, module Patients présent')
-    o.evaluate('SIC.chargement.pret().then(() => true)'); time.sleep(1); pertes.update(reste=1, fichier='ui-agenda.js'); o.goto(ARGS.url); time.sleep(5)
+    o.evaluate('SIC.chargement.pret().then(() => true)'); time.sleep(1); pertes.update(reste=1, fichier='ui-agenda.js'); o.goto(ARGS.url)
+    # Rien évaluer avant le rechargement : evaluate compte comme une action de l'agent, et time.sleep suspend les fichiers interceptés
+    o.wait_for_timeout(8000)
     verifier(attendre_vrai(o, "SIC.ouverture && SIC.ouverture.rechargements().n === 1 && SIC.chargement.etat().fin && !SIC.chargement.etat().erreur"), 'ouverture : écran de module perdu une fois, page rechargée')
     pertes.update(reste=99, fichier='module-patients.js'); o.goto(ARGS.url); alerte = o.get_by_role('alert'); alerte.wait_for(timeout=30000)
     verifier('js/module-patients.js' in alerte.inner_text() and o.get_by_role('button', name='Mode démonstration (données fictives)').count() == 0, 'ouverture : fichier toujours absent, outil non démarré, fichier nommé'); capture(o, 'ouverture-incomplete')
