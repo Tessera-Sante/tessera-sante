@@ -11,7 +11,7 @@
 (function (root) {
   'use strict';
   var SIC = root.SIC = root.SIC || {};
-  var CLE = 'tessera-ouverture', ESSAIS = 2, OUBLI = 120000, DELAIS = [500, 2500];
+  var CLE = 'tessera-ouverture', ESSAIS = 2, OUBLI = 120000, DELAIS = [500, 2500], SILENCE = 15000, INSTALLATION = 60000;
   var doc = root.document, manques = [], demarre = false, enCours = false, avant = lire();
 
   /** Rechargements déjà faits pour cette ouverture : { n, le, fichiers } ; oubliés après deux minutes. */
@@ -40,6 +40,59 @@
     return true;
   }
 
+  /** Poste qui garde l'outil hors réseau : c'est sw.js qui tient les fichiers ; on lui fait chercher la version publiée. */
+  async function majHorsReseau() {
+    var r = await root.navigator.serviceWorker.getRegistration('./');
+    if (!r) return null;
+    await r.update();
+    var w = r.installing || r.waiting;
+    if (!w) return { version: null, ecarts: [] };
+    return new Promise(function (ok) {
+      function suivre() {
+        if (w.state === 'activated') ok({ version: null, ecarts: [] });
+        else if (w.state === 'redundant') ok({ version: null, ecarts: ['sw.js'] });   // version en cours de publication
+      }
+      w.addEventListener('statechange', suivre); suivre();
+    });
+  }
+  function relireFichiers(suivi, travail) {
+    return new Promise(function (ok) {
+      var c = travail.cadre = element('iframe');
+      travail.ecoute = function (ev) {
+        if (ev.source !== c.contentWindow || ev.origin !== root.location.origin || !ev.data) return;
+        if ('fin' in ev.data) ok(ev.data.fin); else suivi(ev.data.faits, ev.data.total);
+      };
+      root.addEventListener('message', travail.ecoute);
+      c.hidden = true; c.src = 'rafraichir.html';
+      doc.body.appendChild(c);
+    });
+  }
+  /**
+   * Relit les fichiers de l'outil sur le serveur, comme Ctrl + F5 (0.176.0) : un simple rechargement reprend les copies
+   * que le navigateur garde encore. À appeler avant de recharger. Rend { version, ecarts } (fichiers qui ne sont pas
+   * ceux de la version publiée), ou null si c'est impossible ici (outil ouvert depuis un dossier, serveur muet) : la page
+   * se recharge alors simplement. Ne rejette jamais.
+   */
+  function rafraichir(suivi) {
+    var travail = {}, delai;
+    return new Promise(function (ok) {
+      function rien() { ok(null); }
+      function attendre(ms) { root.clearTimeout(delai); delai = root.setTimeout(rien, ms); }
+      function avance(faits, total) { attendre(SILENCE); if (suivi) suivi(faits, total); }
+      try {
+        if (!/^https?:$/.test(root.location.protocol)) return rien();
+        var sw = root.navigator.serviceWorker;
+        var horsReseau = !!(sw && sw.controller);
+        attendre(horsReseau ? INSTALLATION : SILENCE);
+        (horsReseau ? majHorsReseau() : relireFichiers(avance, travail)).then(ok, rien);
+      } catch (e) { rien(); }
+    }).then(function (r) {
+      root.clearTimeout(delai);
+      if (travail.cadre) { root.removeEventListener('message', travail.ecoute); travail.cadre.remove(); }
+      return r;
+    });
+  }
+
   function element(nom, texte, classe) {
     var e = doc.createElement(nom);
     if (texte) e.textContent = texte;
@@ -55,7 +108,10 @@
     var carte = element('div', '', 'carte'), liste = element('ul'), b = element('button', 'Recharger la page', 'btn primaire'), ecran = element('div', '', 'ecran');
     scriptsManquants().forEach(function (f) { liste.appendChild(element('li', f)); });
     b.type = 'button';
-    b.addEventListener('click', function () { oublier(); root.location.reload(); });
+    b.addEventListener('click', function () {
+      b.disabled = true; b.textContent = 'Relecture des fichiers…';
+      rafraichir().then(function () { oublier(); root.location.reload(); });
+    });
     carte.setAttribute('role', 'alert');
     [element('h1', 'Tessera n’a pas pu s’ouvrir en entier'),
       element('p', 'Une partie de l’outil n’est pas arrivée jusqu’à ce poste. Tessera ne s’ouvre pas incomplet, pour ne pas afficher ni enregistrer des données à moitié. Vos données ne sont pas touchées.'),
@@ -96,6 +152,7 @@
       var a = root.navigator && root.navigator.userActivation;
       return !!a && !a.hasBeenActive && recharger();
     },
+    rafraichir: rafraichir,
     /** Tout est chargé : la prochaine ouverture repart avec tous ses essais. */
     complete: oublier,
     /** Fichiers non reçus depuis cette ouverture. */

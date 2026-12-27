@@ -11,7 +11,7 @@
   'use strict';
   var SIC = self.SIC, U = SIC.ui, h = U.h;
   var INTERVALLE = 30 * 60000, CLE = 'sic-verif-version', CLE_ATTENDUE = 'sic-version-attendue';
-  var etat = { derniere: 0, ignoree: null, enCours: false, bandeau: null };
+  var etat = { derniere: 0, ignoree: null, enCours: false, bandeau: null, incomplete: null };
 
   var comparer = SIC.model.comparerVersions;
 
@@ -45,22 +45,27 @@
     });
   }
 
-  function retirerBandeau() { if (etat.bandeau) { etat.bandeau.remove(); etat.bandeau = null; } }
+  function retirerBandeau() { etat.incomplete = null; if (etat.bandeau) { etat.bandeau.remove(); etat.bandeau = null; } }
 
-  async function recharger(v) {
+  /** 0.176.0 : fichiers relus sur le serveur avant de recharger (le navigateur garde sinon les anciens plusieurs minutes). */
+  async function recharger(v, bouton) {
+    bouton.disabled = true; bouton.textContent = 'Relecture des fichiers…';
+    var r = await SIC.ouverture.rafraichir(function (faits, total) { bouton.textContent = 'Relecture des fichiers : ' + Math.floor(100 * faits / total) + ' %'; });
+    // Le site n'a pas encore toute la nouvelle version : recharger maintenant mélangerait deux versions
+    if (r && (r.ecarts.length || (r.version && comparer(r.version, v) < 0))) return afficher(v, true);
     var saisie = document.querySelector('dialog[open]');
-    if (saisie && !await SIC.ui.confirmer('Une fenêtre de saisie est ouverte : ce qui n’est pas enregistré sera perdu. Recharger quand même ?')) return;
+    if (saisie && !await SIC.ui.confirmer('Une fenêtre de saisie est ouverte : ce qui n’est pas enregistré sera perdu. Recharger quand même ?')) return afficher(v, false);
     try { sessionStorage.setItem(CLE_ATTENDUE, v); } catch (e) { /* stockage indisponible */ }
     location.reload();
   }
 
   function afficher(v, incomplet) {
-    retirerBandeau();
+    retirerBandeau(); etat.incomplete = incomplet ? v : null;
     etat.bandeau = h('div', { class: 'bandeau-version', role: 'status' },
       h('span', { text: incomplet
-        ? 'La version ' + v + ' n’est pas encore entièrement disponible sur ce poste (fichiers encore en cache). Réessayez dans quelques minutes.'
+        ? 'La version ' + v + ' n’est pas encore entièrement disponible (publication en cours). Vous pouvez continuer à travailler ; réessayez dans quelques minutes.'
         : 'Une nouvelle version de l’outil est disponible (' + v + ', vous utilisez la ' + SIC.VERSION + '). Enregistrez votre saisie en cours, puis rechargez la page.' }),
-      h('button', { class: 'btn petit primaire', type: 'button', onclick: function () { recharger(v); } }, incomplet ? 'Réessayer' : 'Recharger la page'),
+      h('button', { class: 'btn petit primaire', type: 'button', onclick: function (ev) { recharger(v, ev.currentTarget); } }, incomplet ? 'Réessayer' : 'Recharger la page'),
       h('button', { class: 'btn petit', type: 'button', onclick: function () { etat.ignoree = v; retirerBandeau(); } }, 'Plus tard'));
     document.body.appendChild(etat.bandeau);
   }
@@ -72,7 +77,7 @@
     etat.enCours = true; etat.derniere = Date.now();
     try {
       var v = await versionPubliee();
-      if (v && comparer(v, SIC.VERSION) > 0 && v !== etat.ignoree) afficher(v, false);
+      if (v && comparer(v, SIC.VERSION) > 0 && v !== etat.ignoree) { if (etat.incomplete !== v) afficher(v, false); }
       else if (!v || comparer(v, SIC.VERSION) <= 0) retirerBandeau();
       return v;
     } catch (e) { return null; }       // site injoignable : nouvelle tentative plus tard

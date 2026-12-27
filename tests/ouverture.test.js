@@ -26,7 +26,7 @@ function ouvrir(memoire, options = {}) {
   const root = {
     document: { getElementById: () => app, createElement: (n) => new Element(n) },
     addEventListener: (n, f) => { ecoutes[n] = f; },
-    setTimeout: (f) => f(), location: { reload: () => { o.recharges++; } },
+    setTimeout: (f, d) => { if (d < 10000) f(); }, clearTimeout: () => { }, location: { protocol: options.protocole || 'file:', reload: () => { o.recharges++; } },
     navigator: { userActivation: { hasBeenActive: !!options.agentActif } }
   };
   Object.defineProperty(root, 'sessionStorage', { get() {
@@ -59,12 +59,13 @@ test('Fichier perdu : rechargé seul, puis démarrage, et le rapport garde la tr
   assert.equal(m.size, 0);
 });
 
-test('Fichier toujours absent : deux rechargements, puis un message, jamais de démarrage', () => {
+test('Fichier toujours absent : deux rechargements, puis un message, jamais de démarrage', async () => {
   const m = new Map(); let recharges = 0, o;
   for (let i = 0; i < 4; i++) { o = ouvrir(m); o.perdre('js/module-patients.js'); o.demarrer(); o.finPage(); recharges += o.recharges; assert.equal(o.demarrages, 0); }
   assert.equal(recharges, 2);
   assert.match(o.app.texte(), /n’a pas pu s’ouvrir en entier.*js\/module-patients\.js/);
   o.app.tous().find((e) => e.tagName === 'BUTTON').clics[0]();   // « Recharger la page » : essais remis à zéro
+  await new Promise((ok) => setTimeout(ok, 10));
   assert.equal(o.recharges, 1);
   assert.equal(m.size, 0);
 });
@@ -92,6 +93,17 @@ test('Suite de l’outil perdue : rechargée seulement si l’agent n’a encore
   o = ouvrir(new Map(), { agentActif: true }); o.demarrer();
   assert.equal(o.SIC.suiteIncomplete('js/ui-agenda.js'), false); assert.equal(o.recharges, 0);
   assert.equal(o.SIC.manques().join(), 'js/ui-agenda.js');
+});
+
+test('Relecture des fichiers : impossible depuis un dossier, rendu null sans erreur', async () => {
+  assert.equal(await ouvrir(new Map()).SIC.rafraichir(), null);
+});
+
+test('Relecture des fichiers : la page garde sa règle de sécurité, seule la page invisible lit ce même site', () => {
+  const cadre = fs.readFileSync(path.join(APP, 'rafraichir.html'), 'utf8');
+  assert.match(PAGE, /connect-src 'none'/);
+  assert.match(cadre, /default-src 'none'; script-src 'self'; connect-src 'self';/);
+  assert.deepEqual([...cadre.matchAll(/<script src="([^"]+)"/g)].map((x) => x[1]), ['js/rafraichir.js']);
 });
 
 test('Page : contrôle chargé en premier, démarrage en dernier', () => {
