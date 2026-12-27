@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.171.0', date: '2026-12-27', lignes: [
+      { module: 'secours', fonction: 'copie-sauvegarde-dpi', texte: 'La sauvegarde du DPI rangée par patient se lit maintenant dans Tessera : la liste des patients de l’unité, puis les documents de chacun. Chaque dossier ouvert est inscrit au journal.' },
+      { roles: ['CADRE', 'ADMIN'], fonction: 'copie-sauvegarde-dpi', texte: 'Un message en haut de l’écran prévient le cadre et l’administrateur quand aucune nouvelle sauvegarde du DPI n’est arrivée. Le délai se règle dans Sauvegardes et exports, Gardien des postes.' }
+    ] },
     { version: '0.170.1', date: '2026-12-27', lignes: [
       { roles: ['IDE', 'AS', 'CADRE', 'MEDECIN'], module: 'secours', fonction: 'secours-dpi', texte: 'Reprise après une panne du DPI : un texte « réservé au pôle » n’est plus montré aux agents des autres pôles. La ligne indique qu’un agent du pôle doit la ressaisir.' },
       { roles: ['CADRE'], module: 'transmissions', fonction: 'transmissions', texte: 'Droit d’accès du patient : si vous n’êtes pas du pôle, l’export signale le texte réservé sans le montrer. Demandez-le à un agent du pôle avant de remettre le document.' }

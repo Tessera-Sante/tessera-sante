@@ -79,9 +79,17 @@ Certains établissements reçoivent, sur un poste du service, une sauvegarde du 
 - **L'original n'est jamais touché** : ni modifié, ni déplacé, ni supprimé.
 - Le gardien **ne peut pas relire** la copie : il n'a que la partie publique d'une clé.
 - **Lecture dans Tessera** : *Secours du DPI → Sauvegarde du DPI*, pendant un incident seulement (réglable), avec le droit « Lire la copie de la sauvegarde du DPI » (infirmier, cadre et médecins par défaut ; aides-soignants à ajouter dans *Rôles et accès*). Chaque ouverture est inscrite au journal, sans le nom du document.
-- **Réglages** : poste, service et dossier ; passage toutes les 60 minutes ; copies gardées 7 jours ; alerte après 36 heures sans nouvelle sauvegarde.
+- **Réglages** : poste, service et dossier ; passage toutes les 60 minutes ; copies gardées 7 jours ; alerte après 36 heures sans nouvelle sauvegarde (à réduire si le DPI en envoie plusieurs par jour, par exemple 12 heures).
+- **Alerte** : dans le gardien du poste, et en haut de l'écran de Tessera pour le cadre du service et l'administrateur, même si le poste qui reçoit la sauvegarde est éteint. Elle dit que rien n'est arrivé, pas pourquoi.
 
-**Limites** : une session doit être ouverte sur le poste ; les documents de plus de 500 Mo sont laissés de côté ; un document que Tessera ne sait pas afficher est téléchargé **en clair** sur le poste, à supprimer après lecture. Une copie ne prouve pas son origine : comparer le repère affiché par Tessera et par le gardien à la mise en place. Clé du module renouvelée : enregistrer de nouveau les réglages.
+**Sauvegarde rangée par patient** (un dossier par unité, contenant `data_listePatients.js`, puis un dossier par patient) :
+
+- le gardien fait **une seule archive chiffrée par sauvegarde** ; dans Tessera, on choisit le patient, puis le document ;
+- il attend deux minutes après l'arrivée du dernier fichier, et **ne copie pas une sauvegarde où le dossier d'un patient manque** : il le signale et garde les copies précédentes ;
+- toutes les sauvegardes des deux derniers jours sont gardées, puis la dernière de chaque jour, jusqu'à la fin de la durée de garde ;
+- indiquer **le dossier de l'unité du service**, pas le dossier qui contient toutes les unités : il est refusé.
+
+**Limites** : une session doit être ouverte sur le poste ; les documents et les sauvegardes de plus de 500 Mo sont laissés de côté ; un document que Tessera ne sait pas afficher est téléchargé **en clair** sur le poste, à supprimer après lecture. Une copie ne prouve pas son origine : comparer le repère affiché par Tessera et par le gardien à la mise en place. Clé du module renouvelée : enregistrer de nouveau les réglages.
 
 ## 7. Essayer un poste
 

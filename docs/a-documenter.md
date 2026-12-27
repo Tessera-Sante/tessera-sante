@@ -72,3 +72,15 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **Défaut corrigé** : ces deux écrans montraient le texte réservé à un agent d'un autre pôle (modules Transmissions et Observations, livrés désactivés).
 - **Règle** : hors du pôle, le texte est remplacé par « Réservé au pôle : texte à demander à un agent du pôle ». Dans la reprise, l'agent ne peut pas noter la ligne « Ressaisi » ni « Rien à ressaisir » : elle attend un agent du pôle. L'administrateur voit tout, comme avant. `aReprendre` masque par défaut si l'appelant ne fournit pas `masquer`.
 - **À reprendre dans** : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/fiche-technique.md`, `kit/13` (droit d'accès), guide du mode secours.
+
+## 0.171.0 — Copie de la sauvegarde du DPI : une archive par sauvegarde, alerte dans Tessera (27 décembre 2026)
+
+- **Demandes du porteur** (27 décembre 2026) : adapter la copie chiffrée sur 7 jours à la vraie sauvegarde ; prévenir si la sauvegarde ne s'est pas faite.
+- **Structure reconnue** (`app/js/lecture-dpi.js`) : `data_listePatients.js` à la racine de l'unité (31 colonnes, dont le dossier du patient et ses documents), puis `<PATIENT>_<IPP>/<séjour>/` avec `donneesPatient.js`, `listeAutres.js`, `listeDocuments.js`, `listeFiches.js`, `autres/`, `documents/`, `fiches/`. Fichiers « .js » lus comme du texte, jamais exécutés (`app/js/donnees-js.js`, partagé avec la page d'analyse). Nombre de colonnes différent : rien n'est lu.
+- **Gardien** : archive ZIP faite en mémoire, puis chiffrée au format « TESDPI1 » inchangé ; nom `AAAAMMJJ-HHMMSS-<unité, 8><signature, 24>.lot.tdpi`. Attente de deux minutes d'après la date d'écriture et de création ; sauvegarde refusée si le dossier d'un patient cité manque ; documents cités mais absents seulement comptés ; dossier de plusieurs unités refusé. Autres sauvegardes : un fichier chiffré par document, comme avant.
+- **Allègement** : tout sur deux jours, puis la dernière archive de chaque jour et de chaque unité ; même règle dans `gardien.ps1`, `miroir-robocopy.ps1` et `sauvegarde-dpi.js`.
+- **Tessera** : liste des patients, puis documents ; `SECOURS_SAUVEGARDE` porte `iep` (numéro de séjour) à l'ouverture du dossier d'un patient, jamais son nom. Alerte au cadre du service et à l'administrateur (`bandeau`, `app/js/ui-sauvegarde-dpi.js`), même délai que le gardien.
+- **Choix de Claude, à confirmer** : deux jours entiers puis une archive par jour ; numéro de séjour au journal ; délai par défaut laissé à 36 heures.
+- **Déjà à jour** : `kit/22` § 6 (PDF à régénérer).
+- **À reprendre dans** : `docs/architecture.md` § 7 septdecies, `docs/fiche-technique.md`, `docs/cryptographie.md` (nom et contenu des copies), `kit/05`, `kit/14`, `CHANGELOG.md`.
+- **À valider** : essai sur un vrai poste avec la vraie sauvegarde (service informatique) ; numéro de séjour au journal (délégué à la protection des données).
