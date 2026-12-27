@@ -42,7 +42,13 @@
   function patients(m) {
     var mes = U.App.service !== '*' ? [U.App.service] : s().mesServices(), LP = SIC.listePatients;
     return Object.keys(fiches()).map(function (k) { return fiches()[k]; }).filter(function (f) { return f && !f.fusionneDans && !f.supprime && sejourEnCours(f) && mes.indexOf(f.service) >= 0 && (m ? m.ouverture : ouverture)(f.service) !== 'ferme'; })
-      .sort(function (a, b) { return (choix.tri === 'chambre' ? String(sejourEnCours(a).chambre || '~').localeCompare(String(sejourEnCours(b).chambre || '~'), 'fr', { numeric: true }) : 0) || nomP(a).localeCompare(nomP(b), 'fr'); });
+      .sort(comparer);
+  }
+  /** Ordre choisi pour la liste des patients : par chambre (sans chambre en dernier) ou par nom. */
+  function comparer(a, b) {
+    function chambre(f) { return String((sejourEnCours(f) || {}).chambre || ''); }
+    var x = chambre(a), y = chambre(b);
+    return (choix.tri === 'chambre' ? (!x - !y) || x.localeCompare(y, 'fr', { numeric: true }) : 0) || nomP(a).localeCompare(nomP(b), 'fr');
   }
 
   // ------------------------------------------------------------ Formulaire d'une prescription
@@ -376,5 +382,5 @@
       effetAnnulation: function (e) { return e.type === 'PRESCRIPTION' ? 'La prescription disparaît de l’ordonnance ; elle reste au journal.' : 'Le changement est annulé.'; }
     }
   });
-  U.prescriptions = { resume: resume, resumeV: resumeV, modaleNouvelle: modaleNouvelle, acces: acces, ecranPatient: ecranPatient, choixPatient: choixPatient, choixVersDossier: choixVersDossier, patientGarde: patientGarde, dossier: dossier, boutonNouvelle: boutonNouvelle, patients: patients, choix: choix, etat: st, idsDe: idsDe, sejourEnCours: sejourEnCours, rolesDans: rolesDans, nomP: nomP, moi: moi, auteur: auteur, quand: quand, champDate: champDate, modaleHistorique: modaleHistorique, fiches: fiches, ouverture: ouverture };
+  U.prescriptions = { resume: resume, resumeV: resumeV, modaleNouvelle: modaleNouvelle, acces: acces, ecranPatient: ecranPatient, choixPatient: choixPatient, comparer: comparer, choixVersDossier: choixVersDossier, patientGarde: patientGarde, dossier: dossier, boutonNouvelle: boutonNouvelle, patients: patients, choix: choix, etat: st, idsDe: idsDe, sejourEnCours: sejourEnCours, rolesDans: rolesDans, nomP: nomP, moi: moi, auteur: auteur, quand: quand, champDate: champDate, modaleHistorique: modaleHistorique, fiches: fiches, ouverture: ouverture };
 })();

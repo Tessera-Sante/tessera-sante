@@ -185,7 +185,7 @@
     return function () {
       V.onglet = code;
       var non = indisponible(); if (non) return non;
-      if (V.doc && V.doc.onglet === code) { 
+      if (V.doc && V.doc.onglet === code) {
         var c = courant();
         // Autre patient choisi depuis un autre onglet du dossier : le document se ferme, sauf saisie en cours, qui garde son patient
         if (c && code === 'patient' && RX.choix.patient !== c.f.id) { if (V.b && V.b.modifie) RX.choix.patient = c.f.id; else c = null; }
@@ -232,7 +232,7 @@
   // ------------------------------------------------------------ Parcours légal d'un patient
   /** Patients qui ont un suivi légal, puis les autres patients hospitalisés ; `f` : patient affiché. */
   function groupesPatients(f) {
-    var suivis = patients().map(function (x) { return x.f; }), autres = RX.patients(MOD).filter(function (x) { return suivis.indexOf(x) < 0; });
+    var suivis = patients().map(function (x) { return x.f; }).sort(RX.comparer), autres = RX.patients(MOD).filter(function (x) { return suivis.indexOf(x) < 0; });
     if (f && suivis.indexOf(f) < 0 && autres.indexOf(f) < 0) autres.push(f);
     return [['Avec un suivi légal', suivis], ['Autres patients', autres]];
   }
