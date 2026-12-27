@@ -200,17 +200,18 @@
     return Object.keys((st && st.bons) || {}).map(function (k) { return st.bons[k]; }).filter(function (b) { return b.transmission && l.indexOf(b.transmission) >= 0; })
       .map(function (b) { return { id: b.id, transmission: b.transmission, motif: b.motif, delai: delai(b.delai).court, statut: STATUTS[statut(b)] }; });
   }
-  /** Ce qui a été saisi pendant un incident (module Secours) : `o` = { service, debut (heure locale), fin (date ISO ou '') }. */
+  /** Ce qui a été saisi pendant un incident (module Secours) : `o` et `cache` comme pour les transmissions. */
   function aReprendre(st, o) {
     var de = new Date(o.debut).toISOString(), a = o.fin || '9999', finLocale = o.fin ? local(new Date(o.fin).getTime()) : '9999', r = [];
     function dans(x) { return !!x && ((x.le >= de && x.le <= a) || (x.heure && x.heure >= o.debut && x.heure <= finLocale)); }
     // Écarté ou annulé pendant l'incident : rien à reporter ; après son arrêt, la ligne reste avec sa mention
     function ecarte(x) { return x && !(o.fin && x.le > o.fin); }
-    function ligne(x, id, qui, type, libelle, detail) { r.push({ id: id, patientId: x.patientId, qui: qui, type: type, groupe: false, libelle: libelle, detail: detail, heure: x.heure, le: x.le, par: x.par, nom: x.nom }); }
+    function ligne(x, id, qui, type, libelle, detail, cache) { r.push({ cache: !!cache, id: id, patientId: x.patientId, qui: qui, type: type, groupe: false, libelle: libelle, detail: detail, heure: x.heure, le: x.le, par: x.par, nom: x.nom }); }
     Object.keys((st && st.observations) || {}).forEach(function (k) {
       var x = st.observations[k], res = x.conf ? [x.conf.tiers ? 'donnée de tiers' : '', x.conf.pole ? 'réservée au pôle' : ''].filter(Boolean).join(', ') : '';
       if (x.service !== o.service || ecarte(x.rectificatifs.filter(function (y) { return y.motif === PATIENT; })[0]) || !(dans(x) || x.rectificatifs.some(dans))) return;
-      ligne(x, 'obs:' + x.id + ':' + x.rectificatifs.length, 'med', 'Observation médicale', x.nature + (x.ecartee ? ' (écartée depuis : erreur de patient)' : ''), (res ? '[' + res + '] ' : '') + x.texte + x.rectificatifs.map(function (y) { return ' · Rectificatif : ' + y.texte; }).join(''));
+      var cache = T.aMasquer(o.masquer, x.conf, x);
+      ligne(x, 'obs:' + x.id + ':' + x.rectificatifs.length, 'med', 'Observation médicale', x.nature + (x.ecartee ? ' (écartée depuis : erreur de patient)' : ''), (res ? '[' + res + '] ' : '') + (cache ? T.RESERVE : x.texte + x.rectificatifs.map(function (y) { return ' · Rectificatif : ' + y.texte; }).join('')), cache);
     });
     Object.keys((st && st.somatique) || {}).forEach(function (p) {
       st.somatique[p].filter(function (x) { return x.service === o.service && dans(x); }).slice(-1).forEach(function (x) {
@@ -259,7 +260,7 @@
     migrations: [],
     formulaires: [{ nom: 'observations.bon', version: 1, libelle: 'Bon somatique', niveau: 'clinique', champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'transmission', libelle: 'Transmission d’origine' }, { cle: 'cible', libelle: 'Cible' }, { cle: 'texte', libelle: 'Observation' }] }],
     fournitures: [
-      { nom: 'observations.aReprendre', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Observations et bons à reporter dans le DPI après un incident', champs: ['id', 'patientId', 'qui', 'type', 'groupe', 'libelle', 'detail', 'heure', 'le', 'par', 'nom'], lire: aReprendre },
+      { nom: 'observations.aReprendre', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Observations et bons à reporter dans le DPI après un incident', champs: ['id', 'patientId', 'qui', 'type', 'groupe', 'libelle', 'detail', 'heure', 'le', 'par', 'nom', 'cache'], lire: aReprendre },
       { nom: 'observations.deTransmission', version: 1, niveau: 'clinique', acces: [LECTURE], publication: false, libelle: 'Bons somatiques émis depuis une transmission ciblée', champs: ['id', 'transmission', 'motif', 'delai', 'statut'], lire: deTransmission }],
     besoins: [{ fourniture: 'prescriptions.changements', version: 1, obligatoire: false }]
   };

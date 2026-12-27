@@ -33,10 +33,10 @@
     var l = lecteurs(i), r = [];
     if (!l.length) return null;
     for (var n = 0; n < l.length; n++) {
-      var id = l[n].id, e = etatDe(id), k = [i.id, i.debut, i.arret && i.arret.le].join('|');
+      var id = l[n].id, e = etatDe(id), k = [i.id, i.debut, i.arret && i.arret.le, JSON.stringify([compte().services, compte().roles, cfg().poles])].join('|');
       if (!e) return null;
       if (!memo[id] || memo[id].etat !== e) memo[id] = { etat: e, par: {} };
-      r = r.concat(memo[id].par[k] = memo[id].par[k] || SIC.modules.lire(id + '.aReprendre', e, { service: i.service, debut: i.debut, fin: i.arret ? i.arret.le : '' }) || []);
+      r = r.concat(memo[id].par[k] = memo[id].par[k] || SIC.modules.lire(id + '.aReprendre', e, { service: i.service, debut: i.debut, fin: i.arret ? i.arret.le : '', masquer: U.transmissionsCiblees && U.transmissionsCiblees.cache }) || []);
     }
     return r;
   }
@@ -224,10 +224,11 @@
   }
   function auteurE(e) { return e.nom || s().nomAuteur(e.par); }
   function ligne(i, x, roles) {
-    var m = x.marque, peut = function (etat) { return !s().apercu && S.peutMarquer(i, x.qui, etat, roles, cfg()); }, t = titreLigne(x);
+    // Texte réservé non montré à l'agent : il ne peut pas l'avoir ressaisi, la ligne attend un agent du pôle
+    var m = x.marque, reserve = x.elements.some(function (e) { return e.cache; }), peut = function (etat) { return !reserve && !s().apercu && S.peutMarquer(i, x.qui, etat, roles, cfg()); }, t = titreLigne(x);
     var essayer = function (etat) { return async function (ev) { ev.currentTarget.disabled = true; try { await marquer(i, x, etat); U.rendreContenu(); } catch (e) { U.alerte(e.message); U.rendreContenu(); } }; };
     return h('li', { class: 'se-ligne' + (m ? ' se-fait' : ''), 'data-qui': x.qui }, h('div', { class: 'se-corps' }, h('b', { text: t }), detailLigne(x),
-      h('span', { class: 'se-marque', text: m ? (m.etat === 'rien' ? 'Rien à ressaisir : ' + m.motif : '✓ Ressaisi dans le DPI') + ', ' + auteur(m) + ', ' + quand(m.le) : x.qui === 'med' ? 'À ressaisir par le médecin' : 'À ressaisir par l’équipe soignante' })),
+      h('span', { class: 'se-marque', text: m ? (m.etat === 'rien' ? 'Rien à ressaisir : ' + m.motif : '✓ Ressaisi dans le DPI') + ', ' + auteur(m) + ', ' + quand(m.le) : reserve ? 'À ressaisir par un agent du pôle' : x.qui === 'med' ? 'À ressaisir par le médecin' : 'À ressaisir par l’équipe soignante' })),
       h('div', { class: 'en-ligne se-actions' }, m ? (peut('remis') ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Remettre à ressaisir : ' + t, onclick: essayer('remis') }, 'Remettre à ressaisir') : null)
         : [peut('ressaisi') ? h('button', { class: 'btn petit primaire', type: 'button', 'aria-label': 'Ressaisi : ' + t, onclick: essayer('ressaisi') }, 'Ressaisi') : null, peut('rien') ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Rien à ressaisir : ' + t, onclick: function () { dialogueRien(i, x); } }, 'Rien à ressaisir…') : null]));
   }
