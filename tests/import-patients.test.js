@@ -111,3 +111,74 @@ test('Doublon possible (réadmission sans IPP, nouveau numéro de séjour) : rat
   assert.equal(sej.data.iep, '7001');                                 // nouveau séjour sur la fiche existante
   assert.ok(!s.evenements.some((e) => e.type === 'PATIENT' && e.data.patientId === 'PA'), 'fiche identique');
 });
+
+// ---------------------------------------------------------------- Sauvegarde du DPI (0.172.0)
+const LD = require('../app/js/lecture-dpi.js');
+const DD = require('../app/js/demo-dpi.js');
+const T = new Date(2026, 11, 24, 8, 0).getTime();                      // extraction fictive : ce jour-là à 6 h
+const enMemoire = (l) => ({ noms: l.map((f) => f.nom), lire: async (n) => l.find((f) => f.nom === n).contenu });
+async function analyserSauvegarde(l, fiches, decisions) {
+  const s = IP.depuisSauvegarde(await LD.lire(enMemoire(l)));
+  const m = { entete: 0, colonnes: s.colonnes, unites: { 'PSY FICTIF (294000)': 'U1' }, sexes: {}, lits: {} };
+  const a = IP.analyser(s.lignes, m, fiches || {}, { aujourdhui: '2026-12-24', extraction: s.extraction });
+  return { s, a, r: IP.saisies(a, decisions, { at: new Date(T).toISOString(), extraction: s.extraction }) };
+}
+const reduire = (evts) => P.fiches(evts.map((e, i) => Object.assign({ id: 'e' + i, by: 'u' }, e))).fiches;
+
+test('Sauvegarde du DPI : patients et séjours créés, puis rien de nouveau au second import', async () => {
+  const l = DD.fichiers({ t: T }), { s, a, r } = await analyserSauvegarde(l);
+  assert.equal(new Date(s.extraction).getHours(), 6);
+  assert.equal(a.compte.nouveau, 4);
+  const kilo = a.lignes.find((x) => x.valeurs.ipp === '900121').valeurs;
+  assert.equal(kilo.prenom, 'Jean Charles'); assert.equal(kilo.nomNaissance, 'LIMA (FICTIF)'); assert.equal(kilo.sexe, 'M');
+  assert.equal(kilo.chambre + '/' + kilo.lit, '3/P'); assert.equal(kilo.iep, '7900121'); assert.equal(kilo.service, 'U1');
+  assert.ok(!JSON.stringify(r.evenements).includes('ARNAUD'), 'médecin de la sauvegarde jamais importé');
+  const fiches = reduire(r.evenements), b = await analyserSauvegarde(l, fiches);
+  assert.equal(b.a.compte.identique, 4); assert.equal(b.r.evenements.length, 0);
+  const c = await analyserSauvegarde(l, {}, { ecartees: { [a.lignes[0].n]: true } });
+  assert.equal(c.r.resume.creees, 3);                                  // ligne décochée
+});
+
+test('Sauvegarde du DPI : un changement fait dans Tessera après l’extraction est gardé, un plus ancien est mis à jour', async () => {
+  const l = DD.fichiers({ t: T });
+  const fiche = (le) => reduire([
+    { at: new Date(T - 5 * 864e5).toISOString(), type: 'PATIENT', data: { patientId: 'PK', ipp: '900121', nom: 'Kilo (fictif)', prenom: 'Jean Charles', service: 'U1' } },
+    { at: new Date(T - 5 * 864e5).toISOString(), type: 'SEJOUR', data: { patientId: 'PK', sejourId: 'SK', entree: '2026-12-23', service: 'U1', chambre: '1', lit: 'P' } },
+    { at: new Date(le).toISOString(), type: 'SEJOUR', data: { patientId: 'PK', sejourId: 'SK', chambre: '7', lit: 'P' } }]);
+  const apres = await analyserSauvegarde(l, fiche(T)), x = apres.a.lignes.find((r) => r.fiche);
+  assert.deepEqual(x.ecarts.map((e) => [e.champ, e.avant, e.apres, e.recent]), [['chambre', '7', '3', true]]);
+  assert.ok(!x.changements.some((c) => c.champ === 'nom'), 'seules les majuscules diffèrent');
+  const sj = apres.r.evenements.find((e) => e.type === 'SEJOUR' && e.data.patientId === 'PK').data;
+  assert.equal(sj.sejourId, 'SK', 'séjour ouvert à la main sans numéro : complété, pas doublé'); assert.equal(sj.iep, '7900121'); assert.equal(sj.chambre, undefined);
+  const avant = await analyserSauvegarde(l, fiche(T - 2 * 864e5));
+  assert.equal(avant.r.evenements.find((e) => e.type === 'SEJOUR' && e.data.patientId === 'PK').data.chambre, '3');
+});
+
+test('Sauvegarde du DPI : absents proposés, sauf ceux entrés dans Tessera après l’extraction', async () => {
+  const f = (id, le) => [{ at: new Date(le).toISOString(), type: 'PATIENT', data: { patientId: id, nom: id + ' (fictif)', service: 'U1' } }, { at: new Date(le).toISOString(), type: 'SEJOUR', data: { patientId: id, sejourId: 'S' + id, entree: '2026-12-20', service: 'U1' } }];
+  const { a } = await analyserSauvegarde(DD.fichiers({ t: T }), reduire(f('ANCIEN', T - 4 * 864e5).concat(f('RECENT', T))));
+  assert.deepEqual(a.absents.map((x) => x.fiche.id), ['ANCIEN']);
+});
+
+test('Sauvegarde du DPI : incomplète refusée, urgences écartées, même patient dans deux unités en une seule fiche', async () => {
+  const l = DD.fichiers({ t: T });
+  await assert.rejects(analyserSauvegarde(l.filter((f) => !/900121\/7900121\/donneesPatient/.test(f.nom))), /Sauvegarde incomplète : 1 dossier.*PSY FICTIF/);
+  const u = await LD.lire(enMemoire(l));
+  const urg = IP.depuisSauvegarde([Object.assign({}, u[0], { patients: u[0].patients.map((p, i) => i ? p : Object.assign({}, p, { type: 'U' })) })]);
+  assert.equal(urg.lignes.length, 4); assert.match(urg.avis[0], /1 passage/);
+  const deux = IP.depuisSauvegarde([u[0], Object.assign({}, u[0], { code: '294001', libelle: 'JOUR FICTIF', patients: [Object.assign({}, u[0].patients[0], { iep: '8900101', lit: '' })] })]);
+  const a = IP.analyser(deux.lignes, { entete: 0, colonnes: deux.colonnes, unites: { 'PSY FICTIF (294000)': 'U1', 'JOUR FICTIF (294001)': 'U2' } }, {}, {});
+  const fiches = Object.values(reduire(IP.saisies(a, {}).evenements));
+  assert.equal(fiches.length, 4); assert.equal(fiches.find((f) => f.ipp === '900101').sejours.length, 2);
+});
+
+test('Sauvegarde du DPI : dossier du poste, à partir de l’unité ou de la racine, sans entrer dans les autres dossiers', async () => {
+  const racine = { kind: 'directory', name: 'r', c: {} };
+  const poser = (chemin, contenu) => { let d = racine; const p = chemin.split('/'); p.forEach((n, i) => { if (i === p.length - 1) d.c[n] = { kind: 'file', name: n, getFile: async () => new Blob([contenu]) }; else d = d.c[n] = d.c[n] || { kind: 'directory', name: n, c: {} }; }); };
+  const animer = (d) => { d.values = async function* () { yield* Object.values(d.c); }; Object.values(d.c).filter((x) => x.c).forEach(animer); };
+  DD.fichiers({ t: T, base: 'uf_294000_FICTIF/' }).forEach((f) => poser(f.nom, f.contenu)); poser('profil/a/b/c/historique', 'x'); poser('notes.txt', 'x'); animer(racine);
+  const s = await LD.depuisDossier(racine);
+  assert.ok(!s.noms.some((n) => /profil|notes/.test(n)));
+  assert.equal((await LD.lire(s))[0].patients.length, 4);
+  assert.equal((await LD.lire(await LD.depuisDossier(racine.c['uf_294000_FICTIF'])))[0].sansDossier.length, 0);
+});

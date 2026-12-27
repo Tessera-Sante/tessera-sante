@@ -40,6 +40,16 @@ Onglet *Patients → Importer la liste du DPI…* :
 
 Le **modèle d'import** (colonnes attribuées, correspondances) est mémorisé pour l'établissement, ou pour un service si son export diffère : les imports suivants se font en quelques clics. Il fait partie de l'export des réglages.
 
+## 2 bis. Importer depuis la sauvegarde du DPI (0.172.0)
+
+Si le service reçoit une sauvegarde du DPI pour le mode dégradé, rangée en un dossier par patient, elle remplace l'export : pas de colonne à attribuer. Structure reconnue aujourd'hui : celle du DPI Sillage (cas particulier) ; une sauvegarde d'une autre forme est refusée, sans rien enregistrer.
+
+1. *Importer la liste du DPI…* → **Dossier de la sauvegarde…** : choisir le dossier de l'unité, ou celui qui contient toutes les unités. Sur un poste qui n'a pas ce dossier, un agent autorisé à lire la copie chiffrée peut choisir **Dernière copie chiffrée** (fonction « copie de la sauvegarde du DPI » activée ; l'ouverture est inscrite au journal).
+2. **Rattacher chaque unité à un service**, ou l'écarter ; le choix est mémorisé.
+3. **Vérifier l'aperçu**, puis décocher les patients à ne pas importer.
+
+Ce qui est repris : IPP, numéro de séjour, nom, prénom, nom de naissance, sexe, date de naissance, date d'entrée, unité, chambre et lit. Les médecins, les proches et les documents ne le sont pas, ni les passages aux urgences et les consultations. Une sauvegarde incomplète (dossier d'un patient absent) est refusée. Une chambre ou un service changés dans Tessera **après** l'heure de la sauvegarde sont gardés, et l'écart est signalé.
+
 ## 3. Fréquence et ordre
 
 - À la mise en service, après la reprise de l'historique de l'isolement et de la contention (document 07), qui a déjà créé les fiches des patients concernés.

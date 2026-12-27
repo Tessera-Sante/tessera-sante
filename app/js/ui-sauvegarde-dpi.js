@@ -41,6 +41,13 @@
     if (!o) throw new Error('Copie introuvable : elle a peut-être été remplacée par une plus récente. Rouvrez la liste.');
     return s().ouvrirSauvegardeDpi(o, sv);
   }
+  /** Dernière sauvegarde entière copiée pour un service, ouverture inscrite au journal : { octets, modifie } (import des patients). */
+  async function derniereCopie(sv) {
+    var n = (await s().dossier.nomsSauvegardeDpi(D.rangement(sv))).filter(D.estLot).sort(function (a, b) { return D.dateNom(a) - D.dateNom(b); }).pop();
+    if (!n) throw new Error('Aucune copie entière de la sauvegarde du DPI pour ce service.');
+    var r = await lireCopie(sv, { fichier: n }); await tracer(sv, { fichier: n }, 'lu');
+    return r;
+  }
   async function tracer(sv, x, forme, iep) {
     var i = S.enCours(s().etatModule(D.CLE) || S.reduire([]), sv);
     await s().enregistrer('SECOURS_SAUVEGARDE', Object.assign({ service: sv, copie: x.fichier, incident: i ? i.id : '', forme: forme, nom: ((s().compteEffectif() || {}).nom || '').slice(0, 80) }, iep ? { iep: iep } : {}));
@@ -200,5 +207,5 @@
   /** Clé remise aux postes au prochain enregistrement, ou null si la fonction est désactivée. */
   async function cleADeposer() { return active() ? s().cleSauvegardeDpi() : null; }
 
-  U.sauvegardeDpi = { active: active, services: services, vue: vue, panneauLecture: panneauLecture, reglagesPostes: reglagesPostes, cleADeposer: cleADeposer, bandeau: bandeau };
+  U.sauvegardeDpi = { derniereCopie: derniereCopie, active: active, services: services, vue: vue, panneauLecture: panneauLecture, reglagesPostes: reglagesPostes, cleADeposer: cleADeposer, bandeau: bandeau };
 })();

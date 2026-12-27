@@ -32,6 +32,30 @@
   }
 
   /**
+   * Dossier du poste choisi par l'agent (File System Access) : { noms, lire(nom) }. Il choisit le dossier d'une unité ou celui qui
+   * les contient : on ne descend entièrement que dans un dossier d'unité, reconnu à sa liste de patients, et à deux niveaux
+   * au plus ailleurs. Aucun document n'est lu ici, seuls les noms sont relevés.
+   */
+  async function depuisDossier(dossier) {
+    var parNom = new Map();
+    async function descendre(d, prefixe, niveau, unite) {
+      var l = []; for await (var x of d.values()) l.push(x);
+      unite = unite || l.some(function (y) { return y.kind === 'file' && y.name === LISTE; });
+      for (var i = 0; i < l.length; i++) {
+        if (l[i].kind === 'file') { if (unite) parNom.set(prefixe + l[i].name, l[i]); }
+        else if (unite ? niveau < 8 : niveau < 2) await descendre(l[i], prefixe + l[i].name + '/', niveau + 1, unite);
+      }
+    }
+    await descendre(dossier, '', 0, false);
+    return { noms: Array.from(parNom.keys()), lire: async function (n) { return new Uint8Array(await (await parNom.get(n).getFile()).arrayBuffer()); } };
+  }
+  /** Même chose avec les fichiers d'un sélecteur de dossier ordinaire (navigateur sans accès aux dossiers). */
+  function depuisFichiers(liste) {
+    var parNom = new Map(); Array.from(liste).forEach(function (f) { parNom.set((f.webkitRelativePath || f.name).split('/').slice(f.webkitRelativePath ? 1 : 0).join('/'), f); });
+    return { noms: Array.from(parNom.keys()), lire: async function (n) { return new Uint8Array(await parNom.get(n).arrayBuffer()); } };
+  }
+
+  /**
    * Unités d'une sauvegarde : [{ base, code, libelle, extraction, suivi, patients, sansDossier, absents }]. `sansDossier` : noms des
    * dossiers de patients cités et introuvables (sauvegarde incomplète) ; `absents` : nombre de documents cités et introuvables.
    */
@@ -65,5 +89,5 @@
     return r;
   }
 
-  return { LISTE: LISTE, FICHE: FICHE, COLONNES: COLONNES, depuisArchive: depuisArchive, lire: lire, texte: texte };
+  return { LISTE: LISTE, FICHE: FICHE, COLONNES: COLONNES, depuisArchive: depuisArchive, depuisDossier: depuisDossier, depuisFichiers: depuisFichiers, lire: lire, texte: texte };
 });

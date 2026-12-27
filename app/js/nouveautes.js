@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.172.0', date: '2026-12-27', lignes: [
+      { roles: ['IDE', 'SECRETAIRE', 'CADRE', 'ADMIN'], module: 'patients', texte: '« Importer la liste du DPI » sait lire la sauvegarde du DPI : choisissez son dossier, vérifiez les patients nouveaux ou modifiés, décochez ceux que vous ne voulez pas, puis importez.' }
+    ] },
     { version: '0.171.0', date: '2026-12-27', lignes: [
       { module: 'secours', fonction: 'copie-sauvegarde-dpi', texte: 'La sauvegarde du DPI rangée par patient se lit maintenant dans Tessera : la liste des patients de l’unité, puis les documents de chacun. Chaque dossier ouvert est inscrit au journal.' },
       { roles: ['CADRE', 'ADMIN'], fonction: 'copie-sauvegarde-dpi', texte: 'Un message en haut de l’écran prévient le cadre et l’administrateur quand aucune nouvelle sauvegarde du DPI n’est arrivée. Le délai se règle dans Sauvegardes et exports, Gardien des postes.' }
