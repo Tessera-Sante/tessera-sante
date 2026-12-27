@@ -125,3 +125,8 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **Limite** : les ouvertures passées de ces écrans n'ont laissé aucune trace et ne peuvent pas être retrouvées.
 - **À reprendre dans** : `docs/architecture.md` § 7 duodecies, `docs/fiche-technique.md` (écrans tracés), `kit/06` (deux passages), `kit/13` (liste des écrans tracés), `docs/historique-decisions.md`, `CHANGELOG.md`.
 - **À valider** : cinq écrans de plus tracés d'office (délégué à la protection des données, représentants du personnel).
+
+## 0.176.1 — Évolutions futures : revue annuelle des droits, secret demandé par un mineur (27 décembre 2026)
+
+- **Demande du porteur** (27 décembre 2026) : garder ces deux fonctions pour plus tard. Documentation seulement, aucun écran changé.
+- **Déjà à jour** : `docs/evolutions-futures.md` (lots E et F). **Reste à faire** : PDF à régénérer, `CHANGELOG.md`.
