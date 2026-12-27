@@ -1600,7 +1600,8 @@
         } }, b.texte));
       });
       d.appendChild(h('div', { class: 'tete' }, h('h2', { text: titre }), h('button', { class: 'btn petit', 'aria-label': 'Fermer', onclick: function () { fermer(null); } }, '✕')));
-      d.appendChild(h('div', { class: 'corps' }, zoneErr, contenu));
+      var rappelExo = App.session && App.session.exercice && SIC.ui.apprentissage ? SIC.ui.apprentissage.rappel() : null;   // consigne de l'exercice (0.170.0)
+      d.appendChild(h('div', { class: 'corps' }, rappelExo, zoneErr, contenu));
       if (contenu && contenu.nodeType === 1) replierVue(contenu, 'fenetre|' + titre.replace(/ — .*$/, '').slice(0, 50));
       d.appendChild(pied);
       d.addEventListener('cancel', function (ev) { ev.preventDefault(); fermer(null); });

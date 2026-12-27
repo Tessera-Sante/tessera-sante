@@ -2191,3 +2191,24 @@ main.analyse-dpi { max-width: 1100px; }
 .lg-rempli { background: #e3f1e7; }
 .lg-manque { background: #fbefcf; }
 .lg-modele { font-family: var(--mono); font-size: .85rem; }
+
+/* ---------- Se former (0.170.0) : panneau de consignes d'un exercice, niveaux */
+.exo { display: grid; gap: 6px; padding: 10px 16px; background: var(--formation-soft); color: var(--ink); border-bottom: 3px solid var(--formation); }
+.exo p { margin: 0; max-width: 100ch; }
+.exo-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.exo-marque { background: var(--formation); color: var(--surface); border-radius: 10px; padding: 1px 9px; font-size: .8rem; font-weight: 700; }
+.exo-rang { color: var(--ink-2); font-size: .85rem; }
+.exo-consigne { font-size: 1.05rem; }
+.exo-aide, .exo-retenir { font-size: .9rem; }
+.exo-erreur { background: var(--bad-soft); color: var(--bad); border-radius: var(--radius); padding: 6px 10px; }
+.exo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.exo-rappel { background: var(--formation-soft); color: var(--ink); border-left: 4px solid var(--formation); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 10px; font-size: .92rem; }
+.exo-montre { outline: 4px solid var(--formation) !important; outline-offset: 3px; }
+.exo-niveaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; }
+.exo-niveau-tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; }
+.exo-liste { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: exo; }
+.exo-liste li { counter-increment: exo; display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.exo-liste li::before { content: counter(exo) "."; color: var(--ink-2); min-width: 1.4em; }
+.exo-nom { flex: 1; }
+/* Écran étroit : les consignes défilent avec la page au lieu de cacher l'écran */
+@media (max-width: 760px) { .entete:has(.exo) { position: static; } }

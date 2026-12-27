@@ -145,6 +145,11 @@ with sync_playwright() as p:
         for bouton, nom in (('Venues du jour', 'Venues du jour'), ('+ Prise en charge', 'Prise en charge à temps partiel')): a.get_by_role('button', name=bouton).click(); time.sleep(0.6); analyser(a, nom + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
         a.evaluate("SIC.ui.ouvrirFenetre('recueil', 'dependance')"); time.sleep(0.9)
         a.get_by_role('button', name=re.compile('^(Coter|Réévaluer)')).first.click(); time.sleep(0.6); analyser(a, 'Cotation de la dépendance' + t, releve); a.keyboard.press('Escape'); time.sleep(0.4)
+        # Se former (0.170.0)
+        for o, l in (('formation', 'Mes formations'), ('suivi', 'Suivi de l’équipe')):
+            a.evaluate("SIC.ui.ouvrirFenetre('apprentissage', '" + o + "')"); time.sleep(0.9); analyser(a, l + t, releve)
+        a.evaluate("SIC.ui.ouvrirFenetre('apprentissage', 'formation')"); time.sleep(0.6); a.locator('[data-commencer="mesure"]').click(); time.sleep(3); analyser(a, 'Exercice de formation' + t, releve)
+        a.get_by_role('button', name='Quitter l’exercice').click(); time.sleep(2)
         # Documents légaux de psychiatrie (0.164.0)
         for o, l in (('echeances', 'Échéances légales'), ('envois', 'Envois des documents légaux'), ('patient', 'Parcours légal du patient')):
             a.evaluate("SIC.ui.ouvrirFenetre('legaux', '" + o + "')"); time.sleep(0.9); analyser(a, l + t, releve)
