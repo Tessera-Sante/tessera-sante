@@ -100,6 +100,15 @@ test('Page : contrôle chargé en premier, démarrage en dernier', () => {
   assert.ok(PAGE.indexOf('js/ouverture.js') < PAGE.indexOf('rel="stylesheet"'));
 });
 
+test('Page : fichiers demandés ensemble (« defer »), sauf les premiers, qui passent avant l’affichage', () => {
+  // La règle de sécurité inscrite dans la page coupe la demande anticipée des fichiers : sans « defer », un par un (0.174.0)
+  const [tete, corps] = PAGE.split('<body');
+  const noms = (h, r) => [...h.matchAll(r)].map((x) => x[1]);
+  assert.deepEqual(noms(tete, /<script src="([^"]+)">/g), ['js/ouverture.js', 'js/theme.js', 'js/confiance.js', 'js/journal-erreurs.js']);
+  assert.deepEqual(noms(corps, /<script src="([^"]+)">/g), [], 'fichiers sans « defer »');
+  assert.ok(noms(corps, /<script src="([^"]+)" defer>/g).length > 100);
+});
+
 test('Chaque fichier module-<id>.js de la page déclare le module <id> (essai B04)', () => {
   const ids = [...PAGE.matchAll(/src="js\/module-([^"]+)\.js"/g)].map((x) => x[1]);
   assert.equal(ids.length, fs.readdirSync(path.join(APP, 'js')).filter((f) => /^module-.*\.js$/.test(f)).length);

@@ -72,3 +72,13 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **Défaut corrigé** : ces deux écrans montraient le texte réservé à un agent d'un autre pôle (modules Transmissions et Observations, livrés désactivés).
 - **Règle** : hors du pôle, le texte est remplacé par « Réservé au pôle : texte à demander à un agent du pôle ». Dans la reprise, l'agent ne peut pas noter la ligne « Ressaisi » ni « Rien à ressaisir » : elle attend un agent du pôle. L'administrateur voit tout, comme avant. `aReprendre` masque par défaut si l'appelant ne fournit pas `masquer`.
 - **À reprendre dans** : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/fiche-technique.md`, `kit/13` (droit d'accès), guide du mode secours.
+
+## 0.174.0 — Ouverture plus rapide : fichiers de la page demandés ensemble (27 décembre 2026)
+
+- **Origine** : deux rapports d'essais du porteur (poste personnel, Edge, site GitHub) : 19,5 s puis 25,7 s pour charger les scripts, alors que la suite de l'outil arrivait en 0,5 s.
+- **Cause** : la règle de sécurité inscrite dans la page (`<meta http-equiv="Content-Security-Policy">`) coupe, dans Edge et Chrome, la demande anticipée des fichiers. Les scripts de `index.html` étaient donc demandés un par un, chacun attendant la fin du précédent : la durée dépend du nombre de fichiers et du délai de réponse du serveur, pas du débit.
+- **Correction** : attribut `defer` sur les scripts du corps de la page ; ils sont demandés ensemble et exécutés dans le même ordre, après la lecture de la page. Règle de sécurité inchangée. Les quatre scripts de l'en-tête (`ouverture`, `theme`, `confiance`, `journal-erreurs`) restent immédiats. Contrôle des fichiers manquants de la 0.168.1 inchangé.
+- **Mesure** (serveur d'essai local, 100 ms par réponse, HTTP/2, Chromium) : écran affiché en 12,8 s avant, 0,8 s après.
+- **Règle pour les développeurs** : tout script ajouté au corps de `index.html` porte `defer` (contrôlé par `tests/ouverture.test.js`).
+- **Non modifié** : `analyse-dpi.html` et `cadre-module.html` ont la même règle de sécurité, mais une dizaine de fichiers seulement.
+- **À reprendre dans** : `docs/architecture.md` (socle, chargement), `docs/fiche-technique.md` (performances), `docs/modules.md`, `CLAUDE.md` § 5 (chargement en trois temps), `CHANGELOG.md`.
