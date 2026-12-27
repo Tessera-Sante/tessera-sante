@@ -286,7 +286,7 @@
         var d = e.data || {}, sv = U.libService(d.service);
         if (SIC.postesService.TYPES.indexOf(e.type) >= 0) return U.postes.resume(e);
         if (e.type === 'SECOURS_ACTIVATION') return sv + ' — ' + d.motif + ', depuis le ' + lib(String(d.debut));
-        if (e.type === 'SECOURS_SAUVEGARDE') return sv + ' — document de la sauvegarde du ' + quand(new Date(SIC.sauvegardeDpi.dateNom(d.copie) || 0).toISOString()) + (d.forme === 'telecharge' ? ', téléchargé en clair' : ', affiché');
+        if (e.type === 'SECOURS_SAUVEGARDE') return sv + ' — ' + (d.iep ? 'dossier du séjour ' + d.iep + ', ' : SIC.sauvegardeDpi.estLot(d.copie || '') ? 'liste des patients, ' : 'document, ') + 'sauvegarde du ' + quand(new Date(SIC.sauvegardeDpi.dateNom(d.copie) || 0).toISOString()) + (d.forme === 'telecharge' ? ', téléchargé en clair' : ', affiché');
         if (e.type === 'SECOURS_BILAN') return sv + ' — ' + ((d.difficultes || []).length ? 'difficultés : ' + d.difficultes.join(', ') : 'aucune difficulté') + (d.suites ? ' ; suites : ' + d.suites : '');
         if (e.type === 'SECOURS_ARRET') return sv + ' — DPI de retour le ' + lib(String(d.heure));
         if (e.type === 'SECOURS_REPRISE') return sv + ' — ' + pluriel((d.ids || []).length, 'saisie', 'saisies') + ' : ' + ({ ressaisi: 'ressaisi dans le DPI', rien: 'rien à ressaisir', remis: 'à ressaisir de nouveau' }[d.etat] || d.etat) + (d.motif ? ' (' + d.motif + ')' : '');

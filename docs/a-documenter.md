@@ -66,3 +66,15 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **Accès** : « apprentissage.suivre » (tous les rôles fournis sauf intervenant extérieur ; à cocher pour un rôle créé par l'établissement), « apprentissage.verifier » (cadre, cadre supérieur). L'exercice demande l'accès au mode formation du compte (ouvert par défaut).
 - **Choix de Claude, à confirmer** : contention, mesure commencée ailleurs et validation d'une correction ajoutées au niveau 2 ; aucun ordre imposé entre les niveaux ; bouton « Noter comme vérifié » du cadre ; pas d'attestation imprimable.
 - **À reprendre dans** : `docs/architecture.md` (§ 7, nouveau module ; § 3, mode formation), `docs/fiche-technique.md` (données en mémoire), `docs/historique-decisions.md`, `docs/reprise.md`, `docs/modules.md` (déclarer une formation), `kit/05` (registre), `kit/06`, `kit/08`, `kit/12`, `kit/13`, `kit/16`, `kit/17`, `kit/19`, `CHANGELOG.md`.
+
+## 0.171.0 — Copie de la sauvegarde du DPI : une archive par sauvegarde, alerte dans Tessera (27 décembre 2026)
+
+- **Demandes du porteur** (27 décembre 2026) : adapter la copie chiffrée sur 7 jours à la vraie sauvegarde ; prévenir si la sauvegarde ne s'est pas faite.
+- **Structure reconnue** (`app/js/lecture-dpi.js`) : `data_listePatients.js` à la racine de l'unité (31 colonnes, dont le dossier du patient et ses documents), puis `<PATIENT>_<IPP>/<séjour>/` avec `donneesPatient.js`, `listeAutres.js`, `listeDocuments.js`, `listeFiches.js`, `autres/`, `documents/`, `fiches/`. Fichiers « .js » lus comme du texte, jamais exécutés (`app/js/donnees-js.js`, partagé avec la page d'analyse). Nombre de colonnes différent : rien n'est lu.
+- **Gardien** : archive ZIP faite en mémoire, puis chiffrée au format « TESDPI1 » inchangé ; nom `AAAAMMJJ-HHMMSS-<unité, 8><signature, 24>.lot.tdpi`. Attente de deux minutes d'après la date d'écriture et de création ; sauvegarde refusée si le dossier d'un patient cité manque ; documents cités mais absents seulement comptés ; dossier de plusieurs unités refusé. Autres sauvegardes : un fichier chiffré par document, comme avant.
+- **Allègement** : tout sur deux jours, puis la dernière archive de chaque jour et de chaque unité ; même règle dans `gardien.ps1`, `miroir-robocopy.ps1` et `sauvegarde-dpi.js`.
+- **Tessera** : liste des patients, puis documents ; `SECOURS_SAUVEGARDE` porte `iep` (numéro de séjour) à l'ouverture du dossier d'un patient, jamais son nom. Alerte au cadre du service et à l'administrateur (`bandeau`, `app/js/ui-sauvegarde-dpi.js`), même délai que le gardien.
+- **Choix de Claude, à confirmer** : deux jours entiers puis une archive par jour ; numéro de séjour au journal ; délai par défaut laissé à 36 heures.
+- **Déjà à jour** : `kit/22` § 6 (PDF à régénérer).
+- **À reprendre dans** : `docs/architecture.md` § 7 septdecies, `docs/fiche-technique.md`, `docs/cryptographie.md` (nom et contenu des copies), `kit/05`, `kit/14`, `CHANGELOG.md`.
+- **À valider** : essai sur un vrai poste avec la vraie sauvegarde (service informatique) ; numéro de séjour au journal (délégué à la protection des données).

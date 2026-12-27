@@ -12,9 +12,9 @@
  * Le contenu du dossier « documents » (courriers, documents numérisés) n'est ni ouvert ni décrit.
  */
 (function (root, fabrique) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./masque.js'), require('./analyse.js'));
-  else { root.SIC = root.SIC || {}; var A = root.SIC.analyseDpi = root.SIC.analyseDpi || {}; A.parPatient = fabrique(A.masque, A.analyse); }
-})(typeof self !== 'undefined' ? self : this, function (M, A) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./masque.js'), require('./analyse.js'), require('../donnees-js.js'));
+  else { root.SIC = root.SIC || {}; var A = root.SIC.analyseDpi = root.SIC.analyseDpi || {}; A.parPatient = fabrique(A.masque, A.analyse, root.SIC.donneesJs); }
+})(typeof self !== 'undefined' ? self : this, function (M, A, J) {
   'use strict';
   var COMMUN = 3, PART = 0.25, LIGNES = 160;
   var DOSSIER = /^(.*\p{L}.*)_(\d{3,})$/u, SEJOUR = /^\d{5,}$/, RACINE = '\u0000racine';
@@ -45,17 +45,8 @@
   function mots(t) { return String(t).normalize('NFC').match(/[\p{L}\p{M}]+/gu) || []; }
   function mettre(i, t) { mots(t).forEach(function (x) { var n = norme(x); if (n.length > 1 && !/^(de|du|des|la|le|les|et|ne|nee)$/.test(n)) i.mots.add(n); }); }
 
-  // ---- Fichiers « .js » de données : affectations « var nom = valeur; » lues sans être exécutées
-  function lireValeur(L) {
-    var t = L.t, r, c, q; blancs(L); c = t[L.p];
-    if (c === "'" || c === '"') { q = c; r = ''; for (L.p++; L.p < t.length && t[L.p] !== q; L.p++) { if (t[L.p] !== '\\') { r += t[L.p]; continue; } c = t[++L.p]; if (c === 'u' || c === 'x') { var n = c === 'u' ? 4 : 2, h = t.substr(L.p + 1, n); if (/^[0-9a-f]+$/i.test(h)) { r += String.fromCharCode(parseInt(h, 16)); L.p += n; } } else r += { n: '\n', r: '', t: ' ' }[c] !== undefined ? { n: '\n', r: '', t: ' ' }[c] : c; } L.p++; return r; }
-    if (c === '[') { r = []; for (L.p++; ;) { blancs(L); if (L.p >= t.length) return r; if (t[L.p] === ']') { L.p++; return r; } if (t[L.p] === ',') { L.p++; continue; } avancer(L, function () { r.push(lireValeur(L)); }); } }
-    if (c === '{') { r = {}; for (L.p++; ;) { blancs(L); if (L.p >= t.length) return r; if (t[L.p] === '}') { L.p++; return r; } if (t[L.p] === ',') { L.p++; continue; } avancer(L, function () { var k = /["']/.test(t[L.p]) ? lireValeur(L) : nu(L); blancs(L); if (t[L.p] === ':') { L.p++; r[' ' + k] = lireValeur(L); } }); } }
-    r = nu(L); return r === 'null' || r === 'undefined' ? null : r;
-  }
-  function avancer(L, f) { var p = L.p; if (++L.n > 200) throw new Error('trop imbriqué'); f(); L.n--; if (L.p === p) L.p++; }
-  function nu(L) { var m = /^[^\s,;:\[\]{}'"]+/.exec(L.t.slice(L.p, L.p + 200)); if (!m) return ''; L.p += m[0].length; return m[0]; }
-  function blancs(L) { for (;;) { while (L.p < L.t.length && /\s/.test(L.t[L.p])) L.p++; if (L.t.substr(L.p, 2) === '//') { L.p = L.t.indexOf('\n', L.p); if (L.p < 0) L.p = L.t.length; } else if (L.t.substr(L.p, 2) === '/*') { L.p = L.t.indexOf('*/', L.p) + 2; if (L.p < 2) L.p = L.t.length; } else return; } }
+  // ---- Fichiers « .js » de données : affectations « var nom = valeur; » lues sans être exécutées (donnees-js.js)
+  var lireValeur = J.lireValeur;
   /** Feuilles d'un fichier de données : [{ chemin, v, rang }] ; `rang` : la ligne de premier niveau, pour savoir de quel patient on parle. */
   function lireDonnees(t) {
     var r = [], re = /(?:^|[;\n\r{])\s*(?:var\s+|let\s+|const\s+)?([A-Za-z_$][\w$.]*(?:\[\w*\])?)\s*=\s*(?=['"\[{\d\-tfn])/g, m, L = { t: t, p: 0, n: 0 }, lignes = 0;

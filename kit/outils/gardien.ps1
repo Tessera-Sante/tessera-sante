@@ -484,7 +484,7 @@ function Derniere-Cle([string]$data) {
   return $(if ($m) { $m.ToString('s') } else { '' })
 }
 # --- Copie chiffrée de la sauvegarde du DPI (format décrit dans app/js/sauvegarde-dpi.js, qui l'ouvre)
-$DPI_BLOC = 4MB; $DPI_MAX = 500MB; $DPI_NOM = '^\d{8}-\d{6}-[0-9a-f]{32}\.tdpi$'
+$DPI_BLOC = 4MB; $DPI_MAX = 500MB; $DPI_NOM = '^\d{8}-\d{6}-[0-9a-f]{32}(\.lot)?\.tdpi$'; $DPI_LISTE = 'data_listePatients.js'; $DPI_ENTIERES = 2
 function Hexa([byte[]]$o) { return ([System.BitConverter]::ToString($o) -replace '-', '').ToLowerInvariant() }
 function Repere-Dpi([string]$publique) { $s = [System.Security.Cryptography.SHA256]::Create(); $h = (Hexa $s.ComputeHash([Convert]::FromBase64String($publique))).ToUpperInvariant(); $s.Dispose(); return ($h.Substring(0, 4) + '-' + $h.Substring(4, 4) + '-' + $h.Substring(8, 4)) }
 function Lire-Origine([string]$f) { return (New-Object System.IO.FileStream($f, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))) }
@@ -503,7 +503,8 @@ function Ecrire-Bloc($sortie, $aes, $mac, [int]$rang, [bool]$dernier, [byte[]]$c
   $m.Position = 0; $controle = $mac.ComputeHash($m); $m.Dispose()
   foreach ($x in @($aes.IV, [System.BitConverter]::GetBytes([uint32]$ct.Length), $ct, $controle)) { $sortie.Write($x, 0, $x.Length) }
 }
-function Chiffrer-Dpi([string]$de, [string]$vers, $communs, [string]$service, [string]$nom, [datetime]$modifie, [string]$empreinte) {
+function Chiffrer-Dpi($de, [string]$vers, $communs, [string]$service, [string]$nom, [datetime]$modifie, [string]$empreinte, $plus = @{}) {
+  # $de : fichier d'origine, ou archive en mémoire (sauvegarde entière)
   $courbe = [System.Security.Cryptography.ECCurve+NamedCurves]::nistP256; $pub = [Convert]::FromBase64String($communs.dpiCle)
   $q = New-Object System.Security.Cryptography.ECPoint; $q.X = [byte[]]$pub[1..32]; $q.Y = [byte[]]$pub[33..64]
   $p = New-Object System.Security.Cryptography.ECParameters; $p.Curve = $courbe; $p.Q = $q
@@ -512,10 +513,11 @@ function Chiffrer-Dpi([string]$de, [string]$vers, $communs, [string]$service, [s
   $secret = $moi.DeriveKeyFromHash($eux.PublicKey, [System.Security.Cryptography.HashAlgorithmName]::SHA256, $null, $entete)
   $h = New-Object System.Security.Cryptography.HMACSHA256(, [byte[]]$secret); $aes = [System.Security.Cryptography.Aes]::Create(); $aes.Mode = 'CBC'; $aes.Padding = 'PKCS7'
   $aes.Key = $h.ComputeHash($UTF8.GetBytes('Tessera sauvegarde DPI chiffrement')); $mac = New-Object System.Security.Cryptography.HMACSHA256(, [byte[]]$h.ComputeHash($UTF8.GetBytes('Tessera sauvegarde DPI controle')))
-  $source = Lire-Origine $de; $sortie = [System.IO.File]::Create($vers); $lu = [System.Security.Cryptography.SHA256]::Create()
+  $source = $(if ($de -is [System.IO.Stream]) { $de } else { Lire-Origine $de }); $sortie = [System.IO.File]::Create($vers); $lu = [System.Security.Cryptography.SHA256]::Create()
   try {
     $taille = $source.Length; $t = $UTF8.GetBytes("TESDPI1`n"); $sortie.Write($t, 0, 8); $sortie.Write([System.BitConverter]::GetBytes([uint32]$entete.Length), 0, 4); $sortie.Write($entete, 0, $entete.Length)
-    $meta = $UTF8.GetBytes(([ordered]@{ nom = $nom; poste = $env:COMPUTERNAME; modifie = $modifie.ToString('yyyy-MM-ddTHH:mm:ssZ'); fait = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); taille = $taille; sha256 = $empreinte } | ConvertTo-Json -Compress))
+    $m = [ordered]@{ nom = $nom; poste = $env:COMPUTERNAME; modifie = $modifie.ToString('yyyy-MM-ddTHH:mm:ssZ'); fait = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); taille = $taille; sha256 = $empreinte }; foreach ($k in $plus.Keys) { $m[$k] = $plus[$k] }
+    $meta = $UTF8.GetBytes(($m | ConvertTo-Json -Compress))
     Ecrire-Bloc $sortie $aes $mac 0 $false $meta $meta.Length
     $tampon = New-Object byte[] $DPI_BLOC; $rang = 1; $total = 0
     do {
@@ -538,19 +540,94 @@ function Fichiers-Origine([string]$dossier) {
   }
   return ,$l
 }
+# Sauvegarde rangée par patient (structure décrite dans app/js/lecture-dpi.js) : une archive chiffrée par sauvegarde
+function Sha-Texte([string]$t) { $s = [System.Security.Cryptography.SHA256]::Create(); try { return (Hexa $s.ComputeHash($UTF8.GetBytes($t))) } finally { $s.Dispose() } }
+function Decrire-Lot([string]$dossier) {
+  # Fichiers du dossier (triés, avec leur signature), derniers changements et contrôle : dossier de chaque patient cité
+  $x = @{ fichiers = @(); signature = ''; ecrit = [datetime]::MinValue; taille = [long]0; patients = 0; sans = 0; absents = 0 }
+  $x.fichiers = @((Fichiers-Origine $dossier) | Sort-Object -Property FullName)
+  $s = New-Object System.Text.StringBuilder; $presents = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+  foreach ($f in $x.fichiers) {
+    $n = $f.FullName.Substring($dossier.Length).TrimStart('\').Replace('\', '/'); [void]$presents.Add($n); $x.taille += $f.Length
+    [void]$s.Append($n).Append('|').Append($f.Length).Append('|').Append($f.LastWriteTimeUtc.Ticks).Append("`n")
+    # Une décompression garde la date d'origine du fichier : sa date de création dit quand il est arrivé
+    foreach ($d in $f.LastWriteTimeUtc, $f.CreationTimeUtc) { if ($d -gt $x.ecrit -and $d -lt (Get-Date).ToUniversalTime().AddMinutes(2)) { $x.ecrit = $d } }
+  }
+  $x.signature = Sha-Texte $s.ToString()
+  # Noms sans accent seulement : l'encodage des listes varie d'un fichier à l'autre
+  $liste = [System.IO.File]::ReadAllText((Join-Path $dossier $DPI_LISTE), $UTF8); $vus = @{}
+  foreach ($m in [regex]::Matches($liste, '(?<!\\)[''"]([\x20-\x7e-[''"\\/]]+_\d{4,})(?:/|\\/|\\\\)(\d{5,})/?[''"]')) {
+    $rep = $m.Groups[1].Value + '/' + $m.Groups[2].Value; if ($vus.ContainsKey($rep)) { continue }; $vus[$rep] = 1; $x.patients++
+    if (-not $presents.Contains($rep + '/donneesPatient.js')) { $x.sans++; continue }
+    foreach ($l in 'listeAutres.js', 'listeDocuments.js', 'listeFiches.js') {
+      if (-not $presents.Contains($rep + '/' + $l)) { continue }
+      foreach ($c in [regex]::Matches([System.IO.File]::ReadAllText((Join-Path $dossier ($rep.Replace('/', '\') + '\' + $l)), $UTF8), '(?<!\\)[''"]((?:autres|documents|fiches)/[\x20-\x7e-[''"\\]]+)[''"]')) { if (-not $presents.Contains($rep + '/' + $c.Groups[1].Value)) { $x.absents++ } }
+    }
+  }
+  return $x
+}
+function Archiver-Lot([string]$dossier, $fichiers) {
+  # Archive ZIP en mémoire : rien n'est écrit en clair sur le poste
+  Add-Type -AssemblyName System.IO.Compression
+  $m = New-Object System.IO.MemoryStream; $z = New-Object System.IO.Compression.ZipArchive($m, [System.IO.Compression.ZipArchiveMode]::Create, $true, $UTF8)
+  try {
+    foreach ($f in $fichiers) {
+      $e = $z.CreateEntry($f.FullName.Substring($dossier.Length).TrimStart('\').Replace('\', '/'), [System.IO.Compression.CompressionLevel]::Fastest)
+      $de = Lire-Origine $f.FullName; try { $vers = $e.Open(); try { $de.CopyTo($vers) } finally { $vers.Dispose() } } finally { $de.Dispose() }
+    }
+  } finally { $z.Dispose() }
+  $m.Position = 0; return ,$m
+}
+function Copier-Lot([string]$dossier, [string]$cible, $communs, $s) {
+  # Rend : nom (copie présente à la fin), date de la sauvegarde, faite, attente (en cours d'arrivée), anomalie
+  $r = @{ nom = ''; date = (New-Object System.IO.FileInfo (Join-Path $dossier $DPI_LISTE)).LastWriteTimeUtc; faite = $false; attente = $false; anomalie = '' }
+  $x = Decrire-Lot $dossier
+  if ($x.ecrit -gt (Get-Date).ToUniversalTime().AddMinutes(-2)) { $r.attente = $true; return $r }
+  if ($x.sans) { $r.anomalie = 'Sauvegarde du DPI incomplète (' + $s.service + ') : ' + $x.sans + ' dossier(s) de patient absent(s) sur ' + $x.patients + '. Elle n''est pas copiée, les copies précédentes sont gardées : prévenir le service informatique.'; return $r }
+  if ($x.taille -gt $DPI_MAX) { $r.anomalie = 'Sauvegarde du DPI (' + $s.service + ') de plus de 500 Mo : non copiée.'; return $r }
+  $unite = Split-Path -Leaf $dossier
+  $nom = $r.date.ToString('yyyyMMdd-HHmmss') + '-' + (Sha-Texte $unite.ToLowerInvariant()).Substring(0, 8) + $x.signature.Substring(0, 24) + '.lot.tdpi'; $vers = Join-Path $cible $nom
+  if ([System.IO.File]::Exists($vers)) { $r.nom = $nom; return $r }
+  $m = Archiver-Lot $dossier $x.fichiers
+  try {
+    # Sauvegarde remplacée pendant la lecture : on recommencera
+    if ((Decrire-Lot $dossier).signature -ne $x.signature) { $r.attente = $true; return $r }
+    $sha = [System.Security.Cryptography.SHA256]::Create(); $h = Hexa $sha.ComputeHash($m); $sha.Dispose(); $m.Position = 0
+    $essai = $vers + '.' + $PID + '.crswap'
+    try { Chiffrer-Dpi $m $essai $communs $s.service ($unite + '.zip') $r.date $h @{ fichiers = $x.fichiers.Count; patients = $x.patients; absents = $x.absents }; if (-not [System.IO.File]::Exists($vers)) { [System.IO.File]::Move($essai, $vers) }; $r.faite = $true; $r.nom = $nom } finally { if ([System.IO.File]::Exists($essai)) { [System.IO.File]::Delete($essai) } }
+  } finally { $m.Dispose() }
+  return $r
+}
+function Lots-EnTrop([string[]]$noms, [datetime]$recente) {
+  # Même règle que « enTrop » (sauvegarde-dpi.js) : tout sur deux jours, puis la dernière archive de chaque jour et de chaque unité
+  $der = @{}; $noms = @($noms | Where-Object { $_ -match $DPI_NOM -and $_ -like '*.lot.tdpi' }); $limite = $recente.AddDays(-$DPI_ENTIERES).ToString('yyyyMMdd-HHmmss')
+  foreach ($n in $noms) { $k = $n.Substring(0, 8) + $n.Substring(16, 8); if (-not $der[$k] -or [string]::CompareOrdinal($n, $der[$k]) -gt 0) { $der[$k] = $n } }
+  return @($noms | Where-Object { [string]::CompareOrdinal($_.Substring(0, 15), $limite) -lt 0 -and $der[$_.Substring(0, 8) + $_.Substring(16, 8)] -ne $_ })
+}
 function Faire-Dpi($communs) {
   if (-not $communs.dpiActif) { return (Resultat 6 'Copie de la sauvegarde du DPI non activée dans les réglages communs.') }
   if (-not $communs.dpiSources.Count) { return (Resultat 6 'Ce poste ne reçoit pas de sauvegarde du DPI, d''après les réglages communs.') }
   $data = Dossier-Donnees; if (-not (Test-Path -LiteralPath (Join-Path $data 'coffre.json'))) { return (Resultat 1 'Dossier principal injoignable : nouvel essai au retour du réseau.') }
-  $ano = @(); $faites = 0; $presentes = 0; $attente = 0; $refusees = 0; $recente = $null; $retirees = 0
+  $ano = @(); $faites = 0; $presentes = 0; $attente = 0; $refusees = 0; $recente = $null; $retirees = 0; $lots = 0
   # Empreintes déjà calculées par cette session, pour ne relire que les fichiers nouveaux ou changés
   $f_vus = Join-Path $DOSSIER 'dpi-vus.json'; $vus = @{}; $ancien = Lire-Json $f_vus; if ($ancien) { foreach ($x in $ancien.PSObject.Properties) { $vus[$x.Name] = [string]$x.Value } }
   $gardes = @{}; $racineDpi = Join-Path $data 'sauvegarde-dpi'
   foreach ($s in $communs.dpiSources) {
     if (-not (Test-Path -LiteralPath $s.dossier)) { $ano += ('Sauvegarde du DPI : dossier introuvable sur ce poste (' + $s.dossier + ').'); continue }
     $dossier = (New-Object System.IO.DirectoryInfo $s.dossier).FullName; $cible = Join-Path $racineDpi $s.rangement; [void][System.IO.Directory]::CreateDirectory($cible)
-    $noms = New-Object 'System.Collections.Generic.HashSet[string]'; $derniere = $null
-    foreach ($f in (Fichiers-Origine $dossier)) {
+    $noms = New-Object 'System.Collections.Generic.HashSet[string]'; $derniere = $null; $lot = Test-Path -LiteralPath (Join-Path $dossier $DPI_LISTE)
+    if (-not $lot -and @(Get-ChildItem -LiteralPath $dossier -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName $DPI_LISTE) }).Count) { $ano += ('Sauvegarde du DPI : ' + $s.dossier + ' contient plusieurs unités. Dans les réglages, indiquer le dossier de l''unité du service.'); continue }
+    if ($lot) {
+      try {
+        $x = Copier-Lot $dossier $cible $communs $s; $derniere = $x.date
+        if ($x.nom) { [void]$noms.Add($x.nom); $presentes++; if ($x.faite) { $faites++; $lots++ } }
+        if ($x.attente) { $attente++ }; if ($x.anomalie) { $ano += $x.anomalie }
+      } catch {
+        $err = $_.Exception.GetBaseException(); $f = New-Object System.IO.FileInfo (Join-Path $dossier $DPI_LISTE); if ($f.Exists) { $derniere = $f.LastWriteTimeUtc }
+        if (@(32, 33) -contains ($err.HResult -band 0xFFFF) -or $err -is [System.IO.FileNotFoundException] -or $err -is [System.IO.DirectoryNotFoundException]) { $attente++ } else { $refusees++; Noter 'Sauvegarde du DPI' ('Archive non faite : ' + $err.GetType().Name) }
+      }
+    }
+    foreach ($f in $(if ($lot) { @() } else { Fichiers-Origine $dossier })) {
       $modifie = $f.LastWriteTimeUtc; $nom = $f.FullName.Substring($dossier.Length).TrimStart('\'); $cle = $f.FullName + '|' + $f.Length + '|' + $modifie.Ticks
       if (-not $derniere -or $modifie -gt $derniere) { $derniere = $modifie }
       if ($modifie -gt (Get-Date).ToUniversalTime().AddMinutes(-2) -and $modifie -lt (Get-Date).ToUniversalTime().AddMinutes(2)) { $attente++; continue }   # peut-être en cours d'écriture
@@ -576,18 +653,21 @@ function Faire-Dpi($communs) {
     if ($noms.Count) {
       $limite = (@($noms) | Sort-Object | Select-Object -Last 1).Substring(0, 8); $limite = [datetime]::ParseExact($limite, 'yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
       if ($limite -gt (Get-Date)) { $limite = (Get-Date).Date }
-      $limite = $limite.AddDays(-$communs.dpiGarde).ToString('yyyyMMdd')
+      $repere = $limite; $limite = $limite.AddDays(-$communs.dpiGarde).ToString('yyyyMMdd')
+      # Archives : la plus récente présente fait référence, à l'heure près
+      $plusRecente = [datetime]::MinValue; if (-not [datetime]::TryParseExact((@($noms) | Sort-Object | Select-Object -Last 1).Substring(0, 15), 'yyyyMMdd-HHmmss', [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$plusRecente) -or $plusRecente -gt (Get-Date).ToUniversalTime()) { $plusRecente = $repere }
+      $trop = @(Lots-EnTrop @((New-Object System.IO.DirectoryInfo $cible).GetFiles() | ForEach-Object { $_.Name }) $plusRecente)
       foreach ($f in (New-Object System.IO.DirectoryInfo $cible).GetFiles()) {
-        if (($f.Name -match $DPI_NOM -and -not $noms.Contains($f.Name) -and [string]::CompareOrdinal($f.Name.Substring(0, 8), $limite) -lt 0) -or ($f.Name -like '*.crswap' -and $f.LastWriteTimeUtc -lt (Get-Date).ToUniversalTime().AddDays(-1))) { try { [System.IO.File]::Delete($f.FullName); if ($f.Name -like '*.tdpi') { $retirees++ } } catch { } }
+        if (($f.Name -match $DPI_NOM -and -not $noms.Contains($f.Name) -and ([string]::CompareOrdinal($f.Name.Substring(0, 8), $limite) -lt 0 -or $trop -contains $f.Name)) -or ($f.Name -like '*.crswap' -and $f.LastWriteTimeUtc -lt (Get-Date).ToUniversalTime().AddDays(-1))) { try { [System.IO.File]::Delete($f.FullName); if ($f.Name -like '*.tdpi') { $retirees++ } } catch { } }
       }
     }
   }
   if (Test-Path -LiteralPath $racineDpi) { Ecrire-Json (Join-Path $racineDpi 'garde.json') ([ordered]@{ jours = $communs.dpiGarde }) }
   Ecrire-Json $f_vus $gardes
   if ($refusees) { $ano += ('Sauvegarde du DPI : ' + $refusees + ' fichier(s) non copié(s) (illisibles, plus de 500 Mo, ou écriture impossible).') }
-  $t = $faites.ToString() + ' document(s) chiffré(s), ' + $presentes + ' à jour dans Tessera.'
+  $t = $(if ($lots) { $lots.ToString() + ' sauvegarde(s) entière(s) chiffrée(s), ' } else { '' }) + ($faites - $lots) + ' document(s) chiffré(s), ' + $presentes + ' à jour dans Tessera.'
   if ($recente) { $t += ' Sauvegarde du DPI la plus récente : ' + $recente.ToLocalTime().ToString('dd/MM à HH:mm') + '.' }
-  if ($attente) { $t += ' ' + $attente + ' fichier(s) en cours d''écriture : au prochain passage.' }
+  if ($attente) { $t += ' ' + $attente + ' fichier(s) ou sauvegarde(s) en cours d''écriture : au prochain passage.' }
   if ($retirees) { $t += ' ' + $retirees + ' ancienne(s) copie(s) retirée(s).' }
   if ($ano.Count) { return (Resultat 3 (($ano -join ' ') + ' ' + $t) $ano) }
   return (Resultat 0 $t)

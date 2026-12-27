@@ -48,5 +48,11 @@
     await copie('Plan de soins Unité 1 (fictif).txt', t - 864e5, 'PLAN DE SOINS, UNITÉ 1 (document entièrement fictif)\nÉdition de la veille');
     await copie('Plan de soins Unité 1 (fictif).txt', t, 'PLAN DE SOINS, UNITÉ 1 (document entièrement fictif)\n\nCh. 12  Patient A (fictif)\n  08:00  Traitement du matin (fictif)\n  20:00  Traitement du soir (fictif)\n\nCh. 14  Patient B (fictif)\n  08:00  Surveillance (fictive)');
     await copie('Liste des patients (fictif).csv', t, 'Chambre;Patient;Entrée\n12;Patient A (fictif);01/12/2026\n14;Patient B (fictif);15/12/2026');
+    // Sauvegarde entière en une archive (0.171.0), comme la fait le gardien : demo-dpi.js
+    if (SIC.demoDpi) {
+      var fi = (session.etat && session.etat.patients) || {}, l = SIC.demoDpi.fichiers({ t: t, naissances: { P01: (fi.P01 || {}).naissance, P02: (fi.P02 || {}).naissance, P05: (fi.P05 || {}).naissance } });
+      var a = await D.chiffrer(c.publique, c.g, 'U1', { nom: 'uf_fictif.zip', poste: 'POSTE-IDE-1', modifie: new Date(t).toISOString(), fait: new Date(t + 6e5).toISOString(), fichiers: l.length, patients: 4, absents: 0 }, SIC.documentsExport.zip(l), true);
+      await session.dossier.ecrireSauvegardeDpi(D.rangement('U1'), a.nom, a.octets);
+    }
   } });
 })(typeof self !== 'undefined' ? self : this);

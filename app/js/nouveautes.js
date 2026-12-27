@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.171.0', date: '2026-12-27', lignes: [
+      { module: 'secours', fonction: 'copie-sauvegarde-dpi', texte: 'La sauvegarde du DPI rangée par patient se lit maintenant dans Tessera : la liste des patients de l’unité, puis les documents de chacun. Chaque dossier ouvert est inscrit au journal.' },
+      { roles: ['CADRE', 'ADMIN'], fonction: 'copie-sauvegarde-dpi', texte: 'Un message en haut de l’écran prévient le cadre et l’administrateur quand aucune nouvelle sauvegarde du DPI n’est arrivée. Le délai se règle dans Sauvegardes et exports, Gardien des postes.' }
+    ] },
     { version: '0.170.0', date: '2026-12-27', lignes: [
       { roles: ['IDE', 'AS', 'SECRETAIRE', 'CADRE'], module: 'apprentissage', onglet: 'formation', texte: 'Nouvelle fenêtre « Se former » : des exercices guidés sur l’isolement et la contention, dans les vrais écrans, avec des patients fictifs. Deux niveaux, à votre rythme.' },
       { roles: ['CADRE', 'CADRE_SUP'], module: 'apprentissage', onglet: 'suivi', fonction: 'suivi-apprentissage', texte: '« Se former », Suivi de l’équipe : les niveaux réussis par les agents de vos services, avec leur date. Vous pouvez noter ceux que vous avez vérifiés.' }
