@@ -48,6 +48,25 @@ with parcours() as (a, ctx, nav):
     verifier('js/module-patients.js' in alerte.inner_text() and o.get_by_role('button', name='Mode démonstration (données fictives)').count() == 0, 'ouverture : fichier toujours absent, outil non démarré, fichier nommé'); capture(o, 'ouverture-incomplete')
     pertes['reste'] = 0; o.get_by_role('button', name='Recharger la page').click(); o.get_by_role('button', name='Mode démonstration (données fictives)').wait_for(timeout=30000)
     verifier(o.get_by_role('alert').count() == 0, 'ouverture : fichier revenu, outil ouvert'); c2.close()
+    print('Copies périmées du navigateur (0.176.0) : relecture sur le serveur, comme Ctrl + F5')
+    import functools, http.server, threading
+    publie = {'ancien': True}
+    class Site(http.server.SimpleHTTPRequestHandler):   # comme GitHub Pages : chaque fichier gardé dix minutes par le navigateur
+        def log_message(self, *x): pass
+        def end_headers(self): self.send_header('Cache-Control', 'max-age=600'); super().end_headers()
+        def do_GET(self):
+            if not (publie['ancien'] and self.path.endswith('/js/version.js')): return super().do_GET()
+            b = b"(self.SIC = self.SIC || {}).VERSION = '0.0.1';"
+            self.send_response(200); self.send_header('Content-Type', 'text/javascript'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    site = http.server.ThreadingHTTPServer(('localhost', 0), functools.partial(Site, directory=RACINE)); threading.Thread(target=site.serve_forever, daemon=True).start()
+    c3 = nav.new_context(locale='fr-FR'); o = c3.new_page(); o.goto('http://localhost:%d/app/' % site.server_port); pret = o.get_by_role('button', name='Mode démonstration (données fictives)'); pret.wait_for(timeout=30000)
+    r = o.evaluate('SIC.ouverture.rafraichir()')
+    verifier(r and r['ecarts'] == ['js/version.js'], 'relecture : version pas encore entièrement publiée, reconnue')
+    publie['ancien'] = False; o.reload(); pret.wait_for(timeout=30000)
+    verifier(o.evaluate('SIC.VERSION') == '0.0.1', 'relecture : un simple rechargement garde l’ancien fichier')
+    o.evaluate("localStorage.setItem('essai-garde', '1')"); r = o.evaluate('SIC.ouverture.rafraichir()'); o.reload(); pret.wait_for(timeout=30000)
+    verifier(r and r['ecarts'] == [] and o.evaluate('SIC.VERSION') == r['version'], 'relecture : nouvelle version chargée')
+    verifier(o.evaluate("localStorage.getItem('essai-garde')") == '1', 'relecture : réglages du poste gardés'); c3.close(); site.shutdown()
     # Avant la connexion : mêmes essais, sans les écrans ni les données en service
     a.evaluate('SIC.ui.verrouiller()'); time.sleep(1.5)
     a.get_by_role('button', name='Essais de l’outil sur ce poste').click(); time.sleep(1); dp = a.locator('dialog[open]')

@@ -138,7 +138,8 @@ test('Chargement en deux temps (0.117.0) : chaque fichier chargé une fois, écr
   const page = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   const tous = page.concat(L.SUITE, L.A_LA_DEMANDE);
   const fichiers = fs.readdirSync(path.join(__dirname, '..', 'app', 'js')).filter((f) => f.endsWith('.js')).map((f) => 'js/' + f);
-  assert.deepEqual(fichiers.filter((f) => !tous.includes(f)), [], 'tout fichier de app/js est chargé');
+  // rafraichir.js (0.176.0) : chargé par rafraichir.html, jamais par la page
+  assert.deepEqual(fichiers.filter((f) => !tous.includes(f)), ['js/rafraichir.js'], 'tout fichier de app/js est chargé');
   assert.deepEqual(tous.filter((f, i) => tous.indexOf(f) !== i), [], 'aucun fichier chargé deux fois');
   // Page : seulement les écrans d'avant la connexion ; chargement.js avant ui.js, main.js en dernier
   const ecransPage = page.filter((f) => /^js\/ui-/.test(f)).sort();

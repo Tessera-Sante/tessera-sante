@@ -125,3 +125,13 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **Limite** : les ouvertures passées de ces écrans n'ont laissé aucune trace et ne peuvent pas être retrouvées.
 - **À reprendre dans** : `docs/architecture.md` § 7 duodecies, `docs/fiche-technique.md` (écrans tracés), `kit/06` (deux passages), `kit/13` (liste des écrans tracés), `docs/historique-decisions.md`, `CHANGELOG.md`.
 - **À valider** : cinq écrans de plus tracés d'office (délégué à la protection des données, représentants du personnel).
+
+## 0.176.0 — « Recharger » et « Réessayer » relisent les fichiers sur le serveur (27 décembre 2026)
+
+- **Demande du porteur** (27 décembre 2026) : quand les copies gardées par le navigateur empêchent la mise à jour, Ctrl + F5 résout le problème ; que le bouton fasse de même.
+- **Cause** : GitHub Pages autorise le navigateur à garder chaque fichier 10 minutes ; un rechargement ordinaire ne redemande que la page, pas ses scripts, repris du disque ou de la mémoire de l'onglet.
+- **Mécanisme** : `SIC.ouverture.rafraichir` (`app/js/ouverture.js`) ouvre `app/rafraichir.html` dans un cadre invisible, puis le retire ; son script `app/js/rafraichir.js` lit `EMPREINTES-SHA256.txt`, redemande chaque fichier au serveur et contrôle son empreinte, ce qui remplace les copies périmées. Aucune consigne reçue de la page, aucun autre site ; abandon après 15 secondes sans avancer. Un script d'arrière-plan (Worker) ne suffit pas, essai fait : la mémoire de l'onglet garde l'ancien fichier. Version pas encore entièrement publiée : pas de rechargement, message « publication en cours ». Boutons du bandeau de version et de l'écran « Tessera n'a pas pu s'ouvrir en entier ».
+- **Poste qui garde l'outil hors réseau** : le bouton fait chercher la nouvelle version par `sw.js` ; `updateViaCache: 'none'` pour que `version.js` ne soit plus lu dans une copie.
+- **Sécurité, à écrire** : la page garde `connect-src 'none'` ; seule `rafraichir.html` a `connect-src 'self'` (ce même site), sans donnée transmise. Un intranet qui sert `connect-src 'none'` en en-tête pour tous les fichiers la bloque : la page se recharge alors simplement.
+- **Sans effet** : outil ouvert depuis un dossier (pas de copie gardée par le navigateur) ; réglages du poste et données jamais touchés.
+- **À reprendre dans** : `docs/architecture.md`, `docs/fiche-technique.md` (connexions, `rafraichir.html`), `docs/consignes-isocont.md` § vérification de la version, `kit/10`, `kit/14`, `CHANGELOG.md`.

@@ -12,6 +12,8 @@
   'use strict';
   var SIC = self.SIC, U = SIC.ui, h = U.h;
   var CLE = 'sic-hors-reseau';
+  // 0.176.0 : version.js, lu par sw.js, toujours redemandé au serveur ; sinon une nouvelle version passait inaperçue plusieurs minutes
+  var OPTIONS = { scope: './', updateViaCache: 'none' };
 
   function possible() { return 'serviceWorker' in navigator && self.isSecureContext && /^https?:$/.test(location.protocol); }
   function demande() { try { return localStorage.getItem(CLE) === '1'; } catch (e) { return false; } }
@@ -21,7 +23,7 @@
   /** Au chargement : le poste choisi garde son enregistrement ; un poste non choisi n'en garde aucun. */
   async function demarrer() {
     if (!possible()) return;
-    if (demande()) { try { await navigator.serviceWorker.register(SIC.confiance.script('sw.js'), { scope: './' }); } catch (e) { /* réessayé au prochain chargement */ } }
+    if (demande()) { try { await navigator.serviceWorker.register(SIC.confiance.script('sw.js'), OPTIONS); } catch (e) { /* réessayé au prochain chargement */ } }
     else { var r = await enregistrement(); if (r) { await r.unregister(); try { await caches.delete('sic-outil'); } catch (e) { /* rien à supprimer */ } } }
   }
 
@@ -37,7 +39,7 @@
   async function activer() {
     if (!possible()) throw new Error('Mise en cache impossible : l’outil doit être ouvert en HTTPS (intranet ou page GitHub). Sinon, demandez au service informatique une copie de l’outil sur ce poste (document 10 du kit).');
     try { localStorage.setItem(CLE, '1'); } catch (e) { throw new Error('Le navigateur refuse d’enregistrer ce réglage sur ce poste.'); }
-    var r = await navigator.serviceWorker.register(SIC.confiance.script('sw.js'), { scope: './' });
+    var r = await navigator.serviceWorker.register(SIC.confiance.script('sw.js'), OPTIONS);
     await new Promise(function (ok, ko) {
       var w = r.installing || r.waiting;
       if (!w) return ok();
