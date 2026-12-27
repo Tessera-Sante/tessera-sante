@@ -276,8 +276,9 @@
       return h('div', { class: 'ac-restreint', role: 'note' }, h('b', { text: (m ? m.libelle : 'Prescriptions') + ' : accès restreint' }), h('span', { text: a.raison === 'absent' ? ' (patient non présent dans vos services). ' : ' (votre rôle n’ouvre pas cette lecture). ' }),
         peutB ? h('button', { class: 'btn petit danger', type: 'button', onclick: function () { U.accesClinique.modaleBris(f, U.rendreContenu); } }, 'Bris de glace…') : null);
     }
-    // Consultation tracée une fois à l'ouverture du dossier d'un patient, pas à chaque actualisation de l'écran
-    var cleTrace = f.id + '|' + (m ? m.id : 'prescriptions');
+    // Consultation tracée une fois à l'ouverture du dossier d'un patient, pas à chaque actualisation de l'écran ; l'agent
+    // fait partie du repère : le suivant sur le même poste est tracé aussi (0.175.0)
+    var cleTrace = s().utilisateur.id + '|' + f.id + '|' + (m ? m.id : 'prescriptions');
     if (trace !== cleTrace) { trace = cleTrace; if (U.tracerConsultation) U.tracerConsultation(f, m ? m.id : 'prescriptions', a.raison === 'bris' ? 'bris de glace' : ''); }
     var roles = rolesDans(f.service), relit = (m ? m.ouverture : ouverture)(f.service) === 'lecture', ecrit = a.raison !== 'bris' && !relit && !s().apercu, t = Date.now(), c = { f: f, sj: sj, roles: roles, ecrit: ecrit }, age = SIC.listePatients && SIC.listePatients.age ? SIC.listePatients.age(f.naissance, t) : null;
     return h('div', { class: 'pile' },

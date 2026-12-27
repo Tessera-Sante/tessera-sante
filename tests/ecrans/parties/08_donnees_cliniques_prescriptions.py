@@ -149,6 +149,11 @@ with parcours() as (a, ctx, nav):
         a.evaluate("m => SIC.ui.ouvrirFenetre(m, 'patient')", m); time.sleep(0.8)
         if a.locator('.fenetre-titre .rx-choix-patient').count() != 1 or choisi() != 'P05' or 'ECHO' not in a.locator('.rx-patient').first.inner_text(): gardes.append(m)
     verifier(not gardes, 'choix du patient : gardé dans tous les onglets du dossier ' + ', '.join(gardes))
+    # Registre des consultations (0.175.0) : chaque module du dossier ouvert ci-dessus a laissé sa trace
+    traces = a.evaluate("""async () => { const s = SIC.ui.App.session, m = new Date().toISOString().slice(0, 7); await s.ecrireConsultations();
+      return [...new Set((await s.lireConsultations(m, m)).traces.filter(t => t.patient === 'P05' && t.agent === s.utilisateur.id).map(t => t.ecran))]; }""")
+    manque = [m for m in ['transmissions', 'observations', 'social', 'legaux', 'recueil'] if m not in traces]
+    verifier(not manque, 'consultations : ouverture tracée dans tous les modules du dossier ' + ', '.join(manque))
     a.evaluate("SIC.ui.ouvrirFenetre('legaux', 'patient')"); time.sleep(0.8); a.locator('.rx-choix-patient').select_option('P03'); time.sleep(0.8)
     verifier(choisi() == 'P03' and 'Aucun suivi légal' in a.locator('main').inner_text(), 'choix du patient : sans suivi légal, le dossier d’un autre patient ne s’ouvre pas')
     a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'tour')"); time.sleep(0.8)

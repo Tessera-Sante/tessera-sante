@@ -246,7 +246,7 @@
       h('p', { class: 'info', text: 'Aucun suivi légal ouvert à votre lecture pour ' + RX.nomP(garde) + ' : ni soins sans consentement, ni isolement, ni contention.' }));
     if (!c) return h('div', { class: 'pile' }, h('h1', { text: 'Parcours légal' }), h('p', { class: 'info', text: 'Aucun patient en soins sans consentement, en isolement ou en contention dans ces services.' }));
     RX.choix.patient = c.f.id;
-    if (V.vu !== c.f.id) { V.vu = c.f.id; if (U.tracerConsultation) U.tracerConsultation(c.f, 'legaux', ''); }
+    var vu = s().utilisateur.id + '|' + c.f.id; if (V.vu !== vu) { V.vu = vu; if (U.tracerConsultation) U.tracerConsultation(c.f, 'legaux', ''); }
     var f = c.f, r = c.r, tout = r.options.portee === 'tout', act = r.mesures.filter(function (p) { return p.fin === null; }).pop(), finies = r.mesures.filter(function (p) { return p !== act; }).reverse(), iso = r.documents.filter(function (e) { return !e.periode; }), sj = RX.sejourEnCours(f);
     function lignes(l) { return h('ul', { class: 'lg-liste' }, L.ranger(l).map(function (e) { return ligne({ f: f, e: e, r: r }, { pourquoi: true }); })); }
     function de(p) { return r.documents.filter(function (e) { return e.periode === p; }); }

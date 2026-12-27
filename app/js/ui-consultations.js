@@ -130,7 +130,7 @@
       U.boutonEnregistrer(async function () {
         var n = Math.round(+ans.value);
         if (!(n >= 1 && n <= CS.CONSERVATION_MAX)) throw new Error('Durée de conservation : de 1 à ' + CS.CONSERVATION_MAX + ' ans.');
-        await U.enregistrerConfig([['consultations', { conservationAns: n, ecrans: ecrans.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.e.code; }), lecteurs: rs.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.r.code; }) }]]);
+        await U.enregistrerConfig([['consultations', { conservationAns: n, ecrans: ecrans.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.e.code; }), connus: CS.ECRANS.map(function (e) { return e.code; }), lecteurs: rs.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.r.code; }) }]]);
       }),
       h('h3', { text: 'Traces échues' }),
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: chercher }, 'Rechercher les traces échues')), zonePurge);

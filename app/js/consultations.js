@@ -36,8 +36,15 @@
     { code: 'isocont', libelle: 'Mesures d’isolement et de contention du patient' },
     { code: 'clinique', libelle: 'Données cliniques du séjour' },
     { code: 'prescriptions', libelle: 'Prescriptions du patient' },
+    { code: 'transmissions', libelle: 'Transmissions du patient' },
+    { code: 'observations', libelle: 'Observations médicales du patient' },
+    { code: 'social', libelle: 'Suivi social du patient' },
+    { code: 'legaux', libelle: 'Documents légaux du patient' },
+    { code: 'recueil', libelle: 'Information médicale du patient' },
     { code: 'export', libelle: 'Exports et impressions au nom du patient (décompte, droit d’accès)' }
   ];
+  // Écrans connus avant 0.175.0 : un réglage enregistré sans `connus` ne s'est prononcé que sur eux
+  var CONNUS_AVANT = ['fiche', 'isocont', 'clinique', 'prescriptions', 'export'];
   var AUTRES = { registre: 'Registre des consultations', purge: 'Purge des traces échues' };
   var LECTEURS_DEFAUT = ['CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS'];
   var CONSERVATION_DEFAUT = 5;   // années (décision du porteur du 13 décembre 2026)
@@ -53,13 +60,16 @@
   function texte(v, max) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max || 200) : ''; }
   function codes(l) { return ECRANS.map(function (e) { return e.code; }).filter(function (c) { return l.indexOf(c) >= 0; }); }
 
-  /** Réglage `consultations` lu et validé : { conservationAns, ecrans: [codes], lecteurs: [rôles] }. */
+  /**
+   * Réglage `consultations` lu et validé : { conservationAns, ecrans: [codes], lecteurs: [rôles] }. `connus` : écrans
+   * proposés quand le réglage a été enregistré ; un écran ajouté depuis est tracé tant que l'administrateur ne l'a pas décoché.
+   */
   function options(config) {
     var r = (config && config.consultations) || {};
-    var ans = Math.round(+r.conservationAns);
+    var ans = Math.round(+r.conservationAns), connus = Array.isArray(r.connus) ? r.connus : CONNUS_AVANT;
     return {
       conservationAns: ans >= 1 && ans <= CONSERVATION_MAX ? ans : CONSERVATION_DEFAUT,
-      ecrans: Array.isArray(r.ecrans) ? codes(r.ecrans) : ECRANS.map(function (e) { return e.code; }),
+      ecrans: Array.isArray(r.ecrans) ? codes(r.ecrans.concat(ECRANS.map(function (e) { return e.code; }).filter(function (c) { return connus.indexOf(c) < 0; }))) : ECRANS.map(function (e) { return e.code; }),
       lecteurs: Array.isArray(r.lecteurs) ? r.lecteurs.filter(function (x) { return typeof x === 'string' && x && x !== 'ADMIN'; }) : LECTEURS_DEFAUT.slice()
     };
   }
