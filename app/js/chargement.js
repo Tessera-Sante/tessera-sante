@@ -103,7 +103,7 @@
       var s = root.document.createElement('script');
       s.async = false;   // exécution dans l'ordre de la liste
       s.onload = function () { ok(); };
-      s.onerror = function () { ko(new Error('Fichier de l’outil introuvable ou illisible : ' + src + '. Rechargez la page ; si le problème persiste, faites vérifier l’installation de Tessera par le service informatique.')); };
+      s.onerror = function () { ko(Object.assign(new Error('Fichier de l’outil introuvable ou illisible : ' + src + '. Rechargez la page ; si le problème persiste, faites vérifier l’installation de Tessera par le service informatique.'), { fichier: src })); };
       s.src = SIC.confiance.script(src);
       root.document.body.appendChild(s);
     });

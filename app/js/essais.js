@@ -183,18 +183,28 @@
     var presents = {}; Array.prototype.forEach.call(root.document.scripts, function (s) { presents[(s.getAttribute('src') || '').split('?')[0]] = 1; });
     var manque = SIC.chargement.SUITE.filter(function (f) { return !presents[f]; });
     exiger(!manque.length, manque.length + ' fichier(s) non chargé(s) : ' + manque.slice(0, 5).join(', '));
-    var e = SIC.chargement.etat();
-    return Object.keys(presents).length + ' fichiers' + (e.debut !== null && e.fin !== null ? ', suite chargée en ' + ms(e.fin - e.debut) : '');
+    // 0.168.1 : une balise présente ne prouve pas que son fichier est arrivé
+    manque = SIC.ouverture.manques();
+    exiger(!manque.length, manque.length + ' fichier(s) non reçu(s) : ' + manque.slice(0, 5).join(', '));
+    var e = SIC.chargement.etat(), t = SIC.ouverture.rechargements();
+    return Object.keys(presents).length + ' fichiers' + (e.debut !== null && e.fin !== null ? ', suite chargée en ' + ms(e.fin - e.debut) : '') +
+      (t.n ? ' ; page rechargée ' + t.n + ' fois, non reçu(s) d’abord : ' + t.fichiers.join(', ') : '');
   }, { si: dansPage, conseil: 'Recharger la page ; si l’essai échoue encore, réinstaller Tessera (copie incomplète).' });
   ajouter('B03', 'Parties du socle', function () {
     var l = ['confiance', 'crypto', 'attestation', 'signatures', 'trousseau', 'Dossier', 'Session', 'noyauJournal', 'model', 'droits', 'validations', 'modules', 'comptes', 'motsDePasse', 'rules', 'tri', 'pdf', 'csv', 'xlsx', 'gardien', 'copieLocale'].filter(function (n) { return !SIC[n]; });
     exiger(!l.length, 'absente(s) : ' + l.join(', '));
     return 'toutes présentes';
   }, { si: dansPage });
+  function modulesAttendus() {
+    return Array.prototype.map.call(root.document.scripts, function (s) { return (/^js\/module-([a-z]+)\.js$/.exec(s.getAttribute('src') || '') || [])[1]; }).filter(Boolean);
+  }
   ajouter('B04', 'Contrat de chaque module', function () {
     var l = SIC.modules.liste(), codes = {};
     exiger(l.length > 0, 'aucun module déclaré');
     l.forEach(function (m) { exiger(!codes[m.id], 'module en double : ' + m.id); codes[m.id] = 1; exiger(m.libelle && m.version && m.saisies && m.reglages && m.vues, 'contrat incomplet : ' + m.id); });
+    // 0.168.1 : chaque fichier module-<id>.js de la page déclare son module
+    var absents = modulesAttendus().filter(function (id) { return !codes[id]; });
+    exiger(!absents.length, 'module(s) absent(s) : ' + absents.join(', '));
     return l.length + ' modules : ' + l.map(function (m) { return m.id + ' ' + m.version; }).join(', ');
   }, { si: function () { return SIC.modules && SIC.modules.liste().length ? '' : 'modules non chargés'; } });
   ajouter('B05', 'Mise en forme de la page', function () {

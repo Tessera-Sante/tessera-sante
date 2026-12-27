@@ -634,7 +634,10 @@
   function finDemarrage() {
     var c = App.chronoDemarrage; if (c && c.ecran == null) c.ecran = SIC.Session.horloge();
     // Reste de l'outil (écrans des modules, démonstration) chargé une fois le premier écran affiché (0.117.0)
-    if (SIC.chargement) SIC.chargement.lancer().catch(function (e) { App.message = e.message; if (!(App.session && App.session.cle)) rendre(); });
+    if (SIC.chargement) SIC.chargement.lancer().then(SIC.ouverture.complete, function (e) {
+      if (SIC.ouverture.suiteIncomplete(e.fichier)) return;   // la page se recharge seule (0.168.1)
+      App.message = e.message; if (!(App.session && App.session.cle)) rendre();
+    });
   }
   /**
    * Attend la fin du chargement de l'outil avant la connexion ou l'initialisation d'un dossier (0.117.0) ; le bouton

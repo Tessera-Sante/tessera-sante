@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.168.1', date: '2026-12-27', lignes: [
+      { texte: 'Si une partie de Tessera n’arrive pas jusqu’au poste (réseau lent ou coupé un instant), la page se recharge seule. Si cela ne suffit pas, un message nomme ce qui manque, au lieu d’ouvrir un outil incomplet.' }
+    ] },
     { version: '0.167.1', date: '2026-12-26', lignes: [
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', texte: 'Le site du projet a changé d’adresse : tessera-sante.github.io/tessera-sante. Faites-la autoriser pour les mises à jour. Une clé de sécurité enregistrée à l’ancienne adresse est à réenregistrer.' }
     ] },
