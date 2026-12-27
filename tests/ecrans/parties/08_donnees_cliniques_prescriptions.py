@@ -275,10 +275,8 @@ with parcours() as (a, ctx, nav):
     verifier('cause externe' in dim.inner_text(), 'diagnostic principal : cause externe refusée'); cod.fill('F31.1'); dim.get_by_role('button', name='Enregistrer et signer').click(); time.sleep(1.2)
     verifier('Modifiée depuis la relecture' in dim.inner_text() and 'F31.1' in dim.inner_text(), 'séquence modifiée : à relire de nouveau')
     dim.get_by_role('button', name=re.compile('^Marquer comme relue')).click(); time.sleep(1); verifier('Relue le' in dim.inner_text() and dim.locator('.badge', has_text='Relue').count() == 1, 'séquence relue'); capture(a, 'information-medicale-sequence'); a.keyboard.press('Escape'); time.sleep(0.6)
-    fdim = []; suivi_dim = lambda d: fdim.append(d); a.on('download', suivi_dim)
     a.get_by_role('button', name='Préparer le fichier').click(); time.sleep(0.8); verifier('ne contiennent aucun nom' in dim.inner_text() and 'à compléter' in dim.inner_text(), 'fichier : bilan et mise en garde'); capture(a, 'information-medicale-fichier')
-    dim.get_by_role('button', name='Enregistrer les fichiers').click(); a.wait_for_timeout(3000); a.remove_listener('download', suivi_dim)   # wait_for_timeout : les téléchargements ne sont signalés que pendant un appel
-    tdim = [open(d.path(), encoding='utf-8-sig').read() for d in fdim]
+    tdim = telechargements(a, dim.get_by_role('button', name='Enregistrer les fichiers').click, ['_sequences_', '_isolement-contention_', '_RPS-', '_FICHCOMP-'], au_moins=3)
     verifier(len(tdim) >= 3 and 'Diagnostic principal' in tdim[0] and 'F311' in tdim[0] and 'ALPHA' not in tdim[0] and 'Type de mesure' in tdim[1], 'fichier : deux tableaux, sans nom')
     verifier(len(tdim) >= 3 and tdim[2].startswith('999999999999999999P12') and all((len(x) - 154) % 8 == 0 for x in tdim[2].splitlines()), 'fichier : séquences complètes au format officiel')
     a.evaluate("SIC.ui.ouvrirFenetre('recueil', 'patient')"); time.sleep(1); a.locator('.rx-choix-patient').select_option('P02'); time.sleep(0.8)
@@ -297,8 +295,8 @@ with parcours() as (a, ctx, nav):
     a.evaluate("SIC.ui.recueilActes.ouvrir(SIC.recueil.jourDe(Date.now() - 26 * 36e5).slice(0, 7), 'toutes')"); time.sleep(1)
     a.locator('tr[data-acte=AC-DEMO1]').get_by_role('button', name=re.compile('^Coder le suivi')).click(); time.sleep(0.6); dim.get_by_label('Diagnostic principal : code CIM-10').fill('F20.0'); dim.get_by_label('Code postal de résidence').fill('75001'); capture(a, 'suivi-ambulatoire')
     dim.get_by_role('button', name='Enregistrer et signer').click(); time.sleep(1.2); verifier('Diagnostic' not in a.locator('tr[data-acte=AC-DEMO1]').inner_text(), 'suivi codé : repris par l’acte')
-    fdim.clear(); a.on('download', suivi_dim); a.get_by_role('button', name='Préparer le fichier').click(); time.sleep(0.6); dim.get_by_role('button', name='Enregistrer les fichiers').click(); a.wait_for_timeout(2500); a.remove_listener('download', suivi_dim)
-    tdim = [open(d.path(), encoding='utf-8-sig').read() for d in fdim]; verifier(len(tdim) == 2 and 'HOTEL' not in tdim[0] and tdim[1].startswith('999999999999999999P14') and all((len(x) - 96) % 8 == 0 for x in tdim[1].splitlines()), 'fichier des actes : tableau sans nom et format officiel')
+    a.get_by_role('button', name='Préparer le fichier').click(); time.sleep(0.6); tdim = telechargements(a, dim.get_by_role('button', name='Enregistrer les fichiers').click, ['_actes_', '_RAA-'])
+    verifier(len(tdim) == 2 and 'HOTEL' not in tdim[0] and tdim[1].startswith('999999999999999999P14') and all((len(x) - 96) % 8 == 0 for x in tdim[1].splitlines()), 'fichier des actes : tableau sans nom et format officiel')
     # Hospitalisation à temps partiel (0.162.0) : venue de l'agenda relevée sur la page du jour, corrigée, retirée ; prise en charge terminée ; fichiers
     jven = a.evaluate("SIC.recueil.jourDe(Date.now() - 96 * 36e5)"); a.evaluate("SIC.ui.recueilVenues.ouvrir('%s', 'toutes')" % jven[:7]); time.sleep(1.2)
     verifier(a.locator('[data-agenda] li', has_text='HOTEL').count() == 1 and a.locator('tr[data-partiel^=TP-DEMO1]').count() >= 1, 'temps partiel : séquences du mois et jour de l’agenda à relever'); capture(a, 'temps-partiel')
@@ -307,8 +305,8 @@ with parcours() as (a, ctx, nav):
     dim.get_by_role('button', name='Enregistrer et signer').click(); time.sleep(1.2); verifier(a.locator('[data-agenda] li', has_text='HOTEL').count() == 0 and a.evaluate("SIC.ui.recueil.etat().venues['TP-DEMO1']['%s'].type" % jven) == '2', 'venue relevée : jour retiré de la liste')
     a.locator('tr[data-partiel^=TP-DEMO1]').last.get_by_role('button', name=re.compile('^Prise en charge')).click(); time.sleep(0.6); dim.get_by_label('Dernière venue, si la prise en charge est terminée').fill(jven); dim.get_by_label('Dernière venue, si la prise en charge est terminée').dispatch_event('change'); capture(a, 'prise-en-charge-partiel')
     dim.get_by_role('button', name='Enregistrer et signer').click(); time.sleep(1.2); verifier(a.locator('tr[data-partiel^=TP-DEMO1]', has_text='terminée').locator('.badge', has_text='Complète').count() == 1, 'prise en charge terminée : séquence complète')
-    fdim.clear(); a.on('download', suivi_dim); a.get_by_role('button', name='Préparer le fichier').click(); time.sleep(0.6); dim.get_by_role('button', name='Enregistrer les fichiers').click(); a.wait_for_timeout(4000); a.remove_listener('download', suivi_dim)
-    tdim = [open(d.path(), encoding='utf-8-sig').read() for d in fdim]; verifier(len(tdim) == 4 and not any('HOTEL' in x for x in tdim) and tdim[2].startswith('999999999999999999P12') and tdim[3].startswith('999999999187900208') and all(len(x) == 47 for x in tdim[3].splitlines()), 'fichiers du temps partiel : tableaux sans nom, RPS et détail des venues')
+    a.get_by_role('button', name='Préparer le fichier').click(); time.sleep(0.6); tdim = telechargements(a, dim.get_by_role('button', name='Enregistrer les fichiers').click, ['_sequences_', '_venues_', '_RPS-', '_FICHCOMP-'])
+    verifier(len(tdim) == 4 and not any('HOTEL' in x for x in tdim) and tdim[2].startswith('999999999999999999P12') and tdim[3].startswith('999999999187900208') and all(len(x) == 47 for x in tdim[3].splitlines()), 'fichiers du temps partiel : tableaux sans nom, RPS et détail des venues')
     a.locator('tr[data-partiel^=TP-DEMO1]').last.get_by_role('button', name=re.compile('^Venues')).click(); time.sleep(0.6); dim.get_by_role('button', name=re.compile('^Retirer la venue')).last.click(); time.sleep(0.6); dim.get_by_label('Motif').select_option('Erreur de saisie'); dim.get_by_role('button', name='Retirer', exact=True).click(); time.sleep(1.2)
     verifier(not a.evaluate("!!SIC.ui.recueil.etat().venues['TP-DEMO1']['%s']" % jven), 'venue retirée'); a.keyboard.press('Escape'); time.sleep(0.6)
     # Isolement et contention seulement (0.163.0) : écrans, fichiers et onglets limités à ces mesures, puis retour au recueil complet
@@ -328,8 +326,8 @@ with parcours() as (a, ctx, nav):
     verifier('Un tableau de l’isolement et de la contention' in tfic and 'Deux tableaux' not in tfic, 'isolement et contention seulement : un seul tableau annoncé')
     # Selon le jour du mois, la démonstration n'a pas toujours de mesure dans une séquence terminée
     if not re.search(r'\b0 séquence terminée', tfic):
-        fdim.clear(); a.on('download', suivi_dim); dim.get_by_role('button', name='Enregistrer les fichiers').click(); a.wait_for_timeout(2500); a.remove_listener('download', suivi_dim)
-        tdim = [open(d.path(), encoding='utf-8-sig').read() for d in fdim]; verifier(1 <= len(tdim) <= 2 and 'Type de mesure' in tdim[0] and 'Diagnostic principal' not in tdim[0] and all(len(x) == 113 for y in tdim[1:] for x in y.splitlines()), 'isolement et contention seulement : aucun fichier de séquences')
+        tdim = telechargements(a, dim.get_by_role('button', name='Enregistrer les fichiers').click, ['_isolement-contention_'])
+        verifier(1 <= len(tdim) <= 2 and 'Type de mesure' in tdim[0] and 'Diagnostic principal' not in tdim[0] and all(len(x) == 113 for y in tdim[1:] for x in y.splitlines()), 'isolement et contention seulement : aucun fichier de séquences')
     else: a.keyboard.press('Escape'); time.sleep(0.6)
     a.evaluate("async () => { const r = JSON.parse(JSON.stringify(SIC.ui.config().recueil)); delete r['*'].mesuresSeules; await SIC.ui.enregistrerConfig([['recueil', r]]); }"); time.sleep(1.5)
     # Documents légaux de psychiatrie (0.164.0) : échéances, signature sur papier dans l'ordre, envoi, courrier au juge avec décompte, réglages

@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.174.0', date: '2026-12-27', lignes: [
+      { texte: 'Tessera s’ouvre plus vite : ses fichiers sont maintenant demandés tous ensemble, et non plus l’un après l’autre.' }
+    ] },
     { version: '0.173.0', date: '2026-12-27', lignes: [
       { roles: ['IDE', 'AS', 'CADRE', 'MEDECIN'], module: 'transmissions', fonction: 'transmissions', texte: 'Transmission « réservée au pôle » : le texte est maintenant chiffré à part, seuls les agents du pôle peuvent l’ouvrir. La cible et l’auteur restent visibles : choisissez une cible neutre.' },
       { roles: ['CADRE', 'MEDECIN'], module: 'observations', fonction: 'observations', texte: 'Observation « réservée au pôle » : le texte est maintenant chiffré à part, seuls les agents du pôle peuvent l’ouvrir, même après un « bris de glace ».' }
