@@ -1786,8 +1786,12 @@ html.barre-gauche.barre-retractable .barre-modules:not(:hover):not(:focus-within
 .choix-patient { display: flex; align-items: center; min-width: 0; }
 .choix-patient select { width: 240px; max-width: 100%; min-width: 0; font-weight: 650; text-overflow: ellipsis; }
 .fenetre-tete .titre-patient { padding: 8px 10px; }
-.titre-patient ~ .onglets-groupe-barre { gap: 2px; padding: 8px; }
-.titre-patient ~ .onglets-groupe-barre button { padding: 7px 10px; }
+/* Onglets qui dépassent la largeur de la fenêtre : à la ligne, tous visibles (0.169.0) ; sur un téléphone, rangée qui défile */
+@media (min-width: 701px) {
+  .fenetre-tete .onglets-groupe-barre { flex-wrap: wrap; gap: 2px; padding: 6px 8px; overflow: visible; }
+  .fenetre-tete .onglets-groupe-barre button { padding: 6px 10px; }
+  .fenetre-tete nav.onglets { flex-wrap: wrap; overflow: visible; }
+}
 @media (max-width: 900px) { .titre-patient .choix-patient, .titre-patient .choix-patient select { flex: 1; } }
 .bouton-entete-module { display: inline-flex; align-items: center; gap: 5px; }
 .bouton-entete-module .icone-module { width: 22px; height: 22px; }

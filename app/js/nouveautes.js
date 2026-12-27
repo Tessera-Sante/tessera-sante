@@ -13,7 +13,8 @@
   'use strict';
   var LISTE = [
     { version: '0.169.0', date: '2026-12-27', lignes: [
-      { module: 'prescriptions', onglet: 'plan', fonction: 'prescriptions', texte: 'Le choix du patient est maintenant en haut à gauche de la fenêtre « Patient ». Il vaut pour tous les onglets du dossier ; « Ranger par nom » ou « par chambre » est au bas de la liste.' }
+      { module: 'prescriptions', onglet: 'plan', fonction: 'prescriptions', texte: 'Le choix du patient est maintenant en haut à gauche de la fenêtre « Patient ». Il vaut pour tous les onglets du dossier ; « Ranger par nom » ou « par chambre » est au bas de la liste.' },
+      { texte: 'Les onglets d’une fenêtre passent à la ligne quand l’écran est étroit, par exemple dans « Unité » : ils restent tous visibles, sans défilement.' }
     ] },
     { version: '0.168.1', date: '2026-12-27', lignes: [
       { texte: 'Si une partie de Tessera n’arrive pas jusqu’au poste (réseau lent ou coupé un instant), la page se recharge seule. Si cela ne suffit pas, un message nomme ce qui manque, au lieu d’ouvrir un outil incomplet.' }
