@@ -136,6 +136,28 @@ with parcours() as (a, ctx, nav):
     # Prescriptions et surveillance (0.132.0) : ordonnance, prescription au titre du rôle propre, listes séparées, import
     groupe('Patient')
     verifier(onglets(a)[:4] == ['Plan de soins', 'Tour du service', 'Prescriptions', 'Listes'], 'prescriptions : plan de soins en tête du groupe Patient (' + ', '.join(onglets(a)) + ')')
+    # Onglets d'un groupe à la ligne sur un petit écran (0.169.0) : aucun ne dépasse de la fenêtre
+    a.set_viewport_size({'width': 1036, 'height': 756}); groupe('Unité')
+    hors = a.evaluate("[...document.querySelectorAll('.fenetre-tete button')].filter(b => b.getBoundingClientRect().right > document.querySelector('.fenetre').getBoundingClientRect().right).map(b => b.innerText)")
+    verifier(a.locator('.onglets-groupe-barre button').count() > 8 and not hors, 'onglets de « Unité » : tous visibles sur un petit écran ' + ', '.join(hors)); capture(a, 'unite-petit-ecran')
+    a.set_viewport_size({'width': 1400, 'height': 1000}); groupe('Patient')
+    # Choix du patient en tête de la fenêtre (0.169.0) : un seul, gardé d'un onglet à l'autre, aucun patient nommé sur un écran du service
+    def choisi(): return a.locator('.fenetre-titre .rx-choix-patient').evaluate('s => s.value')
+    verifier(a.locator('.rx-choix-patient').count() == 1 and a.locator('.fenetre-titre .rx-choix-patient').count() == 1, 'choix du patient : en tête de la fenêtre, une seule fois')
+    a.locator('.rx-choix-patient').select_option('P05'); time.sleep(0.8); gardes = []
+    for m in ['transmissions', 'observations', 'social', 'legaux', 'recueil']:
+        a.evaluate("m => SIC.ui.ouvrirFenetre(m, 'patient')", m); time.sleep(0.8)
+        if a.locator('.fenetre-titre .rx-choix-patient').count() != 1 or choisi() != 'P05' or 'ECHO' not in a.locator('.rx-patient').first.inner_text(): gardes.append(m)
+    verifier(not gardes, 'choix du patient : gardé dans tous les onglets du dossier ' + ', '.join(gardes))
+    a.evaluate("SIC.ui.ouvrirFenetre('legaux', 'patient')"); time.sleep(0.8); a.locator('.rx-choix-patient').select_option('P03'); time.sleep(0.8)
+    verifier(choisi() == 'P03' and 'Aucun suivi légal' in a.locator('main').inner_text(), 'choix du patient : sans suivi légal, le dossier d’un autre patient ne s’ouvre pas')
+    a.evaluate("SIC.ui.ouvrirFenetre('prescriptions', 'tour')"); time.sleep(0.8)
+    verifier(choisi() == '', 'choix du patient : aucun patient nommé sur le tour du service'); capture(a, 'choix-patient-tour')
+    a.locator('.rx-choix-patient').select_option('__tri'); time.sleep(0.8)
+    verifier(a.locator('.rx-choix-patient option').nth(1).get_attribute('value') == 'P01', 'choix du patient : liste rangée par nom')
+    a.locator('.rx-choix-patient').select_option('__tri'); time.sleep(0.8)
+    a.locator('.rx-choix-patient').select_option('P02'); time.sleep(0.8)
+    verifier(choisi() == 'P02' and a.locator('.fenetre-corps h1').first.inner_text() == 'Plan de soins', 'choix du patient : depuis le tour du service, ouvre son plan de soins')
     # Plan de soins (0.133.0) : changements à lire, validation d'un horaire, si besoin et intervalle prescrit, tour du service
     a.locator('.rx-choix-patient').select_option('P01'); time.sleep(0.8)
     dp = a.locator('dialog[open]')

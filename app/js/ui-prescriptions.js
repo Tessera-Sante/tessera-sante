@@ -42,7 +42,13 @@
   function patients(m) {
     var mes = U.App.service !== '*' ? [U.App.service] : s().mesServices(), LP = SIC.listePatients;
     return Object.keys(fiches()).map(function (k) { return fiches()[k]; }).filter(function (f) { return f && !f.fusionneDans && !f.supprime && sejourEnCours(f) && mes.indexOf(f.service) >= 0 && (m ? m.ouverture : ouverture)(f.service) !== 'ferme'; })
-      .sort(function (a, b) { return (choix.tri === 'chambre' ? String(sejourEnCours(a).chambre || '~').localeCompare(String(sejourEnCours(b).chambre || '~'), 'fr', { numeric: true }) : 0) || nomP(a).localeCompare(nomP(b), 'fr'); });
+      .sort(comparer);
+  }
+  /** Ordre choisi pour la liste des patients : par chambre (sans chambre en dernier) ou par nom. */
+  function comparer(a, b) {
+    function chambre(f) { return String((sejourEnCours(f) || {}).chambre || ''); }
+    var x = chambre(a), y = chambre(b);
+    return (choix.tri === 'chambre' ? (!x - !y) || x.localeCompare(y, 'fr', { numeric: true }) : 0) || nomP(a).localeCompare(nomP(b), 'fr');
   }
 
   // ------------------------------------------------------------ Formulaire d'une prescription
@@ -294,17 +300,46 @@
         choix.toutes ? h('ul', { class: 'rx-lignes' }, passees.map(function (p) { return ligne(f, p, roles, ecrit); })) : null) : null);
   }
   function vueOrdonnance() { return ecranPatient('Prescriptions', ordonnance); }
-  /** Choix du patient, commun à l'ordonnance et au plan de soins. */
+  /**
+   * Patient déjà choisi, s'il est dans les services affichés ; null sinon. Il est gardé d'un onglet à l'autre, même là où il
+   * n'a rien à montrer : l'écran ne passe jamais de lui-même au dossier d'un autre patient.
+   */
+  function patientGarde() {
+    var f = choix.patient ? fiches()[choix.patient] : null, svs = U.App.service !== '*' ? [U.App.service] : s().mesServices();
+    return f && !f.fusionneDans && !f.supprime && svs.indexOf(f.service) >= 0 ? f : null;
+  }
+  /**
+   * Choix du patient (0.169.0) : en tête de la fenêtre dans le groupe « Patient » de la barre, sinon rendu à la page, dans sa
+   * barre de titre. `groupes` : [[titre, fiches]] ; `id` : patient affiché, null pour « Choisir un patient » ; `apres` : suite
+   * du choix (par défaut, l'écran est actualisé) ; `quitter` : promesse, faux pour rester sur le patient affiché.
+   */
+  function choixPatient(groupes, id, apres, quitter) {
+    var n = groupes.reduce(function (t, g) { return t + g[1].length; }, 0);
+    if (!n) return null;
+    var autre = choix.tri === 'nom' ? 'chambre' : 'nom', TRI = '__tri';
+    function option(x) { var sj = sejourEnCours(x); return h('option', { value: x.id, text: (sj && sj.chambre ? 'Ch. ' + sj.chambre + ' · ' : '') + nomP(x) + (sj ? '' : ', sorti(e)'), selected: x.id === id }); }
+    var sel = h('select', { class: 'rx-choix-patient', 'aria-label': 'Patient', onchange: async function () {
+      var v = sel.value;
+      if (v === TRI) { choix.tri = autre; U.rendreContenu(); return; }
+      if (quitter && !await quitter()) { sel.value = id; return; }
+      choix.patient = v; choix.toutes = false; (apres || U.rendreContenu)();
+    } }, id ? null : h('option', { value: '', text: 'Choisir un patient', selected: true, disabled: true }),
+      groupes.filter(function (g) { return g[1].length; }).map(function (g) { return g[0] ? h('optgroup', { label: g[0] }, g[1].map(option)) : g[1].map(option); }),
+      n > 1 ? h('optgroup', { label: 'Liste rangée par ' + choix.tri }, h('option', { value: TRI, text: 'Ranger par ' + autre })) : null);
+    return U.placerChoixPatient([sel]) ? null : h('div', { class: 'choix-patient' }, sel);
+  }
+  /** Onglet qui concerne tout le service : aucun patient affiché, en choisir un ouvre son dossier. */
+  function choixVersDossier(ouvrir) { choixPatient([['', patients({ ouverture: function () { return 'ouvert'; } })]], null, ouvrir); }
+  /** Écran d'un patient : choix du patient puis contenu, commun aux modules du dossier. */
   function ecranPatient(titre, contenu, m) {
     if (!(m ? m.active() : P.fonctionActive(cfg()))) return h('p', { class: 'muted', text: 'Fonction désactivée par l’établissement (onglet « Validations »).' });
     var svs = U.App.service !== '*' ? [U.App.service] : s().mesServices();
     if (svs.length && svs.every(function (x) { return (m ? m.ouverture : ouverture)(x) === 'ferme'; })) return h('div', { class: 'pile' }, h('h1', { text: titre }), h('p', { class: 'info', text: 'Dans ce service, « ' + (m ? m.libelle : 'Prescriptions et surveillance') + ' » ne s’ouvre que pendant une panne du DPI, quand le mode secours est activé.' }), U.secours.boutonActiver());
-    var l = patients(m), f = l.filter(function (x) { return x.id === choix.patient; })[0] || l[0] || null;
+    var l = patients(m), garde = patientGarde(), f = garde || l[0] || null, absent = garde && l.indexOf(garde) < 0;
     choix.patient = f ? f.id : null;
-    return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: titre }),
-      l.length ? h('label', { class: 'en-ligne' }, 'Patient', h('select', { class: 'rx-choix-patient', onchange: function (e) { choix.patient = e.target.value; choix.toutes = false; U.rendreContenu(); } }, l.map(function (x) { var sj = sejourEnCours(x); return h('option', { value: x.id, text: (sj.chambre ? 'Ch. ' + sj.chambre + ' · ' : '') + nomP(x), selected: x.id === choix.patient }); }))) : null,
-      l.length > 1 ? h('label', { class: 'en-ligne' }, 'Ranger par', h('select', { onchange: function (e) { choix.tri = e.target.value; U.rendreContenu(); } }, [['chambre', 'chambre'], ['nom', 'nom']].map(function (x) { return h('option', { value: x[0], text: x[1], selected: x[0] === choix.tri }); }))) : null),
-      f ? contenu(f) : h('p', { class: 'muted', text: 'Aucun patient hospitalisé dans ces services.' }),
+    return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: titre }), choixPatient([['', absent ? l.concat(garde) : l]], choix.patient)),
+      absent ? h('p', { class: 'info', text: nomP(f) + (sejourEnCours(f) ? ' : dans ce service, « ' + (m ? m.libelle : 'Prescriptions et surveillance') + ' » ne s’ouvre que pendant une panne du DPI.' : ' n’est plus hospitalisé(e). Choisissez un autre patient.') })
+        : f ? contenu(f) : h('p', { class: 'muted', text: 'Aucun patient hospitalisé dans ces services.' }),
       h('small', { class: 'muted', text: 'Le dossier patient informatisé (DPI) reste la référence.' + (m ? '' : ' Tessera ne contrôle ni les doses, ni les interactions, ni les allergies.') }));
   }
   function vueListes() { return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: 'Listes des prescriptions' })), U.listesSoins.ecran()); }
@@ -313,6 +348,7 @@
     ADMINISTRATION: 'Administration', ADMINISTRATION_CORRECTION: 'Administration corrigée', ADMINISTRATION_SIGNALEMENT: 'Problème signalé après une prise', ADMINISTRATION_DEPLACEMENT: 'Prise déplacée', PRESCRIPTION_LECTURE: 'Changements de traitement lus',
     MESURE: 'Mesure', MESURE_CORRECTION: 'Mesure corrigée ou retirée' };
   SIC.modules.completerInterface('prescriptions', {
+    choixPatient: true,
     // Plan de soins et tour du service : ui-plan-soins.js, chargé ensuite
     vues: { plan: function () { return U.planSoins.vuePlan(); }, tour: function () { return U.planSoins.vueTour(); }, ordonnance: vueOrdonnance, listes: vueListes },
     pastille: function () { return U.planSoins ? U.planSoins.enRetard().length : 0; },
@@ -346,5 +382,5 @@
       effetAnnulation: function (e) { return e.type === 'PRESCRIPTION' ? 'La prescription disparaît de l’ordonnance ; elle reste au journal.' : 'Le changement est annulé.'; }
     }
   });
-  U.prescriptions = { resume: resume, resumeV: resumeV, modaleNouvelle: modaleNouvelle, acces: acces, ecranPatient: ecranPatient, dossier: dossier, boutonNouvelle: boutonNouvelle, patients: patients, choix: choix, etat: st, idsDe: idsDe, sejourEnCours: sejourEnCours, rolesDans: rolesDans, nomP: nomP, moi: moi, auteur: auteur, quand: quand, champDate: champDate, modaleHistorique: modaleHistorique, fiches: fiches, ouverture: ouverture };
+  U.prescriptions = { resume: resume, resumeV: resumeV, modaleNouvelle: modaleNouvelle, acces: acces, ecranPatient: ecranPatient, choixPatient: choixPatient, comparer: comparer, choixVersDossier: choixVersDossier, patientGarde: patientGarde, dossier: dossier, boutonNouvelle: boutonNouvelle, patients: patients, choix: choix, etat: st, idsDe: idsDe, sejourEnCours: sejourEnCours, rolesDans: rolesDans, nomP: nomP, moi: moi, auteur: auteur, quand: quand, champDate: champDate, modaleHistorique: modaleHistorique, fiches: fiches, ouverture: ouverture };
 })();

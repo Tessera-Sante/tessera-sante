@@ -95,6 +95,7 @@
     return { texte: preparer && e.statut === 'prep' ? 'Préparer' : 'Voir', moi: preparer && e.statut === 'prep', fn: fn };
   }
   function ouvrir(x) {
+    if (V.onglet === 'patient') RX.choix.patient = x.f.id;
     V.doc = { patient: x.f.id, cle: x.e.cle, adm: x.e.periode ? x.e.periode.adm : 0, onglet: V.onglet }; V.b = null;
     if (U.tracerConsultation) U.tracerConsultation(x.f, 'legaux', x.e.libelle);
     U.rendreContenu(); window.scrollTo(0, 0);
@@ -184,7 +185,13 @@
     return function () {
       V.onglet = code;
       var non = indisponible(); if (non) return non;
-      if (V.doc && V.doc.onglet === code) { var c = courant(); if (c) return U.legaux.pageDocument(c); V.doc = null; V.b = null; }
+      if (V.doc && V.doc.onglet === code) {
+        var c = courant();
+        // Autre patient choisi depuis un autre onglet du dossier : le document se ferme, sauf saisie en cours, qui garde son patient
+        if (c && code === 'patient' && RX.choix.patient !== c.f.id) { if (V.b && V.b.modifie) RX.choix.patient = c.f.id; else c = null; }
+        if (c) { if (code === 'patient') choixEnTete(c.f); return U.legaux.pageDocument(c); }
+        V.doc = null; V.b = null;
+      }
       return liste();
     };
   }
@@ -223,15 +230,28 @@
   }
 
   // ------------------------------------------------------------ Parcours légal d'un patient
+  /** Patients qui ont un suivi légal, puis les autres patients hospitalisés ; `f` : patient affiché. */
+  function groupesPatients(f) {
+    var suivis = patients().map(function (x) { return x.f; }).sort(RX.comparer), autres = RX.patients(MOD).filter(function (x) { return suivis.indexOf(x) < 0; });
+    if (f && suivis.indexOf(f) < 0 && autres.indexOf(f) < 0) autres.push(f);
+    return [['Avec un suivi légal', suivis], ['Autres patients', autres]];
+  }
+  /** Page d'un document : le patient du document en tête de la fenêtre ; en changer ferme le document. */
+  function choixEnTete(f) {
+    if (U.App.titrePatient) RX.choixPatient(groupesPatients(f), f.id, fermer, async function () { return !(V.b && V.b.modifie) || await U.confirmer('Quitter sans enregistrer ce que vous avez saisi ?'); });
+  }
   function vuePatient() {
-    var l = patients(), c = l.filter(function (x) { return x.f.id === RX.choix.patient; })[0] || l[0];
+    var l = patients(), garde = RX.patientGarde(), c = garde ? l.filter(function (x) { return x.f.id === garde.id; })[0] : l[0];
+    if (garde && !c) return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: 'Parcours légal' }), RX.choixPatient(groupesPatients(garde), garde.id)),
+      h('p', { class: 'info', text: 'Aucun suivi légal ouvert à votre lecture pour ' + RX.nomP(garde) + ' : ni soins sans consentement, ni isolement, ni contention.' }));
     if (!c) return h('div', { class: 'pile' }, h('h1', { text: 'Parcours légal' }), h('p', { class: 'info', text: 'Aucun patient en soins sans consentement, en isolement ou en contention dans ces services.' }));
+    RX.choix.patient = c.f.id;
     if (V.vu !== c.f.id) { V.vu = c.f.id; if (U.tracerConsultation) U.tracerConsultation(c.f, 'legaux', ''); }
     var f = c.f, r = c.r, tout = r.options.portee === 'tout', act = r.mesures.filter(function (p) { return p.fin === null; }).pop(), finies = r.mesures.filter(function (p) { return p !== act; }).reverse(), iso = r.documents.filter(function (e) { return !e.periode; }), sj = RX.sejourEnCours(f);
     function lignes(l) { return h('ul', { class: 'lg-liste' }, L.ranger(l).map(function (e) { return ligne({ f: f, e: e, r: r }, { pourquoi: true }); })); }
     function de(p) { return r.documents.filter(function (e) { return e.periode === p; }); }
     var nouveaux = act && tout && !act.aReprendre && peut(f, 'LEGAUX_DOC') ? ['prog', 'reint', 'levee', 'sortie'].filter(function (ty) { return L.suivi(r.options, ty) && (ty === 'reint' ? act.forme === 'PS' : ty === 'prog' || ty === 'levee' || act.forme === 'HC'); }) : [];
-    return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: 'Parcours légal' }), h('label', { class: 'en-ligne' }, 'Patient', h('select', { class: 'rx-choix-patient', onchange: function (e) { RX.choix.patient = e.target.value; U.rendreContenu(); } }, l.map(function (x) { return h('option', { value: x.f.id, text: RX.nomP(x.f), selected: x === c }); })))),
+    return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: 'Parcours légal' }), RX.choixPatient(groupesPatients(c.f), c.f.id)),
       h('div', { class: 'rx-patient' }, h('b', { text: RX.nomP(f) }), [f.naissance ? 'né(e) le ' + f.naissance.split('-').reverse().join('/') : '', f.ipp ? 'identifiant ' + f.ipp : '', sj ? (sj.chambre ? 'chambre ' + sj.chambre : 'hospitalisé(e)') : 'sorti(e)'].filter(Boolean).map(function (x) { return h('span', { text: x }); }),
         act ? h('span', { class: 'badge iso', text: libMode(act.mode) }) : null, act && tout ? h('span', { class: 'badge', text: act.forme === 'PS' ? 'Programme de soins' : 'Hospitalisation complète' }) : null),
       act && act.mainlevee && tout ? h('p', { class: 'alerte', text: 'Mainlevée de l’hospitalisation complète décidée par le juge : établissez un programme de soins ou la levée, et corrigez le mode de soins dans la fiche du patient.' }) : null,
@@ -276,6 +296,7 @@
   }
   var LIB = { LEGAUX_DOC: 'Document légal préparé', LEGAUX_PAPIER: 'Signature sur papier notée', LEGAUX_ENVOI: 'Envoi noté', LEGAUX_FAIT: 'Pièce ou document noté', LEGAUX_SUIVI: 'Mesure de soins renseignée', LEGAUX_ANNULATION: 'Document légal écarté', LEGAUX_SIGNATURE: 'Document médical signé', LEGAUX_DECISION: 'Document signé pour la direction' };
   SIC.modules.completerInterface('legaux', {
+    choixPatient: true,
     vues: { echeances: ecran('echeances', vueEcheances), patient: ecran('patient', vuePatient), envois: ecran('envois', vueEnvois) },
     pastille: function () { return aFaire().length; }, informations: informations,
     admin: { onglets: function () { return [['legaux-reglages', 'Documents légaux', U.legaux.panneaux()]]; }, cadre: function () { return U.legaux.panneaux(); } },

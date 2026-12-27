@@ -46,3 +46,12 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **Suite de l'outil** (`chargement.js`) : même rechargement, seulement si l'agent n'a encore rien fait dans la page ; sinon le message existant, connexion bloquée.
 - **Rapport d'essais** : B02 échoue si un fichier de la page n'est pas reçu et indique les rechargements faits ; B04 échoue si un module de la page n'est pas déclaré.
 - **À reprendre dans** : `docs/architecture.md` (socle, chargement), `docs/fiche-technique.md`, `CLAUDE.md` § 5 (chargement en trois temps), `kit/22` ou guide de dépannage (message affiché), `CHANGELOG.md`.
+
+## 0.169.0 — Choix du patient en tête de la fenêtre « Patient » (27 décembre 2026)
+
+- **Demande du porteur** (27 décembre 2026) : la liste des patients en haut à gauche, à la place du mot « Patient », pour ne plus la répéter dans chaque écran.
+- **Réalisation** : `U.placerChoixPatient` (`app/js/ui.js`) reçoit le choix commun `RX.choixPatient` (`app/js/ui-prescriptions.js`) ; un module du dossier le déclare par `choixPatient: true` dans son interface. Barre avec un bouton par module : la liste reste dans la page.
+- **Règle** : le patient choisi est gardé d'un onglet à l'autre ; s'il n'a rien à y montrer (sorti, module fermé dans son service, aucun suivi légal), l'écran le dit au lieu d'ouvrir le dossier d'un autre patient.
+- **Onglets des fenêtres** (demande du porteur du 27 décembre 2026 : ceux de « Unité » dépassaient de l'écran) : à la ligne quand la largeur manque, à partir de 701 points de large ; en dessous (téléphone), une rangée qui défile.
+- **Choix de Claude, à confirmer** : écrans de tout le service (Tour du service, Listes, Journal) : « Choisir un patient », qui ouvre son dossier ; rangement par chambre ou par nom au bas de la liste ; Documents légaux : patients avec un suivi légal d'abord, puis les autres ; changer de patient pendant la rédaction d'un document demande confirmation.
+- **À reprendre dans** : `docs/architecture.md` § 7 quindecies, `docs/modules.md` (`choixPatient`), `CHANGELOG.md`, captures du guide IDE / AS si le plan de soins y figure.

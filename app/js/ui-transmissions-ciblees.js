@@ -412,6 +412,7 @@
   }
   var LIB = { TRANSMISSION: 'Transmission ciblée', TRANSMISSION_SUITE: 'Transmission complétée', TRANSMISSION_RECTIFICATIF: 'Transmission rectifiée', TRANSMISSION_CIBLE: 'Cible close ou rouverte', TRANSMISSION_EPINGLE: 'Transmission épinglée' };
   SIC.modules.completerInterface('transmissions', {
+    choixPatient: true,
     vues: { patient: vuePatient, service: vueService, releve: vueReleve },
     pastille: function () { return retards().length; }, informations: informations,
     // Actions croisées (0.136.0) : transmission sur un élément du plan de soins, complétée et signée par l'agent
