@@ -78,6 +78,16 @@ test('un dossier par patient (0.168.0) : données des patients masquées, textes
   assert.ok(PP.aRelire(r).some((x) => x.t === 'Criticité')); assert.ok(!PP.rapport(r, new Set(['criticite']), '0').includes('Criticité'));
 });
 
+test('PDF : tableau en largeur sur une page en hauteur, remis dans le sens de lecture (0.168.0)', async () => {
+  // Même tableau écrit dans les quatre sens : x et y sont ceux du lecteur, sur une page de 595 × 842
+  const T = [[60, 500, 'Médicament'], [300, 500, 'Dose'], [60, 480, 'LOXAPINE']], sens = [['1 0 0 1', (x, y) => [x, y]], ['0 1 -1 0', (x, y) => [595 - y, x]], ['-1 0 0 -1', (x, y) => [595 - x, 842 - y]], ['0 -1 1 0', (x, y) => [y, 842 - x]]];
+  for (const [i, [m, f]] of sens.entries()) {
+    const r = await A.lireDocument(await E.pdf(T.map(([x, y, t]) => [...f(x, y), 10, 0, t, m])), 'a.pdf');
+    assert.deepEqual(r.lignes.map((l) => l.seg.map((s) => s.x + ' ' + s.t)), [['21 Médicament', '106 Dose'], ['21 LOXAPINE']], m);
+    assert.ok(r.lignes[0].y < r.lignes[1].y); assert.equal(r.notes.some((n) => /tourné/.test(n)), i > 0); assert.ok(r.notes.includes(i % 2 ? 'page de 297 × 210 mm' : 'page de 210 × 297 mm'));
+  }
+});
+
 test('un dossier par patient : proches, homonymes de mots courants, documents rares', async () => {
   const f = E.fichiersParPatient(), base = [...new Set(f.map((x) => x.chemin.split('/').slice(0, 2).join('/')).filter((x) => /_\d+\//.test(x)))];
   // Document présent chez un seul patient, avec un nom inconnu et un texte de soin ; note reprenant le nom d'un autre patient

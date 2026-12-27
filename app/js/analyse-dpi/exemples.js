@@ -22,7 +22,7 @@
   /** PDF d'une page : textes [x, y, corps, gras, texte], contenu compressé. */
   async function pdf(textes) {
     function ch(s) { return '(' + s.replace(/[\\()]/g, '\\$&') + ')'; }
-    var flux = await degonfle(latin('40 60 515 700 re S\n' + textes.map(function (t) { return 'BT /F' + (t[3] ? 2 : 1) + ' ' + t[2] + ' Tf 1 0 0 1 ' + t[0] + ' ' + t[1] + ' Tm ' + ch(t[4]) + ' Tj ET'; }).join('\n')));
+    var flux = await degonfle(latin('40 60 515 700 re S\n' + textes.map(function (t) { return 'BT /F' + (t[3] ? 2 : 1) + ' ' + t[2] + ' Tf ' + (t[5] || '1 0 0 1') + ' ' + t[0] + ' ' + t[1] + ' Tm ' + ch(t[4]) + ' Tj ET'; }).join('\n')));
     var o = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>', null,
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>', '<< /Producer (JasperReports) /Author (Quintefeuille) >>'];
     var m = [latin('%PDF-1.4\n')], pos = [], n = 9;
