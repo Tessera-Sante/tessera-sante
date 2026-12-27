@@ -59,7 +59,7 @@ with parcours() as (a, ctx, nav):
 
     print('Analyse de la sauvegarde du DPI (0.159.0) : page autonome, sauvegarde fictive')
     b = ctx.new_page(); b.on('pageerror', lambda e: erreurs.append('analyse : ' + str(e))); b.on('console', lambda m: erreurs.append('analyse : ' + m.text) if m.type == 'error' else None)
-    b.goto(ARGS.url + 'analyse-dpi.html'); b.get_by_role('button', name='Essayer avec une sauvegarde fictive').click()
+    b.goto(ARGS.url + 'analyse-dpi.html'); b.get_by_role('button', name='Essayer avec des fichiers fictifs en vrac').click()
     r = b.locator('[data-rapport]'); r.wait_for(timeout=30000); t = r.input_value()
     verifier('SORTE 1 : PDF' in t and 'prescripteur' in t and 'HL7 version 2' in t, 'analyse : rapport préparé, formats reconnus')
     verifier(b.evaluate("() => { const t = document.querySelector('[data-rapport]').value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase(); return SIC.analyseDpi.exemples.NOMS.filter(n => t.includes(n)).join(); }") == '', 'analyse : aucun nom, produit ni numéro dans le rapport')
@@ -67,4 +67,8 @@ with parcours() as (a, ctx, nav):
     b.locator('[data-intitules] label', has_text='Référent Quintefeuille').locator('input').uncheck(); verifier('Quintefeuille' not in r.input_value(), 'analyse : intitulé décoché, de nouveau masqué')
     with b.expect_download() as d: b.get_by_role('button', name='Enregistrer le rapport').click()
     verifier(d.value.suggested_filename == 'analyse-sauvegarde-dpi.txt', 'analyse : rapport enregistré'); capture(b, 'analyse-sauvegarde-dpi')
+    b.get_by_role('button', name='Essayer avec une sauvegarde fictive').click(); b.get_by_role('heading', name='2. Relire les mots laissés lisibles').wait_for(timeout=30000)
+    t = r.input_value(); verifier('8 dossiers de patients' in t and 'Criticité' in t and 'prescriptionsRealisation.pdf' in t and '[professionnel]' in t, 'analyse par patient : textes du logiciel lisibles')
+    verifier(b.evaluate("() => { const t = document.querySelector('[data-rapport]').value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase(), E = SIC.analyseDpi.exemples; return E.NOMS_PAR_PATIENT.concat(...E.PAR_PATIENT.map(p => [p.ipp, p.sejour, p.ne, p.tel])).filter(n => t.includes(n)).join(); }") == '', 'analyse par patient : aucune donnée de patient dans le rapport')
+    b.locator('[data-intitules] label', has_text='Criticité').locator('input').uncheck(); verifier('Criticité' not in r.input_value(), 'analyse par patient : mot décoché, masqué'); capture(b, 'analyse-sauvegarde-dpi-patients')
     b.close()

@@ -111,8 +111,9 @@
     if (s && s[0] === 'PDF') {
       var p = await P.lire(o); if (p.chiffre) return { type: 'PDF', notes: ['protégé (contenu chiffré) : non lu'], pages: p.pages };
       var texte = p.lues.some(function (x) { return x.lignes.length; }), images = p.lues.reduce(function (a, x) { return a + x.images; }, 0), notes = ['PDF ' + p.version];
-      if (!texte) notes.push(images ? 'document numérisé (image), sans texte lisible' : 'aucun texte lisible');
+      if (!texte) notes.push(p.lues.some(function (x) { return x.traits > 10; }) ? 'aucun texte lisible (texte dessiné ou image)' : images ? 'document numérisé (image), sans texte lisible' : 'aucun texte lisible');
       if (p.lues.some(function (x) { return x.illisible > 0.2; })) notes.push('une partie des lettres n’a pas de correspondance : texte incomplet');
+      if (p.lues.some(function (x) { return x.tour; })) notes.push('texte tourné sur la page, remis dans le sens de lecture');
       var g = p.lues[0]; if (g) notes.push('page de ' + Math.round(g.largeur / 72 * 25.4) + ' × ' + Math.round(g.hauteur / 72 * 25.4) + ' mm');
       if (p.lues.some(function (x) { return x.traits > 10; })) notes.push('tableaux tracés (cadres ou filets)'); if (images && texte) notes.push('contient des images'); if (p.champs.length) notes.push('formulaire à remplir');
       return { type: 'PDF', notes: notes, pages: p.pages, logiciels: [p.producteur, p.createur].filter(Boolean), champs: p.champs, lignes: [].concat.apply([], p.lues.map(function (x, i) { return x.lignes.map(function (l) { return { page: i + 1, y: Math.round(l.y / 72 * 25.4), seg: l.seg.map(function (q) { return { x: Math.round(q.x / 72 * 25.4), t: q.t, gras: q.gras, corps: Math.round(q.corps) }; }) }; }); })) };
@@ -138,7 +139,7 @@
     if (/^<(\?xml|[A-Za-z][\w:.-]*[\s\/>])/.test(tete)) return { type: 'XML', notes: base, arbre: arbreXml(x) };
     var sep = separateur(x, ext);
     if (sep) { var lg = sep === '|' ? x.split(/\r\n|\r|\n/).filter(function (y) { return y.trim(); }).map(function (y) { return y.split('|'); }) : X.lireCSV(x); return { type: 'Tableau en texte', notes: base.concat('séparateur ' + { ';': 'point-virgule', '\t': 'tabulation', '|': 'barre verticale', ',': 'virgule' }[sep]), tables: [table('', lg)] }; }
-    return { type: 'Texte', notes: base, lignes: lignesTexte(x) };
+    return { type: 'Texte', notes: base, lignes: lignesTexte(x), texte: x };
   }
   function debutTexte(o) { var r = '', i; for (i = 0; i < o.length; i += 32768) r += String.fromCharCode.apply(null, o.subarray(i, i + 32768)); return r; }
 
@@ -252,5 +253,5 @@
     });
     return L.join('\n') + '\n';
   }
-  return { analyser: analyser, aRelire: aRelire, rapport: rapport, lireDocument: lireDocument };
+  return { analyser: analyser, aRelire: aRelire, rapport: rapport, lireDocument: lireDocument, extension: extension, TAILLE_MAX: TAILLE_MAX };
 });
