@@ -126,7 +126,8 @@
 
   function sejourDe(fiche, iep, entree, service) {
     var s = (fiche && fiche.sejours) || [];
-    if (iep) return s.filter(function (x) { return x.iep === iep; })[0] || null;
+    // Séjour ouvert à la main sans son numéro, entré le même jour : c'est lui, pas un second séjour (0.172.0)
+    if (iep) return s.filter(function (x) { return x.iep === iep; })[0] || s.filter(function (x) { return !x.iep && !x.sortie && entree && x.entree === entree && (!service || !x.service || x.service === service); })[0] || null;
     return s.filter(function (x) { return x.entree === entree && (!service || x.service === service); })[0] || null;
   }
 
@@ -203,7 +204,7 @@
       // Découpage déjà validé pour cette fiche : repris tel quel
       if (f && r.decoupage && f.decoupageNom === r.decoupage.brut) { v.nom = f.nom; v.prenom = f.prenom; v.nomNaissance = f.nomNaissance; r.decoupage.ambigu = false; r.decoupage.valide = true; }
       r.fiche = f;
-      if (f) comparer(r, f);
+      if (f) comparer(r, f, options.extraction);
       if (!r.statut) r.statut = !f ? 'nouveau' : (r.changements.length || r.sejour && r.sejour.changements.length ? 'modifie' : 'identique');
       if (f) vus[f.id] = true;
       res.push(r);
@@ -211,7 +212,8 @@
     // Absents : séjour en cours dans un service de l'import, patient absent de la liste
     var absents = liste.filter(function (f) {
       if (vus[f.id]) return false;
-      var s = (f.sejours || []).filter(function (x) { return !x.sortie; });
+      // Séjour créé ou déplacé dans Tessera après l'extraction : son absence de la sauvegarde ne dit rien
+      var s = (f.sejours || []).filter(function (x) { return !x.sortie && !(options.extraction && dernierChangement(x, 'service') > options.extraction); });
       return s.some(function (x) { return services[x.service || f.service]; });
     }).map(function (f) { return { fiche: f, sejours: (f.sejours || []).filter(function (x) { return !x.sortie && services[x.service || f.service]; }), sortie: options.aujourdhui || '' }; });
     var compte = {};
@@ -219,12 +221,19 @@
     return { lignes: res, absents: absents, services: Object.keys(services), compte: compte };
   }
 
+  /** Heure (ms) du dernier changement de lit ou de service d'un séjour, 0 si elle n'est pas connue. */
+  function dernierChangement(sj, champ) {
+    if (champ !== 'chambre' && champ !== 'lit' && champ !== 'service') return 0;
+    var l = (champ === 'service' ? [] : (sj.mouvements || []).map(function (m) { return Date.parse(m.du); })).concat((sj.parcours || []).map(function (m) { return Date.parse(m.le || m.du); }));
+    return l.reduce(function (a, b) { return b > a ? b : a; }, 0);
+  }
   /** Changements d'une ligne par rapport à sa fiche ; une valeur saisie à la main dans Tessera n'est pas écrasée. */
-  function comparer(r, f) {
+  function comparer(r, f, extraction) {
     var v = r.valeurs;
     r.changements = []; r.ecarts = [];
     CHAMPS_FICHE.forEach(function (k) {
       if (v[k] === undefined || v[k] === '' || (f[k] || '') === v[k]) return;
+      if (/^(nom|prenom|nomNaissance)$/.test(k) && String(f[k] || '').toLocaleUpperCase('fr') === v[k].toLocaleUpperCase('fr')) return;   // seules les majuscules diffèrent
       var manuel = f.sources && f.sources[k] === 'saisie' && f[k];
       (manuel ? r.ecarts : r.changements).push({ champ: k, libelle: LIB[k], avant: f[k] || '', apres: v[k] });
     });
@@ -233,7 +242,10 @@
     if (v.iep || v.entree) {
       ['iep', 'entree', 'service', 'chambre', 'lit'].forEach(function (k) {
         if (v[k] === undefined || v[k] === '') return;
-        if (!sj || (sj[k] || '') !== v[k]) r.sejour.changements.push({ champ: k, libelle: LIB[k], avant: sj ? sj[k] || '' : '', apres: v[k] });
+        if (sj && (sj[k] || '') === v[k]) return;
+        var x = { champ: k, libelle: LIB[k], avant: sj ? sj[k] || '' : '', apres: v[k] };
+        // Chambre, lit ou service changés dans Tessera après l'extraction : la sauvegarde est la plus ancienne des deux
+        if (extraction && sj && x.avant && dernierChangement(sj, k) > extraction) { x.recent = true; r.ecarts.push(x); } else r.sejour.changements.push(x);
       });
     }
   }
@@ -242,15 +254,15 @@
 
   /**
    * Saisies à enregistrer (lot du module Patients). decisions : { doublons: { n: idFiche | 'nouveau' | 'ignorer' },
-   * noms: { n: { nom, prenom, nomNaissance } } (découpage validé), sorties: { idFiche: 'AAAA-MM-JJ' } }.
+   * noms: { n: { nom, prenom, nomNaissance } } (découpage validé), ecartees: { n: true } (lignes décochées), sorties: { idFiche: 'AAAA-MM-JJ' } }.
    * Une ligne doublon sans décision n'est pas importée. Retourne { evenements, resume }.
    */
   function saisies(analyse, decisions, options) {
     decisions = decisions || {}; options = options || {};
-    var evts = [], resume = { creees: 0, modifiees: 0, sejours: 0, sorties: 0, attente: 0, ignorees: 0 }, at = options.at || new Date().toISOString();
+    var crees = {}, evts = [], resume = { creees: 0, modifiees: 0, sejours: 0, sorties: 0, attente: 0, ignorees: 0 }, at = options.at || new Date().toISOString();
     function pousser(type, data) { evts.push({ type: type, at: at, data: data }); }
     analyse.lignes.forEach(function (r) {
-      if (r.statut === 'erreur' || r.statut === 'ignoree') { resume.ignorees++; return; }
+      if (r.statut === 'erreur' || r.statut === 'ignoree' || (decisions.ecartees && decisions.ecartees[r.n])) { resume.ignorees++; return; }
       var v = Object.assign({}, r.valeurs), f = r.fiche, nm = decisions.noms && decisions.noms[r.n];
       if (nm) { v.nom = txt(nm.nom).toUpperCase(); v.prenom = prenomAffiche(nm.prenom); v.nomNaissance = txt(nm.nomNaissance).toUpperCase(); }
       if (r.statut === 'doublon') {
@@ -258,22 +270,24 @@
         if (!dd) { resume.attente++; return; }
         if (dd === 'ignorer') { resume.ignorees++; return; }
         f = dd === 'nouveau' ? null : r.candidats.filter(function (x) { return x.id === dd; })[0];
-        if (f) { var copie = { valeurs: v, decoupage: r.decoupage }; comparer(copie, f); r = Object.assign({}, r, { changements: copie.changements, ecarts: copie.ecarts, sejour: copie.sejour }); }
-      } else if (nm && f) { var cp = { valeurs: v }; comparer(cp, f); r = Object.assign({}, r, { changements: cp.changements, sejour: cp.sejour }); }
-      var pid = f ? f.id : id('P'), data = { patientId: pid, origine: ORIGINE };
-      if (!f) {
+        if (f) { var copie = { valeurs: v, decoupage: r.decoupage }; comparer(copie, f, options.extraction); r = Object.assign({}, r, { changements: copie.changements, ecarts: copie.ecarts, sejour: copie.sejour }); }
+      } else if (nm && f) { var cp = { valeurs: v }; comparer(cp, f, options.extraction); r = Object.assign({}, r, { changements: cp.changements, sejour: cp.sejour }); }
+      // Même patient sur deux lignes (hospitalisé dans deux unités) : une seule fiche, deux séjours (0.172.0)
+      var deja = !f && v.ipp && crees[v.ipp], pid = f ? f.id : deja || id('P'), data = { patientId: pid, origine: ORIGINE };
+      if (!f && v.ipp) crees[v.ipp] = pid;
+      if (deja) { /* identité déjà écrite par la première ligne */ } else if (!f) {
         CHAMPS_FICHE.forEach(function (k) { if (v[k]) data[k] = v[k]; });
         resume.creees++;
       } else {
         r.changements.forEach(function (x) { data[x.champ] = x.apres; });
         if (r.changements.length) resume.modifiees++;
       }
-      if (r.decoupage && (r.decoupage.ambigu || nm) && (!f || f.decoupageNom !== r.decoupage.brut)) data.decoupageNom = r.decoupage.brut;
+      if (!deja && r.decoupage && (r.decoupage.ambigu || nm) && (!f || f.decoupageNom !== r.decoupage.brut)) data.decoupageNom = r.decoupage.brut;
       if (Object.keys(data).length > 2) pousser('PATIENT', data);
       // Séjour : par numéro de séjour, sinon par date d'entrée
       if (v.iep || v.entree) {
         var sj = f ? sejourDe(f, v.iep, v.entree, v.service) : null, sd = { patientId: pid, sejourId: sj ? sj.id : (v.iep ? 'iep:' + v.iep : id('S')), origine: ORIGINE };
-        ['iep', 'entree', 'service', 'chambre', 'lit'].forEach(function (k) { if (v[k] !== undefined && v[k] !== '' && (!sj || (sj[k] || '') !== v[k])) sd[k] = v[k]; });
+        ['iep', 'entree', 'service', 'chambre', 'lit'].forEach(function (k) { if (v[k] !== undefined && v[k] !== '' && (!sj || (sj[k] || '') !== v[k]) && !(r.ecarts || []).some(function (x) { return x.recent && x.champ === k; })) sd[k] = v[k]; });
         if (Object.keys(sd).length > 3) { pousser('SEJOUR', sd); resume.sejours++; }
       }
     });
@@ -284,6 +298,34 @@
       resume.sorties++;
     });
     return { evenements: evts, resume: resume };
+  }
+
+  // ------------------------------------------------------------ Sauvegarde du DPI (0.172.0)
+  var ENTETES = { ipp: 'IPP', iep: 'Numéro de séjour', nom: 'Nom', prenom: 'Prénom', nomNaissance: 'Nom de naissance', sexe: 'Sexe', naissance: 'Né(e) le', entree: 'Entrée', unite: 'Unité', loc: 'Lit' };
+  /** « 24/12/2026 - 06:00:00 » (heure du poste) en ms, 0 si illisible. */
+  function lireHeure(s) { var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\D+(\d{1,2}):(\d{2})/.exec(txt(s)); return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]).getTime() : 0; }
+  function nomUnite(u) { return u.libelle + (u.code ? ' (' + u.code + ')' : ''); }
+  /**
+   * Unités lues par lecture-dpi.js → même tableau qu'un export : { lignes, colonnes, extraction, avis }. Une unité où manque le
+   * dossier d'un patient est refusée en entier. Les séjours qui ne sont ni une hospitalisation ni des séances (urgences,
+   * consultations), les dossiers de suivi, les médecins et les proches ne sont pas importés.
+   */
+  function depuisSauvegarde(unites) {
+    var cles = Object.keys(ENTETES), colonnes = {}, lignes = [cles.map(function (k) { return ENTETES[k]; })], avis = [], extraction = 0, incompletes = unites.filter(function (u) { return u.sansDossier.length; });
+    if (incompletes.length) throw new Error('Sauvegarde incomplète : ' + incompletes.map(function (u) { return u.sansDossier.length + ' dossier(s) de patient absent(s) sur ' + u.patients.length + ' dans ' + nomUnite(u); }).join(', ') + '. Elle est peut-être encore en train d’arriver : réessayez dans quelques minutes, ou prenez une copie plus ancienne.');
+    CHAMPS.forEach(function (c) { colonnes[c.cle] = ENTETES[c.cle] || null; });
+    unites.forEach(function (u) {
+      if (u.suivi) { avis.push(nomUnite(u) + ' : dossiers de suivi, non importés.'); return; }
+      var t = lireHeure(u.extraction), autres = 0, sortis = u.patients.filter(function (p) { return !p.present; }).length;
+      extraction = extraction && t ? Math.min(extraction, t) : t || extraction;   // la plus ancienne : aucune saisie plus récente n'est remplacée
+      u.patients.forEach(function (p) {
+        if (p.type && p.type !== 'H' && p.type !== 'S') { autres++; return; }
+        var v = { ipp: p.ipp, iep: p.iep, nom: p.nom, prenom: p.prenom, nomNaissance: p.nomNaissance, sexe: { 1: 'M', 2: 'F' }[p.sexe] || '', naissance: p.naissance, entree: p.entree, unite: nomUnite(u), loc: p.lit };
+        lignes.push(cles.map(function (k) { return v[k]; }));
+      });
+      avis.push(nomUnite(u) + ' : ' + u.patients.length + ' patient(s), extraction du ' + (u.extraction || 'date inconnue') + (autres ? ' ; ' + autres + ' passage(s) aux urgences ou consultation(s) laissé(s) de côté' : '') + (sortis ? ' ; ' + sortis + ' patient(s) absent(s) de l’unité à cette heure' : '') + '.');
+    });
+    return { lignes: lignes, colonnes: colonnes, extraction: extraction, avis: avis };
   }
 
   /** Modèle d'import à mémoriser (sans aucune donnée de patient : noms des colonnes et correspondances). */
@@ -302,6 +344,6 @@
   return {
     ORIGINE: ORIGINE, CHAMPS: CHAMPS, deviner: deviner, decouperNom: decouperNom, decouperLoc: decouperLoc, lireJour: lireJour,
     lireSexe: lireSexe, valeursDistinctes: valeursDistinctes, analyser: analyser, saisies: saisies,
-    modeleAMemoriser: modeleAMemoriser, appliquerModele: appliquerModele, prenomAffiche: prenomAffiche, lireCSV: X.lireCSV
+    modeleAMemoriser: modeleAMemoriser, appliquerModele: appliquerModele, prenomAffiche: prenomAffiche, depuisSauvegarde: depuisSauvegarde, lireCSV: X.lireCSV
   };
 });

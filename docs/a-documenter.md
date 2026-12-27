@@ -78,3 +78,15 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **Déjà à jour** : `kit/22` § 6 (PDF à régénérer).
 - **À reprendre dans** : `docs/architecture.md` § 7 septdecies, `docs/fiche-technique.md`, `docs/cryptographie.md` (nom et contenu des copies), `kit/05`, `kit/14`, `CHANGELOG.md`.
 - **À valider** : essai sur un vrai poste avec la vraie sauvegarde (service informatique) ; numéro de séjour au journal (délégué à la protection des données).
+
+## 0.172.0 — Import des patients et des séjours depuis la sauvegarde du DPI (27 décembre 2026)
+
+- **Demande du porteur** (27 décembre 2026) : mettre à jour les patients depuis la sauvegarde du DPI, après la copie chiffrée (0.171.0).
+- **Sources** (`app/js/ui-import-patients.js`) : export CSV ou Excel, dossier de la sauvegarde sur le poste (`depuisDossier`, `app/js/lecture-dpi.js` : seuls les noms des fichiers et la liste des patients sont lus), dernière copie chiffrée (`derniereCopie`, mêmes droits et même trace `SECOURS_SAUVEGARDE` que la lecture), sauvegarde fictive en démonstration.
+- **Règles** (`depuisSauvegarde`, `app/js/import-patients.js`) : mêmes règles que l'export, lot annulable ; sauvegarde refusée en entier si le dossier d'un patient manque ; hospitalisations et séances seulement ; dossiers de suivi écartés ; même patient dans deux unités : une fiche, deux séjours ; chambre, lit ou service changés dans Tessera après l'extraction : gardés et signalés ; patient entré dans Tessera après l'extraction : jamais proposé à la sortie.
+- **Aussi pour l'export CSV ou Excel** : chaque patient nouveau ou modifié peut être décoché ; un séjour ouvert à la main sans numéro, entré le même jour, est complété au lieu d'être doublé ; un nom qui ne diffère que par les majuscules n'est plus un changement.
+- **Réglage** : `importPatients` garde les unités et les lits ; les colonnes mémorisées pour l'export ne sont pas touchées.
+- **Choix de Claude, à confirmer** : médecins et proches non importés (les proches sont des données de tiers, sans place prévue dans la fiche) ; import par dossier ouvert à tous ceux qui importent déjà la liste, sans fonction à activer.
+- **Déjà à jour** : `kit/06`, `kit/11` § 2 bis (PDF à régénérer).
+- **À reprendre dans** : `docs/architecture.md` § 8, `docs/fiche-technique.md`, `kit/05`, `CHANGELOG.md`.
+- **À valider** : essai avec la vraie sauvegarde sur un poste de l'établissement (service informatique) ; usage de la sauvegarde du DPI pour mettre à jour les fiches (délégué à la protection des données).
