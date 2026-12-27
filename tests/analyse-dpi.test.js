@@ -8,6 +8,7 @@ const M = require('../app/js/analyse-dpi/masque.js');
 const P = require('../app/js/analyse-dpi/pdf-lecture.js');
 const A = require('../app/js/analyse-dpi/analyse.js');
 const E = require('../app/js/analyse-dpi/exemples.js');
+const PP = require('../app/js/analyse-dpi/par-patient.js');
 const enc = new TextEncoder();
 const plat = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const doc = (chemin, contenu) => ({ chemin, taille: 10, date: 0, lire: async () => typeof contenu === 'string' ? enc.encode(contenu) : contenu });
@@ -63,6 +64,45 @@ test('PDF : mise en page, polices composées, objets regroupés, document proté
   const m = ['%PDF-1.5\n', ...await flux(4, '', 'BT /F1 12 Tf 40 700 Td [<0001> -20 <0002>] TJ ET'), ...await flux(6, '', '1 begincodespacerange <0000> <FFFF> endcodespacerange 1 beginbfchar <0001> <00C9> endbfchar 1 beginbfrange <0002> <0003> <0074> endbfrange'), ...await flux(7, '/Type /ObjStm /N 4 /First ' + table.length, table + corps), 'trailer << /Root 1 0 R >>'];
   p = await P.lire(Buffer.concat(m.map((x) => Buffer.from(x, 'latin1')))); assert.equal(p.lues[0].lignes[0].seg[0].t, 'Ét');
   p = await P.lire(Buffer.from('%PDF-1.6\n3 0 obj << /Type /Page >> endobj trailer << /Encrypt 9 0 R >>')); assert.ok(p.chiffre && p.pages === 1);
+});
+
+const parPatient = async (f, refus) => { const r = await PP.analyser(f, {}, PP.reconnaitre(f)); return { r, t: PP.rapport(r, refus || new Set(), '0') }; };
+
+test('un dossier par patient (0.168.0) : données des patients masquées, textes du logiciel lisibles', async () => {
+  const { r, t } = await parPatient(E.fichiersParPatient());
+  assert.equal(r.patients, 8); assert.equal(r.sejours, 8);
+  for (const n of E.NOMS_PAR_PATIENT) assert.ok(!plat(t).includes(n), n);
+  for (const p of E.PAR_PATIENT) for (const v of [p.ipp, p.sejour, p.ne, p.tel, p.lit, p.age + ' ans']) assert.ok(!t.includes(v), v);
+  for (const x of ['Allergies et antécédents', 'Libellé', 'Criticité', 'Réaction/Commentaire', 'Resp. médicale', '294000', 'PSY_FICTIF', 'LOXAPINE FICTIVE 25 mg cp', '1 cp, matin, midi, soir, 5 jours, voie orale', 'Saisi par [professionnel] le [date]', 'Imprimé le [date] à [heure] par [professionnel]', 'dataListe > [] > #11 > [] > #4', 'listeContacts > [] > prioritaire', 'date-maj-allergies-[numéro du patient]=[date en millisecondes]']) assert.ok(t.includes(x), x + '\n' + t);
+  assert.ok(!/RARISSIME|ZIPRASIDONE/.test(t), 'traitement d’un seul patient : masqué');
+  assert.ok(PP.aRelire(r).some((x) => x.t === 'Criticité')); assert.ok(!PP.rapport(r, new Set(['criticite']), '0').includes('Criticité'));
+});
+
+test('PDF : tableau en largeur sur une page en hauteur, remis dans le sens de lecture (0.168.0)', async () => {
+  // Même tableau écrit dans les quatre sens : x et y sont ceux du lecteur, sur une page de 595 × 842
+  const T = [[60, 500, 'Médicament'], [300, 500, 'Dose'], [60, 480, 'LOXAPINE']], sens = [['1 0 0 1', (x, y) => [x, y]], ['0 1 -1 0', (x, y) => [595 - y, x]], ['-1 0 0 -1', (x, y) => [595 - x, 842 - y]], ['0 -1 1 0', (x, y) => [y, 842 - x]]];
+  for (const [i, [m, f]] of sens.entries()) {
+    const r = await A.lireDocument(await E.pdf(T.map(([x, y, t]) => [...f(x, y), 10, 0, t, m])), 'a.pdf');
+    assert.deepEqual(r.lignes.map((l) => l.seg.map((s) => s.x + ' ' + s.t)), [['21 Médicament', '106 Dose'], ['21 LOXAPINE']], m);
+    assert.ok(r.lignes[0].y < r.lignes[1].y); assert.equal(r.notes.some((n) => /tourné/.test(n)), i > 0); assert.ok(r.notes.includes(i % 2 ? 'page de 297 × 210 mm' : 'page de 210 × 297 mm'));
+  }
+});
+
+test('un dossier par patient : proches, homonymes de mots courants, documents rares', async () => {
+  const f = E.fichiersParPatient(), base = [...new Set(f.map((x) => x.chemin.split('/').slice(0, 2).join('/')).filter((x) => /_\d+\//.test(x)))];
+  // Document présent chez un seul patient, avec un nom inconnu et un texte de soin ; note reprenant le nom d'un autre patient
+  f.push(doc(base[0] + '/autres/transmissionsCiblees.txt', 'Cible : Sommeil\nHurluberlin a vu Mme Tartempionne\nPETIT est passé, petit incident\n'));
+  base.forEach((b, i) => f.push(doc(b + '/autres/lettre.txt', 'Mode de sortie : ' + (i < 2 ? 'Fugue vers Trifouillis' : 'Domicile') + '\nMédecin : Dr Hurlebiche\nVu avec MACHINCHOSE Gertrude\n')));
+  const { t } = await parPatient(f);
+  assert.ok(!/Hurluberlin|Tartempionne|PETIT|Trifouillis|Hurlebiche|MACHINCHOSE|Gertrude/i.test(t), t);
+  assert.ok(/transmissionsCiblees\.txt/.test(t) && /cible : sommeil/i.test(t) && /Mode de sortie : Domicile/.test(t));
+});
+
+test('un dossier par patient : reconnu seulement à partir de trois dossiers, fichiers de données jamais exécutés', () => {
+  assert.equal(PP.reconnaitre(E.fichiers()), null); assert.equal(PP.reconnaitre([{ chemin: 'DUPONTneDUPONT_1234/99999/a.pdf' }]), null);
+  const l = PP.lireDonnees("var a = 'l\\'\\u00e9t\\xe9'; b=[['x',null,{\"c\" : true, d:'<B>y</B>'}],['z']]; process.exit(1)");
+  assert.deepEqual(l.map((x) => x.chemin.join('/') + '=' + x.v), ['a=l\'été', 'b/[]/#1=x', 'b/[]/#2=', 'b/[]/#3/c=true', 'b/[]/#3/d=y', 'b/[]/#1=z']);
+  assert.equal(PP.lireDonnees('['.repeat(5000)), null); assert.equal(PP.lireDonnees('bonjour'), null);
 });
 
 test('page autonome : aucune connexion possible, seulement ses propres fichiers', () => {

@@ -108,7 +108,7 @@
   }
   var CP1252 = new TextDecoder('windows-1252');
 
-  /** Lit un PDF : { version, chiffre, pages, producteur, createur, champs, lues: [{ largeur, hauteur, lignes, images, traits, illisible }] }. */
+  /** Lit un PDF : { version, chiffre, pages, producteur, createur, champs, lues: [{ largeur, hauteur, tour (quarts de tour du texte), lignes, images, traits, illisible }] }. */
   async function lire(donnees, options) {
     var maxPages = (options && options.pages) || 20, t = latin(donnees), objets = Object.create(null), flux = Object.create(null), m, polices = new Map(), racines = [], chiffre = false;
     var tete = /%PDF-(\d\.\d)/.exec(t.slice(0, 1024)); if (!tete) throw new Error('PDF non reconnu');
@@ -192,7 +192,7 @@
         var r = E.f.lire(s.s), m2 = mul([E.corps * E.h, 0, 0, E.corps, 0, E.haut], mul(tm, E.ctm)), avance = (r.l * E.corps + r.n * E.car + r.espaces * E.mot) * E.h;
         var fin = mul([1, 0, 0, 1, avance, 0], mul(tm, E.ctm)), corps = Math.hypot(m2[2], m2[3]);
         sortie.rate += r.rate; sortie.signes += r.n;
-        if (r.t.trim()) sortie.textes.push({ x: m2[4], y: m2[5], fin: fin[4], t: r.t, corps: corps, gras: E.f.gras, droit: Math.abs(m2[1]) < 0.01 * corps + 1e-6 });
+        if (r.t.trim()) sortie.textes.push({ x: m2[4], y: m2[5], fin: fin[4], finY: fin[5], t: r.t, corps: corps, gras: E.f.gras, tour: Math.min(Math.abs(m2[0]), Math.abs(m2[1])) < 0.01 * corps + 1e-6 ? (Math.round(Math.atan2(m2[1], m2[0]) / Math.PI * 2) + 4) % 4 : -1 });
         tm = mul([1, 0, 0, 1, avance, 0], tm);
       }
       function suivante(dx, dy) { tl = mul([1, 0, 0, 1, dx, dy], tl); tm = tl; }
@@ -230,7 +230,8 @@
       var pg = pages[ip], bo = (deref(pg.h.MediaBox) || [0, 0, 595, 842]).map(deref), so = { textes: [], images: 0, traits: 0, rate: 0, signes: 0 }, cs = deref(pg.d.Contents), txt = '';
       for (var part of Array.isArray(cs) ? cs : [pg.d.Contents]) txt += latin(await contenu(part)) + '\n';
       await dessiner(txt, dict(pg.h.Resources), [1, 0, 0, 1, -bo[0], -bo[1]], so, 0);
-      lues.push({ largeur: bo[2] - bo[0], hauteur: bo[3] - bo[1], lignes: enLignes(so.textes, bo[3] - bo[1]), images: so.images, traits: so.traits, illisible: so.signes ? so.rate / so.signes : 0 });
+      var r = redresser(so.textes, bo[2] - bo[0], bo[3] - bo[1]);
+      lues.push({ largeur: r.largeur, hauteur: r.hauteur, tour: r.tour, lignes: enLignes(r.textes, r.hauteur), images: so.images, traits: so.traits, illisible: so.signes ? so.rate / so.signes : 0 });
     }
     var champs = [];
     (function champ(l, niveau) { (Array.isArray(l) ? l : []).forEach(function (x) { var c = dict(x); if (deref(c.T) && deref(c.T).s !== undefined) champs.push(chaineTexte(deref(c.T).s)); if (niveau < 8) champ(deref(c.Kids), niveau + 1); }); })(deref(dict(racine.AcroForm).Fields), 0);
@@ -239,10 +240,19 @@
   }
   function chaineTexte(s) { return s.slice(0, 2) === '\xfe\xff' ? utf16(s.slice(2)) : CP1252.decode(octets(s)); }
 
+  /** Page remise dans le sens de lecture de la plus grande partie de son texte (tableau en largeur imprimé sur une page en hauteur) ; le texte écrit dans un autre sens est écarté. */
+  function redresser(textes, l, h) {
+    var n = [0, 0, 0, 0]; textes.forEach(function (t) { if (t.tour >= 0) n[t.tour] += t.t.trim().length; });
+    var q = n.indexOf(Math.max.apply(null, n));
+    function point(x, y) { return q === 1 ? [y, l - x] : q === 2 ? [l - x, h - y] : q === 3 ? [h - y, x] : [x, y]; }
+    return { tour: q, largeur: q % 2 ? h : l, hauteur: q % 2 ? l : h, textes: textes.filter(function (t) { return t.tour === q; }).map(function (t) {
+      var a = point(t.x, t.y); return { x: a[0], y: a[1], fin: point(t.fin, t.finY)[0], t: t.t, corps: t.corps, gras: t.gras };
+    }) };
+  }
   /** Textes placés → lignes de haut en bas : { y, seg: [{ x, t, corps, gras }] } ; un grand blanc sépare deux cellules. */
   function enLignes(textes, hauteur) {
     var lignes = [];
-    textes.filter(function (t) { return t.droit; }).sort(function (a, b) { return b.y - a.y || a.x - b.x; }).forEach(function (t) {
+    textes.slice().sort(function (a, b) { return b.y - a.y || a.x - b.x; }).forEach(function (t) {
       var l = lignes[lignes.length - 1]; if (l && Math.abs(l.y - t.y) <= Math.max(1, 0.35 * Math.min(l.corps, t.corps))) l.t.push(t); else lignes.push({ y: t.y, corps: t.corps, t: [t] });
     });
     return lignes.map(function (l) {
