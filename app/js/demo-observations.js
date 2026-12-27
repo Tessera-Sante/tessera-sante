@@ -17,7 +17,7 @@
     function code(liste, libelle) { return (liste.filter(function (x) { return x.libelle === libelle; })[0] || { code: '' }).code; }
     function obs(p, h, nature, texte, d, nom, sv) {
       var k = Object.assign(base(p, sv), { id: 'OM-DEMO' + (++n) });
-      c.ajouter(t(h), 'OBSERVATION', Object.assign({ nom: nom || PSY, heure: dh(h), nature: nature, codeNature: code(O.NATURES, nature), texte: texte }, k, d), par(nom || PSY));
+      c.reserver(O, t(h), 'OBSERVATION', Object.assign({ nom: nom || PSY, heure: dh(h), nature: nature, codeNature: code(O.NATURES, nature), texte: texte }, k, d), par(nom || PSY));
       return k;
     }
     function bon(p, h, motif, delai, texte, d, sv) {

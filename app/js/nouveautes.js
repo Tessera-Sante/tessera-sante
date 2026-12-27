@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.173.0', date: '2026-12-27', lignes: [
+      { roles: ['IDE', 'AS', 'CADRE', 'MEDECIN'], module: 'transmissions', fonction: 'transmissions', texte: 'Transmission « réservée au pôle » : le texte est maintenant chiffré à part, seuls les agents du pôle peuvent l’ouvrir. La cible et l’auteur restent visibles : choisissez une cible neutre.' },
+      { roles: ['CADRE', 'MEDECIN'], module: 'observations', fonction: 'observations', texte: 'Observation « réservée au pôle » : le texte est maintenant chiffré à part, seuls les agents du pôle peuvent l’ouvrir, même après un « bris de glace ».' }
+    ] },
     { version: '0.172.0', date: '2026-12-27', lignes: [
       { roles: ['IDE', 'SECRETAIRE', 'CADRE', 'ADMIN'], module: 'patients', texte: '« Importer la liste du DPI » sait lire la sauvegarde du DPI : choisissez son dossier, vérifiez les patients nouveaux ou modifiés, décochez ceux que vous ne voulez pas, puis importez.' }
     ] },

@@ -43,8 +43,8 @@
 
   // ------------------------------------------------------------ Contenu, avec ses restrictions
   function cache(conf, origine) { return !admin() && T.masque(conf, origine, cfg(), mesServices()); }
-  function reserves(conf) { return conf ? [conf.tiers ? h('span', { class: 'badge warn', title: 'Exclue de la communication du dossier au patient', text: 'Donnée de tiers' }) : null, conf.pole ? h('span', { class: 'badge iso', title: 'Masquée hors du pôle de rédaction', text: 'Réservée au pôle' }) : null] : null; }
-  function contenu(texte, conf, origine) { return cache(conf, origine) ? h('i', { class: 'muted', text: 'Information réservée au pôle de rédaction.' }) : h('span', { class: 'tc-texte', text: texte }); }
+  function reserves(conf) { return conf ? [conf.tiers ? h('span', { class: 'badge warn', title: 'Exclue de la communication du dossier au patient', text: 'Donnée de tiers' }) : null, conf.pole ? h('span', { class: 'badge iso', title: 'Illisible hors du pôle de rédaction', text: 'Réservée au pôle' }) : null] : null; }
+  function contenu(texte, conf, origine) { return cache(conf, origine) || texte === T.RESERVE ? h('i', { class: 'muted', text: 'Information réservée au pôle : à demander à un agent du pôle.' }) : h('span', { class: 'tc-texte', text: texte }); }
   function colonnes(t) {
     return h('div', { class: 'tc-dar' }, T.CHAMPS.map(function (c) {
       return h('div', { class: 'tc-champ' }, h('b', { text: c.code.toUpperCase() + ' · ' + c.libelle }), t[c.code] ? contenu(t[c.code], t.conf[c.code], t) : h('span', { class: 'muted', text: '—' }), t[c.code] ? reserves(t.conf[c.code]) : null,
@@ -61,11 +61,25 @@
   }
 
   // ------------------------------------------------------------ Formulaire
-  function champConf(libelle) {
-    var t = h('input', { type: 'checkbox' }), p = h('input', { type: 'checkbox' });
-    return { el: h('div', { class: 'en-ligne' }, h('b', { class: 'tc-conf', text: libelle }), h('label', { class: 'case' }, t, h('span', { text: 'Donnée de tiers' })), h('label', { class: 'case' }, p, h('span', { text: 'Réservée au pôle' }))), lire: function () { return { tiers: t.checked, pole: p.checked }; } };
+  /** Clé du pôle détenue pour ce service ? `mod` : logique du module (Transmissions ou Observations). */
+  function tientReserve(mod, sv) { return !!s().formation || s().detientCle(mod.CLE + SIC.reservePole.perimetre(cfg(), sv)); }
+  function casePole(mod, sv) { var ok = tientReserve(mod, sv), p = h('input', { type: 'checkbox', disabled: !ok }); return { p: p, el: h('label', { class: 'case' }, p, h('span', { text: 'Réservée au pôle' + (ok ? '' : ' (vous n’avez pas la clé de ce pôle)') })) }; }
+  /** Saisie prête à écrire : texte réservé à part, contrôles faits sur les deux parties avant la première écriture. */
+  function preparer(mod, module, type, d) {
+    var etat = module === 'transmissions' ? st() : s().etatModule(module), x = mod.separer(type, d, cfg(), etat, 'R-' + C.hex(C.aleatoire(12)));
+    if (!x.reserve) return x;
+    if (!tientReserve(mod, d.service)) throw new Error('Texte réservé au pôle : vous n’avez pas la clé de ce pôle. Si elle vient d’être ouverte, elle est remise à la prochaine connexion d’un administrateur.');
+    var ctx = { compte: Object.assign({}, s().compteEffectif(), { id: s().utilisateur.id, roles: RX.rolesDans(d.service) }), etat: etat, config: cfg() };
+    mod.controler(type, x.data, ctx); mod.controler(mod.RESERVEE, x.reserve, ctx);
+    return x;
   }
-  function noteConf() { return h('small', { class: 'muted', text: 'Donnée de tiers : information venant d’un tiers ou le concernant, exclue de la communication du dossier au patient. Réservée au pôle : masquée aux agents des autres pôles.' }); }
+  async function ecrirePrete(mod, type, x) { if (x.reserve) await s().enregistrer(mod.RESERVEE, x.reserve); return s().enregistrer(type, x.data); }
+  async function enregistrer(mod, module, type, d) { return ecrirePrete(mod, type, preparer(mod, module, type, d)); }
+  function champConf(libelle, mod, sv) {
+    var t = h('input', { type: 'checkbox' }), cp = casePole(mod, sv), p = cp.p;
+    return { el: h('div', { class: 'en-ligne' }, h('b', { class: 'tc-conf', text: libelle }), h('label', { class: 'case' }, t, h('span', { text: 'Donnée de tiers' })), cp.el), lire: function () { return { tiers: t.checked, pole: p.checked }; } };
+  }
+  function noteConf() { return h('small', { class: 'muted', text: 'Donnée de tiers : information venant d’un tiers ou le concernant, exclue de la communication du dossier au patient. Réservée au pôle : chiffrée à part, lisible seulement par les agents du pôle ; le patient, la cible, l’auteur et l’heure restent visibles, gardez une cible neutre. Une information utile à la sécurité du patient (risque suicidaire, allergie, consigne) ne doit pas être seulement dans un texte réservé.' }); }
   /** Choix dans une liste, ou « Autre » avec un texte. */
   function champListe(libelle, valeurs, valeur, oblig) {
     var connu = valeurs.indexOf(valeur) >= 0, sel = h('select', { onchange: maj }, [h('option', { value: '', text: 'À choisir' })].concat(valeurs.map(function (v) { return h('option', { value: v, text: v, selected: v === valeur }); }), [h('option', { value: '__autre', text: 'Autre', selected: !!valeur && !connu })])), autre = h('input', { type: 'text', maxlength: 120, value: connu ? '' : valeur || '' }), la = h('label', {}, 'Préciser', autre);
@@ -115,7 +129,7 @@
     var o = T.options(cfg(), f.service), id = 'TC-' + C.hex(C.aleatoire(8)), quand = RX.champDate('Date et heure', T.local(Date.now()), true);
     var cible = champListe('Cible', o.cibles.map(function (c) { return c.libelle; }), init.cible || '', true);
     var d = zone('Données (D)', 'Ce qui est observé ou dit'), a = champActions(f.service, f), r = zone('Résultats (R)', 'Effet observé'), conf = {};
-    T.CHAMPS.forEach(function (c) { conf[c.code] = champConf(c.libelle); });
+    T.CHAMPS.forEach(function (c) { conf[c.code] = champConf(c.libelle, T, f.service); });
     var re = h('select', { onchange: maj }, [['', 'Aucune'], ['0.5', 'dans 30 minutes'], ['1', 'dans 1 heure'], ['2', 'dans 2 heures'], ['4', 'dans 4 heures'], ['8', 'dans 8 heures'], ['24', 'dans 24 heures'], ['date', 'à une date choisie']].map(function (x) { return h('option', { value: x[0], text: x[1] }); })), rd = RX.champDate('Réévaluer le', '', false);
     var ep = h('input', { type: 'checkbox' });
     function maj() { rd.el.hidden = re.value !== 'date'; }
@@ -127,7 +141,7 @@
         var c = {}, act = a.lire(), lb = cible.lire(), x = o.cibles.filter(function (y) { return T.cleCible(y.libelle) === T.cleCible(lb); })[0];
         T.CHAMPS.forEach(function (k) { c[k.code] = conf[k.code].lire(); });
         if (re.value === 'date' && !rd.lire()) throw new Error('Indiquez la date de la réévaluation.');
-        await s().enregistrer('TRANSMISSION', Object.assign(signature(f), { id: id, heure: quand.lire(), cible: x ? x.libelle : lb, codeCible: x ? x.code : '', lien: init.lien || null, d: d.t.value, actions: act.actions, a: T.texteActions(T.lireActions(act.actions)), r: r.t.value, epingle: ep.checked, conf: c,
+        await enregistrer(T, 'transmissions', 'TRANSMISSION', Object.assign(signature(f), { id: id, heure: quand.lire(), cible: x ? x.libelle : lb, codeCible: x ? x.code : '', lien: init.lien || null, d: d.t.value, actions: act.actions, a: T.texteActions(T.lireActions(act.actions)), r: r.t.value, epingle: ep.checked, conf: c,
           reeval: re.value === 'date' ? rd.lire() : re.value ? T.local(Date.now() + +re.value * 36e5) : '' }));
         U.toast('Transmission enregistrée.');
         // Chaque soin à mettre au plan s'ouvre à son tour, réglé et signé par l'agent, une fois le précédent enregistré ou abandonné ; le bon en dernier
@@ -157,8 +171,8 @@
     var sv = fs[0].service, o = T.options(cfg(), sv), oblig = fs.some(function (f) { return T.options(cfg(), f.service).resultatGroupe; }), deja = T.deEvenement(st(), v.evenement, v.occurrence), seul = fs.length === 1;
     var cible = champListe(seul ? 'Cible' : 'Cible commune', o.cibles.map(function (c) { return c.libelle; }), '', true), d = zone(seul ? 'Données (D)' : 'Données communes (D)', 'Déroulement de l’activité'), a = champActions(sv, null), quand = RX.champDate('Date et heure', v.heure && v.heure < T.local(Date.now()) ? v.heure : T.local(Date.now()), true);
     var lignes = fs.map(function (f) {
-      var fait = deja.some(function (t) { return RX.idsDe(f).indexOf(t.patientId) >= 0; }), nom = RX.nomP(f), pres = h('input', { type: 'checkbox', checked: !fait }), dp = h('input', { type: 'text', maxlength: 1000, 'aria-label': 'Donnée propre à ' + nom, placeholder: 'Donnée propre à ce patient (facultatif)' }), r = h('textarea', { rows: 2, maxlength: 4000, 'aria-label': 'Résultat pour ' + nom }), tiers = h('input', { type: 'checkbox' }), pole = h('input', { type: 'checkbox' });
-      var detail = h('div', { class: 'pile serre' }, seul ? null : dp, h('label', {}, 'Résultat (R)' + (oblig ? ', obligatoire' : ''), r), h('div', { class: 'en-ligne' }, h('label', { class: 'case' }, tiers, h('span', { text: 'Donnée de tiers' })), h('label', { class: 'case' }, pole, h('span', { text: 'Réservée au pôle' }))));
+      var fait = deja.some(function (t) { return RX.idsDe(f).indexOf(t.patientId) >= 0; }), nom = RX.nomP(f), pres = h('input', { type: 'checkbox', checked: !fait }), dp = h('input', { type: 'text', maxlength: 1000, 'aria-label': 'Donnée propre à ' + nom, placeholder: 'Donnée propre à ce patient (facultatif)' }), r = h('textarea', { rows: 2, maxlength: 4000, 'aria-label': 'Résultat pour ' + nom }), tiers = h('input', { type: 'checkbox' }), cp = casePole(T, f.service), pole = cp.p;
+      var detail = h('div', { class: 'pile serre' }, seul ? null : dp, h('label', {}, 'Résultat (R)' + (oblig ? ', obligatoire' : ''), r), h('div', { class: 'en-ligne' }, h('label', { class: 'case' }, tiers, h('span', { text: 'Donnée de tiers' })), cp.el));
       function maj() { detail.hidden = !pres.checked; }
       pres.addEventListener('change', maj); maj();
       return { f: f, pres: pres, dp: dp, r: r, conf: function () { return { tiers: tiers.checked, pole: pole.checked }; }, el: h('li', { class: 'tc-carte tc-present' }, h('label', { class: 'case' }, pres, h('b', { text: nom + ' : présent' })), fait ? h('small', { class: 'muted', text: 'Une transmission est déjà reliée à cet événement pour ce patient.' }) : null, detail) };
@@ -172,8 +186,8 @@
           return Object.assign(signature(x.f), { id: 'TC-' + C.hex(C.aleatoire(8)), groupe: seul ? '' : g, heure: quand.lire(), cible: y ? y.libelle : lb, codeCible: y ? y.code : '', lien: { type: 'evenement', id: v.evenement, rx: v.occurrence, libelle: v.libelle }, d: [d.t.value.trim(), x.dp.value.trim()].filter(Boolean).join('\n'), actions: act.actions, a: T.texteActions(T.lireActions(act.actions)), r: x.r.value, conf: { r: x.conf() } });
         });
         // Tout est contrôlé avant la première écriture : pas de groupe enregistré à moitié
-        envois.forEach(function (e, i) { try { T.controler('TRANSMISSION', e, { compte: Object.assign({}, s().compteEffectif(), { id: s().utilisateur.id, roles: RX.rolesDans(e.service) }), etat: st(), config: cfg() }); } catch (x) { throw new Error(RX.nomP(l[i].f) + ' : ' + x.message); } });
-        for (var i = 0; i < envois.length; i++) await s().enregistrer('TRANSMISSION', envois[i]);
+        var prets = envois.map(function (e, i) { try { var x = preparer(T, 'transmissions', 'TRANSMISSION', e); T.controler('TRANSMISSION', x.data, { compte: Object.assign({}, s().compteEffectif(), { id: s().utilisateur.id, roles: RX.rolesDans(e.service) }), etat: st(), config: cfg() }); return x; } catch (x) { throw new Error(RX.nomP(l[i].f) + ' : ' + x.message); } });
+        for (var i = 0; i < prets.length; i++) await ecrirePrete(T, 'TRANSMISSION', prets[i]);
         U.toast(envois.length > 1 ? envois.length + ' transmissions enregistrées, une par patient présent.' : 'Transmission enregistrée.');
       } }], { large: true, focus: cible.sel });
   }
@@ -205,15 +219,15 @@
     return boite;
   }
   function modaleSuite(f, t) {
-    var r = zone('Résultat observé', '', 3), conf = champConf('Résultat'), quand = RX.champDate('Date et heure', T.local(Date.now()), true), re = T.reevaluation(st(), t, Date.now()), fait = h('input', { type: 'checkbox', checked: true });
+    var r = zone('Résultat observé', '', 3), conf = champConf('Résultat', T, f.service), quand = RX.champDate('Date et heure', T.local(Date.now()), true), re = T.reevaluation(st(), t, Date.now()), fait = h('input', { type: 'checkbox', checked: true });
     return U.modale('Compléter le résultat — ' + t.cible, h('div', { class: 'pile' }, r.el, quand.el, re ? h('label', { class: 'case' }, fait, h('span', { text: 'La réévaluation prévue le ' + lib(re.heure) + ' est faite' })) : null, h('details', {}, h('summary', { text: 'Confidentialité' }), conf.el, noteConf())),
-      [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () { await s().enregistrer('TRANSMISSION_SUITE', Object.assign(surTransmission(f, t), { texte: r.t.value, heure: quand.lire(), conf: conf.lire(), reevaluee: !!re && fait.checked })); U.toast('Résultat ajouté.'); } }], { focus: r.t });
+      [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () { await enregistrer(T, 'transmissions', 'TRANSMISSION_SUITE', Object.assign(surTransmission(f, t), { texte: r.t.value, heure: quand.lire(), conf: conf.lire(), reevaluee: !!re && fait.checked })); U.toast('Résultat ajouté.'); } }], { focus: r.t });
   }
   function modaleRectifier(f, t) {
     var o = T.options(cfg(), f.service), motif = champListe('Motif', T.MOTIFS, '', o.motifRectificatif), txt = zone('Ce qu’il fallait lire', '', 3), info = h('p', { class: 'info', hidden: true, text: 'Erreur de patient : la transmission sera écartée du dossier de ce patient. Elle reste au journal ; refaites-la dans le bon dossier.' });
     motif.sel.addEventListener('change', function () { info.hidden = motif.sel.value !== T.PATIENT; });
     return U.modale('Rectifier — ' + t.cible, h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Le texte d’origine reste lisible ; votre rectificatif s’affiche en dessous, avec votre nom.' }), motif.el, info, txt.el), [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
-      await s().enregistrer('TRANSMISSION_RECTIFICATIF', Object.assign(surTransmission(f, t), { motif: motif.lire(), texte: txt.t.value })); U.toast('Rectificatif enregistré.');
+      await enregistrer(T, 'transmissions', 'TRANSMISSION_RECTIFICATIF', Object.assign(surTransmission(f, t), { motif: motif.lire(), texte: txt.t.value })); U.toast('Rectificatif enregistré.');
     } }]);
   }
   async function changer(type, d) { try { await s().enregistrer(type, d); U.rendreContenu(); } catch (e) { U.alerte(e.message); } }
@@ -373,12 +387,18 @@
   }
 
   // ------------------------------------------------------------ Réglages (administrateur : établissement et services ; cadre : ses services)
+  /** Rôles qui lisent les textes réservés au pôle, réglés pour tout l'établissement (la clé du pôle suit ce choix). */
+  function champLecteurs(mod, module) {
+    var l = SIC.reservePole.lecteurs(cfg(), module), cases = mod.droits.rolesConfig(cfg()).filter(function (r) { return r.code !== 'ADMIN' && mod.droits.peut([r.code], mod.LECTURE, cfg()); }).map(function (r) { return { code: r.code, cb: h('input', { type: 'checkbox', checked: l.indexOf(r.code) >= 0 }), libelle: r.libelle || r.code }; });
+    return { el: h('fieldset', {}, h('legend', { text: 'Textes réservés au pôle : rôles qui les lisent' }), h('p', { class: 'muted', text: 'Aucune case cochée : tous les agents du pôle qui lisent ce module. Un rôle qui n’est pas coché perd la clé du pôle et ne peut plus écrire de texte réservé.' }), cases.map(function (x) { return h('label', { class: 'case' }, x.cb, h('span', { text: x.libelle })); })),
+      lire: function () { return cases.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.code; }); } };
+  }
   var portee = null;
   function panneauReglages() {
     var svs = (admin() ? ['*'] : []).concat(s().mesServices());
     if (svs.indexOf(portee) < 0) portee = svs[0];
     if (!portee) return h('section', { class: 'panneau' }, h('h2', { text: 'Transmissions' }), h('p', { class: 'muted', text: 'Aucun service.' }));
-    var brut = (cfg().transmissions || {})[portee], o = T.options(cfg(), portee), cibles = h('textarea', { rows: 12 }), debuts = {}, jours = h('input', { type: 'number', min: 1, max: 60, value: o.jours }), motif = h('input', { type: 'checkbox', checked: o.motifRectificatif }), resG = h('input', { type: 'checkbox', checked: o.resultatGroupe }), actions = h('textarea', { rows: 10 });
+    var brut = (cfg().transmissions || {})[portee], o = T.options(cfg(), portee), cibles = h('textarea', { rows: 12 }), debuts = {}, jours = h('input', { type: 'number', min: 1, max: 60, value: o.jours }), motif = h('input', { type: 'checkbox', checked: o.motifRectificatif }), resG = h('input', { type: 'checkbox', checked: o.resultatGroupe }), actions = h('textarea', { rows: 10 }), lecteurs = portee === '*' ? champLecteurs(T, 'transmissions') : null;
     function enLignes(l) { return l.map(function (c) { return (c.code ? c.code + ' ; ' : '') + c.libelle; }).join('\n'); }
     function deLignes(v) { return T.lireCibles(v.split('\n').map(function (x) { var i = x.indexOf(';'); return i < 0 ? { libelle: x } : { code: x.slice(0, i), libelle: x.slice(i + 1) }; })); }
     cibles.value = enLignes(o.cibles); actions.value = enLignes(o.actions);
@@ -389,14 +409,14 @@
       h('label', {}, 'Cibles proposées (une par ligne : « code ; libellé », code facultatif ; « Autre » est toujours ajouté)', cibles),
       h('label', {}, 'Actions proposées (même présentation ; les soins et surveillances viennent des listes du module Prescriptions et surveillance)', actions),
       h('div', { class: 'grille-2' }, T.EQUIPES.map(function (e) { return h('label', {}, e.libelle + ' : début', debuts[e.code]); }), h('label', {}, 'Une transmission reste signalée « non lue » pendant (jours)', jours)),
-      h('label', { class: 'case' }, motif, h('span', { text: 'Motif obligatoire pour un rectificatif' })), h('label', { class: 'case' }, resG, h('span', { text: 'Transmission de groupe : résultat obligatoire pour chaque patient présent' })),
+      h('label', { class: 'case' }, motif, h('span', { text: 'Motif obligatoire pour un rectificatif' })), h('label', { class: 'case' }, resG, h('span', { text: 'Transmission de groupe : résultat obligatoire pour chaque patient présent' })), lecteurs && lecteurs.el,
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () {
         var l = deLignes(cibles.value), la = deLignes(actions.value), d = {};
         T.EQUIPES.forEach(function (e) { d[e.code] = debuts[e.code].value; });
         if (!l.length || !la.length) { U.alerte('Indiquez au moins une cible et une action.'); return; }
         if (!(d.matin && d.matin < d.apresmidi && d.apresmidi < d.nuit)) { U.alerte('Les débuts d’équipe se suivent : matin, après-midi, nuit.'); return; }
         if (!jours.checkValidity() || !jours.value) { U.alerte('Durée : de 1 à 60 jours.'); return; }
-        ecrire({ cibles: l, actions: la, debuts: d, jours: +jours.value, motifRectificatif: motif.checked, resultatGroupe: resG.checked });
+        ecrire(Object.assign({ cibles: l, actions: la, debuts: d, jours: +jours.value, motifRectificatif: motif.checked, resultatGroupe: resG.checked }, lecteurs ? { lecteursReserve: lecteurs.lire() } : {}));
       } }, 'Enregistrer'), brut ? h('button', { class: 'btn', type: 'button', onclick: function () { ecrire(null); } }, portee === '*' ? 'Reprendre les réglages proposés' : 'Revenir aux réglages de l’établissement') : null));
   }
 
@@ -412,7 +432,7 @@
         cellules: [t.heure.replace('T', ' '), t.cible, t.lien ? t.lien.libelle : '', v('d'), v('a'), [v('r')].concat(t.suites.map(function (x) { return fr(x.heure) + ' : ' + p(x.conf, x, x.texte); })).filter(Boolean).join(' | '), t.rectificatifs.map(function (x) { return p(T.confRectificatif(t), x, (x.motif ? x.motif + ' : ' : '') + x.texte); }).join(' | ')] };
     });
   }
-  var LIB = { TRANSMISSION: 'Transmission ciblée', TRANSMISSION_SUITE: 'Transmission complétée', TRANSMISSION_RECTIFICATIF: 'Transmission rectifiée', TRANSMISSION_CIBLE: 'Cible close ou rouverte', TRANSMISSION_EPINGLE: 'Transmission épinglée' };
+  var LIB = { TRANSMISSION: 'Transmission ciblée', TRANSMISSION_SUITE: 'Transmission complétée', TRANSMISSION_RECTIFICATIF: 'Transmission rectifiée', TRANSMISSION_CIBLE: 'Cible close ou rouverte', TRANSMISSION_EPINGLE: 'Transmission épinglée', TRANSMISSION_RESERVE: 'Texte réservé au pôle' };
   SIC.modules.completerInterface('transmissions', {
     choixPatient: true,
     vues: { patient: vuePatient, service: vueService, releve: vueReleve },
@@ -435,5 +455,5 @@
       action: function (e) { return LIB[e.type] || e.type; }, libelleType: function (t) { return LIB[t] || t; }
     }
   });
-  U.transmissionsCiblees = { sectionEvenement: sectionEvenement, reperes: reperes, repere: repere, boutonLien: boutonLien, origine: origine, champConf: champConf, noteConf: noteConf, champListe: champListe, zone: zone, contenu: contenu, reserves: reserves, cache: cache };
+  U.transmissionsCiblees = { sectionEvenement: sectionEvenement, reperes: reperes, repere: repere, boutonLien: boutonLien, origine: origine, champConf: champConf, enregistrer: enregistrer, champLecteurs: champLecteurs, noteConf: noteConf, champListe: champListe, zone: zone, contenu: contenu, reserves: reserves, cache: cache };
 })();
