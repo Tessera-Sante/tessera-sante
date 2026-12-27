@@ -138,7 +138,7 @@
     if (/^<(\?xml|[A-Za-z][\w:.-]*[\s\/>])/.test(tete)) return { type: 'XML', notes: base, arbre: arbreXml(x) };
     var sep = separateur(x, ext);
     if (sep) { var lg = sep === '|' ? x.split(/\r\n|\r|\n/).filter(function (y) { return y.trim(); }).map(function (y) { return y.split('|'); }) : X.lireCSV(x); return { type: 'Tableau en texte', notes: base.concat('séparateur ' + { ';': 'point-virgule', '\t': 'tabulation', '|': 'barre verticale', ',': 'virgule' }[sep]), tables: [table('', lg)] }; }
-    return { type: 'Texte', notes: base, lignes: lignesTexte(x) };
+    return { type: 'Texte', notes: base, lignes: lignesTexte(x), texte: x };
   }
   function debutTexte(o) { var r = '', i; for (i = 0; i < o.length; i += 32768) r += String.fromCharCode.apply(null, o.subarray(i, i + 32768)); return r; }
 
@@ -252,5 +252,5 @@
     });
     return L.join('\n') + '\n';
   }
-  return { analyser: analyser, aRelire: aRelire, rapport: rapport, lireDocument: lireDocument };
+  return { analyser: analyser, aRelire: aRelire, rapport: rapport, lireDocument: lireDocument, extension: extension, TAILLE_MAX: TAILLE_MAX };
 });
