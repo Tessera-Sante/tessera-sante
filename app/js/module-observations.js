@@ -15,17 +15,17 @@
  *
  * Un bon peut venir d'une transmission ciblée : seul son identifiant est gardé ici. Les changements de traitement du
  * médecin sont lus à la volée dans Prescriptions, jamais recopiés.
- * Confidentialité : « donnée de tiers » et « réservée au pôle », comme pour les transmissions (mêmes fonctions).
+ * Confidentialité : « donnée de tiers » et « réservée au pôle », comme pour les transmissions (mêmes fonctions ; texte réservé sous la clé du pôle, reserve-pole.js).
  * Données de santé : fonction « observations » de l'onglet Validations, livrée désactivée.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./module-transmissions.js'));
-  else (root.SIC = root.SIC || {}).observations = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.transmissionsCiblees);
-})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, T) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./module-transmissions.js'), require('./reserve-pole.js'));
+  else (root.SIC = root.SIC || {}).observations = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.transmissionsCiblees, root.SIC.reservePole);
+})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, T, RP) {
   'use strict';
 
-  var MODULE = 'observations', FONCTION = 'observations', LECTURE = 'OBSERVATION_LECTURE';
-  var TYPES_OBS = ['OBSERVATION', 'OBSERVATION_RECTIFICATIF', 'REPERES_SOMATIQUES'], TYPES_MEDECIN_BON = ['BON_SOMATIQUE_PRISE', 'BON_SOMATIQUE_CONCLUSION'], TYPES_BON = ['BON_SOMATIQUE', 'BON_SOMATIQUE_ANNULATION'];
+  var MODULE = 'observations', FONCTION = 'observations', LECTURE = 'OBSERVATION_LECTURE', RESERVEE = 'OBSERVATION_RESERVE';
+  var TYPES_OBS = ['OBSERVATION', 'OBSERVATION_RECTIFICATIF', 'REPERES_SOMATIQUES', RESERVEE], TYPES_MEDECIN_BON = ['BON_SOMATIQUE_PRISE', 'BON_SOMATIQUE_CONCLUSION'], TYPES_BON = ['BON_SOMATIQUE', 'BON_SOMATIQUE_ANNULATION'];
   var TYPES = TYPES_OBS.concat(TYPES_BON, TYPES_MEDECIN_BON), RESERVES_MEDECIN = TYPES_OBS.concat(TYPES_MEDECIN_BON);
   var ROLES_MEDECIN = ['MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'];
   var MIN = 60000, JOUR = 1440 * MIN, MAX = 8000, texte = T.texte, local = T.local;
@@ -62,15 +62,21 @@
   function fonctionActive(config) { var V = (typeof self !== 'undefined' && self.SIC && self.SIC.validations) || null; return !V || !config || V.actif(config, FONCTION); }
 
   // ------------------------------------------------------------ Reconstitution de l'état
-  function lireObservation(d) { return { heure: dateHeure(d.heure), nature: texte(d.nature, 120), codeNature: texte(d.codeNature, 40).toUpperCase(), texte: long(d.texte), conf: conf(d.conf) }; }
+  function lireObservation(d) { return { heure: dateHeure(d.heure), nature: texte(d.nature, 120), codeNature: texte(d.codeNature, 40).toUpperCase(), texte: RP.lire(d, ['texte']) ? RP.TEXTE : long(d.texte), conf: conf(d.conf) }; }
+  function lireReserve(d) { return { texte: long(objet(d.champs).texte) }; }
+  /** Texte d'une saisie à ranger sous la clé du pôle ; un rectificatif suit l'observation `x` qu'il corrige. */
+  function aReserver(type, d, x) { return (type === 'OBSERVATION' && objet(d.conf).pole === true) || (type === 'OBSERVATION_RECTIFICATIF' && x && x.conf && x.conf.pole) ? ['texte'] : []; }
+  function separer(type, d, config, st, piece) { return RP.separer(d, aReserver(type, d, st && st.observations[d.id]), config, piece); }
   function lireBon(d) { return { heure: dateHeure(d.heure), motif: texte(d.motif, 120), codeMotif: texte(d.codeMotif, 40).toUpperCase(), delai: delai(d.delai) ? d.delai : '', texte: long(d.texte, 4000), mesures: texte(d.mesures, 600), transmission: texte(d.transmission, 80) }; }
   function appliquer(st, e) {
     var d = e.data || {}, qui = { le: e.at, par: e.by, nom: texte(d.nom, 80) }, tete = { id: d.id, saisie: e.id, patientId: d.patientId, sejour: d.sejour, service: texte(d.service, 40), pole: texte(d.pole, 40) }, x;
     if (!d.patientId || !d.sejour) return;
+    if (e.type === RESERVEE) { RP.recevoir(st, e, lireReserve(d)); return; }
     if (e.type === 'OBSERVATION') {
       x = lireObservation(d);
       if (!d.id || !x.texte || !x.nature || st.observations[d.id]) return;
       st.observations[d.id] = Object.assign(x, tete, qui, { heure: x.heure || local(new Date(e.at).getTime()), rectificatifs: [], ecartee: false });
+      RP.renvoyer(st, e, RP.lire(d, ['texte']), st.observations[d.id]);
       return;
     }
     if (e.type === 'REPERES_SOMATIQUES') {
@@ -86,8 +92,9 @@
     x = e.type === 'OBSERVATION_RECTIFICATIF' ? st.observations[d.id] : st.bons[d.id];
     if (!x || x.patientId !== d.patientId || (d.saisie && d.saisie !== x.saisie)) return;
     if (e.type === 'OBSERVATION_RECTIFICATIF') {
-      if (!long(d.texte) && texte(d.motif) !== PATIENT) return;
-      x.rectificatifs.push(Object.assign({ motif: texte(d.motif), texte: long(d.texte) }, qui));
+      var res = RP.lire(d, ['texte']), y = Object.assign({ motif: texte(d.motif), texte: res ? RP.TEXTE : long(d.texte), service: tete.service, pole: tete.pole }, qui);
+      if (!y.texte && y.motif !== PATIENT) return;
+      x.rectificatifs.push(y); RP.renvoyer(st, e, res, y);
       if (texte(d.motif) === PATIENT) x.ecartee = true;
       return;
     }
@@ -96,7 +103,7 @@
     if (e.type === 'BON_SOMATIQUE_CONCLUSION') x.conclusion = Object.assign({ texte: long(d.texte, 4000), heure: dateHeure(d.heure) || local(new Date(e.at).getTime()) }, qui);
     if (e.type === 'BON_SOMATIQUE_ANNULATION') x.annulation = Object.assign({ motif: texte(d.motif) }, qui);
   }
-  function reduire(evts) { return N.reduire(evts, { cle: MODULE, etat: function () { return { observations: {}, somatique: {}, bons: {} }; }, appliquer: appliquer }); }
+  function reduire(evts) { return N.reduire(evts, { cle: MODULE, etat: function () { return RP.etat({ observations: {}, somatique: {}, bons: {} }); }, appliquer: appliquer }); }
 
   // ------------------------------------------------------------ Lectures
   function du(o, ids, sejour) {
@@ -150,6 +157,8 @@
       if (v > now) throw new Error('L’heure ne peut pas être à venir.');
       if (v < local(t - 7 * JOUR)) throw new Error('La saisie remonte à plus de 7 jours : vérifiez la date.');
     }
+    if (type === RESERVEE) return RP.controler(d, lireReserve(d), cfg);
+    RP.refuserEnClair(d, aReserver(type, d, st.observations[d.id]));
     if (type === 'OBSERVATION') {
       x = lireObservation(d);
       if (!d.id || st.observations[d.id]) throw new Error('Observation déjà enregistrée.');
@@ -177,7 +186,7 @@
       if (x.ecartee) throw new Error('Cette observation a été écartée (erreur de patient).');
       if (texte(d.motif) !== PATIENT && x.par !== c.id) throw new Error('Seul l’auteur rectifie son observation ; écrivez une nouvelle observation.');
       if (o.motifRectificatif && !texte(d.motif)) throw new Error('Indiquez le motif du rectificatif.');
-      if (texte(d.motif) !== PATIENT && !long(d.texte)) throw new Error('Écrivez ce qu’il fallait lire.');
+      if (texte(d.motif) !== PATIENT && !long(d.texte) && !RP.lire(d, ['texte'])) throw new Error('Écrivez ce qu’il fallait lire.');
       return;
     }
     if (!enAttente(x)) throw new Error('Ce bon est déjà ' + STATUTS[statut(x)].toLowerCase() + '.');
@@ -210,7 +219,7 @@
     Object.keys((st && st.observations) || {}).forEach(function (k) {
       var x = st.observations[k], res = x.conf ? [x.conf.tiers ? 'donnée de tiers' : '', x.conf.pole ? 'réservée au pôle' : ''].filter(Boolean).join(', ') : '';
       if (x.service !== o.service || ecarte(x.rectificatifs.filter(function (y) { return y.motif === PATIENT; })[0]) || !(dans(x) || x.rectificatifs.some(dans))) return;
-      var cache = T.aMasquer(o.masquer, x.conf, x);
+      var cache = [x].concat(x.rectificatifs).some(function (y) { return T.aMasquer(o.masquer, x.conf, x, y.texte); });
       ligne(x, 'obs:' + x.id + ':' + x.rectificatifs.length, 'med', 'Observation médicale', x.nature + (x.ecartee ? ' (écartée depuis : erreur de patient)' : ''), (res ? '[' + res + '] ' : '') + (cache ? T.RESERVE : x.texte + x.rectificatifs.map(function (y) { return ' · Rectificatif : ' + y.texte; }).join('')), cache);
     });
     Object.keys((st && st.somatique) || {}).forEach(function (p) {
@@ -251,11 +260,12 @@
     acces: ACCES,
     droits: D,
     clesBrisDeGlace: true,
+    cles: RP.cles({ module: MODULE, libelle: 'Observations médicales', prefixe: 'om-p.', type: RESERVEE, lecture: LECTURE, droits: function () { return D; }, active: fonctionActive }),
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, services: cibles, reduire: reduire, controler: controler, sansAnnulation: TYPES },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { observations: T.controlerReglage } },
     vues: { onglets: [{ code: 'patient', libelle: 'Observations' }, { code: 'somatique', libelle: 'Suivi somatique', visible: bonsOuverts }, { code: 'bons', libelle: 'Bons somatiques', visible: bonsOuverts }] },
     avis: [{ code: FONCTION, libelle: 'Observations médicales, suivi et bons somatiques', categorie: 'clinique', interlocuteurs: ['dpo', 'rssi', 'soins'], masquerModule: true,
-      description: 'Données de santé rattachées au séjour : observations écrites par les médecins, antécédents et avis somatiques, demandes d’examen émises par les soignants et leur conclusion. Accès réglé par rôle, avec les limites communes (patients présents, bris de glace). Une observation venant d’un tiers est marquée et exclue de l’export du droit d’accès ; une observation réservée au pôle est masquée à l’écran hors du pôle de rédaction, sans chiffrement distinct. Le dossier patient informatisé reste la référence : risque de double saisie à examiner avec la direction des soins et la commission médicale. Un bon somatique ne remplace pas l’appel au médecin de garde. Désactivé : module masqué, données conservées.',
+      description: 'Données de santé rattachées au séjour : observations écrites par les médecins, antécédents et avis somatiques, demandes d’examen émises par les soignants et leur conclusion. Accès réglé par rôle, avec les limites communes (patients présents, bris de glace). Une observation venant d’un tiers est marquée et exclue de l’export du droit d’accès ; une observation réservée au pôle est chiffrée par une clé propre au pôle, remise aux seuls agents du pôle qui lisent le module (et à l’administrateur) ; le bris de glace ne l’ouvre pas. Le dossier patient informatisé reste la référence : risque de double saisie à examiner avec la direction des soins et la commission médicale. Un bon somatique ne remplace pas l’appel au médecin de garde. Désactivé : module masqué, données conservées.',
       ou: 'Administration → Observations médicales ; Rôles et accès' }],
     migrations: [],
     formulaires: [{ nom: 'observations.bon', version: 1, libelle: 'Bon somatique', niveau: 'clinique', champs: [{ cle: 'patient', libelle: 'Patient' }, { cle: 'transmission', libelle: 'Transmission d’origine' }, { cle: 'cible', libelle: 'Cible' }, { cle: 'texte', libelle: 'Observation' }] }],
@@ -266,5 +276,5 @@
   };
   registre.declarer(contrat);
   return { long: long, date: date, dateHeure: dateHeure, contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, NATURES: NATURES, EXAMEN_ENTREE: EXAMEN_ENTREE, MOTIFS_BON: MOTIFS_BON, DELAIS: DELAIS, STATUTS: STATUTS, MOTIFS: MOTIFS, PATIENT: PATIENT, MOTIFS_ANNULATION: MOTIFS_ANNULATION, DEFAUT: DEFAUT,
-    options: options, bonsOuverts: bonsOuverts, fonctionActive: fonctionActive, reduire: reduire, dePatient: dePatient, bonsDe: bonsDe, statut: statut, enAttente: enAttente, parUrgence: parUrgence, delai: delai, somatique: somatique, regrouper: regrouper, peutMedecin: peutMedecin, peut: peut, controler: controler, deTransmission: deTransmission, aReprendre: aReprendre };
+    RESERVEE: RESERVEE, CLE: 'om-p.', separer: separer, options: options, bonsOuverts: bonsOuverts, fonctionActive: fonctionActive, reduire: reduire, dePatient: dePatient, bonsDe: bonsDe, statut: statut, enAttente: enAttente, parUrgence: parUrgence, delai: delai, somatique: somatique, regrouper: regrouper, peutMedecin: peutMedecin, peut: peut, controler: controler, deTransmission: deTransmission, aReprendre: aReprendre };
 });

@@ -10,6 +10,7 @@ require('../app/js/module-recueil.js');
 require('../app/js/module-legaux.js');
 require('../app/js/module-prescriptions.js');
 require('../app/js/module-apprentissage.js');
+require('../app/js/module-observations.js');
 const VERSION = /VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'version.js'), 'utf8'))[1];
 
 test('Nouveautés : textes bien formés, version la plus récente en tête, rôles, modules et fonctions connus', () => {

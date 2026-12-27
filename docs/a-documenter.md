@@ -97,6 +97,25 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **À reprendre dans** : `docs/architecture.md` § 8, `docs/fiche-technique.md`, `kit/05`, `CHANGELOG.md`.
 - **À valider** : essai avec la vraie sauvegarde sur un poste de l'établissement (service informatique) ; usage de la sauvegarde du DPI pour mettre à jour les fiches (délégué à la protection des données).
 
+## 0.173.0 — Clé propre au pôle pour les textes réservés des Transmissions et des Observations (27 décembre 2026)
+
+- **Décision du porteur** (27 décembre 2026) : développer la clé propre au pôle, sans accès par bris de glace ; modules toujours livrés désactivés.
+- **Mécanisme** (`app/js/reserve-pole.js`, commun aux deux modules) : la saisie principale garde un renvoi `reserve` (pièce, champs) sans le texte ; le texte part dans `TRANSMISSION_RESERVE` ou `OBSERVATION_RESERVE`, au journal `tc-p.<pôle>` ou `om-p.<pôle>` (`sv-<service>` pour un service sans pôle), sous la clé de même nom. Texte réservé écrit en premier ; réuni à l'écran seulement si l'auteur et le patient sont les mêmes. Un texte réservé en clair est refusé à l'enregistrement.
+- **Qui a la clé** : les agents affectés à un service du pôle qui lisent le module. Réglage de l'établissement `lecteursReserve` (administrateur seul, vide au départ : tous ces rôles) ; un rôle retiré perd la clé, et une nouvelle est créée. Un cadre supérieur ou un directeur hors du pôle ne l'a pas.
+- **Limites à écrire** : l'administrateur et le code de secours peuvent ouvrir ; patient, cible, auteur et heure restent visibles ; un auteur hors du pôle ne peut pas écrire de texte réservé ; un service qui rejoint le pôle lit les anciens textes ; un pôle supprimé laisse ses textes au seul administrateur (recréer le même code les rend) ; les textes réservés saisis avant cette version restent sous la clé du module, masqués à l'écran seulement.
+- **À reprendre dans** : `docs/architecture.md` (contrat `cles`, `cles.libelle`, modules cliniques), `docs/fiche-technique.md` (familles de clés ; « réservé au pôle »), `docs/cryptographie.md`, `docs/reprise.md`, `docs/historique-decisions.md`, `kit/05`, `kit/13`, `kit/14` (retirer « sans clé distincte » pour le pôle ; « réservé au service social » reste sans clé), `CLAUDE.md` § 7, `CHANGELOG.md`.
+- **À valider** : rôles qui lisent les textes réservés et consigne « une information utile à la sécurité du patient ne reste pas dans un texte réservé » (direction des soins, commission médicale) ; clé remise d'office, accès de l'administrateur, limites ci-dessus (responsable de la sécurité informatique) ; texte réservé dans l'export du droit d'accès (délégué à la protection des données).
+
+## 0.174.0 — Ouverture plus rapide : fichiers de la page demandés ensemble (27 décembre 2026)
+
+- **Origine** : deux rapports d'essais du porteur (poste personnel, Edge, site GitHub) : 19,5 s puis 25,7 s pour charger les scripts, alors que la suite de l'outil arrivait en 0,5 s.
+- **Cause** : la règle de sécurité inscrite dans la page (`<meta http-equiv="Content-Security-Policy">`) coupe, dans Edge et Chrome, la demande anticipée des fichiers. Les scripts de `index.html` étaient donc demandés un par un, chacun attendant la fin du précédent : la durée dépend du nombre de fichiers et du délai de réponse du serveur, pas du débit.
+- **Correction** : attribut `defer` sur les scripts du corps de la page ; ils sont demandés ensemble et exécutés dans le même ordre, après la lecture de la page. Règle de sécurité inchangée. Les quatre scripts de l'en-tête (`ouverture`, `theme`, `confiance`, `journal-erreurs`) restent immédiats. Contrôle des fichiers manquants de la 0.168.1 inchangé.
+- **Mesure** (serveur d'essai local, 100 ms par réponse, HTTP/2, Chromium) : écran affiché en 12,8 s avant, 0,8 s après.
+- **Règle pour les développeurs** : tout script ajouté au corps de `index.html` porte `defer` (contrôlé par `tests/ouverture.test.js`).
+- **Non modifié** : `analyse-dpi.html` et `cadre-module.html` ont la même règle de sécurité, mais une dizaine de fichiers seulement.
+- **À reprendre dans** : `docs/architecture.md` (socle, chargement), `docs/fiche-technique.md` (performances), `docs/modules.md`, `CLAUDE.md` § 5 (chargement en trois temps), `CHANGELOG.md`.
+
 ## 0.175.0 — Registre des consultations : Transmissions, Observations, Suivi social, Documents légaux et Information médicale (27 décembre 2026)
 
 - **Défaut corrigé** : ces cinq écrans demandaient une trace à l'ouverture du dossier d'un patient, mais leur code manquait dans `ECRANS` (`app/js/consultations.js`) : la trace était écartée sans message, même avec la fonction `tracabilite-consultations` activée (livrée désactivée, comme les cinq modules).

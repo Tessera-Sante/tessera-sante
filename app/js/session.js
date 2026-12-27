@@ -1113,6 +1113,8 @@
     var m = SIC.modules && SIC.modules.obtenir(nom);
     if (m) return m.libelle;
     if (/^d-/.test(nom) && CH()) { var lk = CH().lireCle(nom), d = lk ? CH().definition(config(s), lk.id) : null; if (d) return 'donnée « ' + d.libelle + ' »' + (lk.perimetre ? ' (' + lk.perimetre.replace(/^sv-/, '') + ')' : ''); }
+    var mk = moduleDeCle(nom);
+    if (mk && typeof mk.cles.libelle === 'function') return mk.cles.libelle(nom);
     if (/^e-p\./.test(nom)) return 'Équipe : coordonnées des agents (' + nom.slice(4) + ')';
     if (/^e-m\./.test(nom)) return 'Équipe : coordonnées des médecins (' + nom.slice(4) + ')';
     if (/^t-a\./.test(nom)) return 'Mes tâches (liste de l’agent)';

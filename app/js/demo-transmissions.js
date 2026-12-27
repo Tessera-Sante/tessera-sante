@@ -13,7 +13,7 @@
     function base(p, sv) { return { patientId: p, sejour: 'S' + p, service: sv || c.U1, pole: 'PSM' }; }
     function tr(p, h, cible, d, sv, nom) {
       var x = T.CIBLES.filter(function (y) { return y.libelle === cible; })[0], k = Object.assign(base(p, sv), { id: 'TC-DEMO' + (++n) });
-      c.ajouter(t(h), 'TRANSMISSION', Object.assign({ nom: nom || A, heure: T.local(t(h)), cible: cible, codeCible: x ? x.code : '' }, k, d), nom === B ? 'demo-c' : 'demo-a');
+      c.reserver(T, t(h), 'TRANSMISSION', Object.assign({ nom: nom || A, heure: T.local(t(h)), cible: cible, codeCible: x ? x.code : '' }, k, d), nom === B ? 'demo-c' : 'demo-a');
       return k;
     }
     function suite(k, h, texte, d) { c.ajouter(t(h), 'TRANSMISSION_SUITE', Object.assign({ nom: B, heure: T.local(t(h)), texte: texte }, k, d), 'demo-c'); }
