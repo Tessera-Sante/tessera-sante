@@ -96,3 +96,13 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **Déjà à jour** : `kit/06`, `kit/11` § 2 bis (PDF à régénérer).
 - **À reprendre dans** : `docs/architecture.md` § 8, `docs/fiche-technique.md`, `kit/05`, `CHANGELOG.md`.
 - **À valider** : essai avec la vraie sauvegarde sur un poste de l'établissement (service informatique) ; usage de la sauvegarde du DPI pour mettre à jour les fiches (délégué à la protection des données).
+
+## 0.175.0 — Registre des consultations : Transmissions, Observations, Suivi social, Documents légaux et Information médicale (27 décembre 2026)
+
+- **Défaut corrigé** : ces cinq écrans demandaient une trace à l'ouverture du dossier d'un patient, mais leur code manquait dans `ECRANS` (`app/js/consultations.js`) : la trace était écartée sans message, même avec la fonction `tracabilite-consultations` activée (livrée désactivée, comme les cinq modules).
+- **Second défaut corrigé** : si un autre agent se connectait sur le même poste, sans recharger la page, et trouvait le même patient déjà choisi, son ouverture n'était pas tracée. Le repère tient maintenant compte de l'agent (`ui-prescriptions.js`, `ui-legaux.js`).
+- **Réglage** `consultations.connus` : écrans proposés quand le réglage a été enregistré. Un écran ajouté par une version suivante est tracé tant que l'administrateur ne l'a pas décoché ; les choix déjà faits sont gardés.
+- **Test** : tout écran qui demande une trace doit figurer dans `ECRANS`.
+- **Limite** : les ouvertures passées de ces écrans n'ont laissé aucune trace et ne peuvent pas être retrouvées.
+- **À reprendre dans** : `docs/architecture.md` § 7 duodecies, `docs/fiche-technique.md` (écrans tracés), `kit/06` (deux passages), `kit/13` (liste des écrans tracés), `docs/historique-decisions.md`, `CHANGELOG.md`.
+- **À valider** : cinq écrans de plus tracés d'office (délégué à la protection des données, représentants du personnel).

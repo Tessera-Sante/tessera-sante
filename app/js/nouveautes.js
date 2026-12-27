@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.175.0', date: '2026-12-27', lignes: [
+      { roles: ['CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS', 'ADMIN'], module: 'patients', onglet: 'consultations', fonction: 'tracabilite-consultations', texte: 'Le registre des consultations montre aussi qui a ouvert les Transmissions, les Observations, le Suivi social, les Documents légaux et l’Information médicale d’un patient.' }
+    ] },
     { version: '0.172.0', date: '2026-12-27', lignes: [
       { roles: ['IDE', 'SECRETAIRE', 'CADRE', 'ADMIN'], module: 'patients', texte: '« Importer la liste du DPI » sait lire la sauvegarde du DPI : choisissez son dossier, vérifiez les patients nouveaux ou modifiés, décochez ceux que vous ne voulez pas, puis importez.' }
     ] },

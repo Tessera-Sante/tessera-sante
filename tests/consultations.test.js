@@ -42,16 +42,42 @@ test('Fonction livrée désactivée, rangée chez le délégué, le RSSI et les 
 });
 
 test('Réglages : 5 ans par défaut, tous les écrans, cadre et direction ; valeurs hors bornes écartées', () => {
-  assert.deepEqual(CS.options({}), { conservationAns: 5, ecrans: ['fiche', 'isocont', 'clinique', 'prescriptions', 'export'], lecteurs: ['CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS'] });
+  assert.deepEqual(CS.options({}), { conservationAns: 5, ecrans: ['fiche', 'isocont', 'clinique', 'prescriptions', 'transmissions', 'observations', 'social', 'legaux', 'recueil', 'export'], lecteurs: ['CADRE', 'CADRE_SUP', 'DIRECTEUR_SOINS'] });
   assert.equal(CS.options({ consultations: { conservationAns: 0 } }).conservationAns, 5);
   assert.equal(CS.options({ consultations: { conservationAns: 99 } }).conservationAns, 5);
   assert.equal(CS.options({ consultations: { conservationAns: '2' } }).conservationAns, 2);
-  assert.deepEqual(CS.options({ consultations: { ecrans: ['clinique', 'inconnu', 'fiche'] } }).ecrans, ['fiche', 'clinique']);
+  const connus = CS.ECRANS.map((e) => e.code);
+  assert.deepEqual(CS.options({ consultations: { ecrans: ['clinique', 'inconnu', 'fiche'], connus } }).ecrans, ['fiche', 'clinique']);
   assert.deepEqual(CS.options({ consultations: { lecteurs: ['ADMIN', 'DPO_FICTIF'] } }).lecteurs, ['DPO_FICTIF']);
   const cfg = Object.assign({ consultations: { ecrans: ['fiche'] } }, ACTIVE);
   assert.equal(CS.aTracer(cfg, 'fiche'), true);
   assert.equal(CS.aTracer(cfg, 'isocont'), false);
   assert.equal(CS.aTracer(cfg, 'registre'), true, 'le registre est toujours tracé');
+});
+
+test('Modules du dossier : chaque écran qui trace est connu du registre (0.175.0)', () => {
+  const fs = require('node:fs'), path = require('node:path'), js = path.join(__dirname, '..', 'app', 'js');
+  const codes = CS.ECRANS.map((e) => e.code), vus = new Set();
+  fs.readdirSync(js).filter((f) => /^ui-.*\.js$/.test(f)).forEach((f) => {
+    const src = fs.readFileSync(path.join(js, f), 'utf8');
+    for (const m of src.matchAll(/U\.tracerConsultation\([^']*'([a-z]+)'/g)) vus.add(m[1]);
+    // Modules du dossier commun (RX.dossier) : leur identifiant sert de code d'écran
+    if (/RX\.dossier\(/.test(src)) for (const m of src.matchAll(/var MOD = \{ id: '([a-z]+)'/g)) vus.add(m[1]);
+  });
+  ['transmissions', 'observations', 'social', 'legaux', 'recueil'].forEach((c) => assert.ok(vus.has(c), c + ' : écran trouvé'));
+  [...vus].forEach((c) => {
+    assert.ok(codes.includes(c), c + ' : absent de ECRANS');
+    assert.equal(CS.aTracer(ACTIVE, c), true, c);
+    assert.ok(CS.trace({ ecran: c, patient: 'P1' }), c);
+  });
+});
+
+test('Réglage enregistré avant 0.175.0 : écrans ajoutés tracés, sauf si l’administrateur les décoche ensuite', () => {
+  const avant = Object.assign({ consultations: { ecrans: ['fiche'] } }, ACTIVE);
+  assert.equal(CS.aTracer(avant, 'transmissions'), true);
+  assert.equal(CS.aTracer(avant, 'clinique'), false, 'choix déjà fait : gardé');
+  const apres = Object.assign({ consultations: { ecrans: ['fiche'], connus: CS.ECRANS.map((e) => e.code) } }, ACTIVE);
+  assert.equal(CS.aTracer(apres, 'transmissions'), false);
 });
 
 test('Clés de lecture : établissement et services ; remises aux rôles lecteurs de leurs services', () => {

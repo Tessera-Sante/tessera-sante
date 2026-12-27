@@ -328,7 +328,7 @@
     rolesServices: {},
     accesClinique: {},     // accès aux données cliniques : { '*': { presents: [rôles], bris: { roles, duree } }, <service>: ... } (phase 5)     // rôles selon le service : { compte: { service: [rôles de service] } } (phase 5, 15 novembre 2026)
     connexions: {},        // historique des connexions (connexions.js, 0.158.0) : { conservationMois, fin, lecteurs, noms }
-    consultations: {},     // traçabilité des consultations des dossiers patients (consultations.js, 0.101.0) : { conservationAns, ecrans, lecteurs }
+    consultations: {},     // traçabilité des consultations des dossiers patients (consultations.js, 0.101.0) : { conservationAns, ecrans, connus, lecteurs }
     comptesPoles: {},      // comptes qui suivent un pôle : { compte: pôle } (14 novembre 2026)
     infos: {},             // informations du service : pièces jointes (désactivées par défaut), taille maximale (0.26.2)
     salles: {},            // salles et bureaux : plage affichée, horaires des demi-journées des présences, par service (0.25.0)
