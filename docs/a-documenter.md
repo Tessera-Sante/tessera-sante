@@ -67,6 +67,12 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **Choix de Claude, à confirmer** : contention, mesure commencée ailleurs et validation d'une correction ajoutées au niveau 2 ; aucun ordre imposé entre les niveaux ; bouton « Noter comme vérifié » du cadre ; pas d'attestation imprimable.
 - **À reprendre dans** : `docs/architecture.md` (§ 7, nouveau module ; § 3, mode formation), `docs/fiche-technique.md` (données en mémoire), `docs/historique-decisions.md`, `docs/reprise.md`, `docs/modules.md` (déclarer une formation), `kit/05` (registre), `kit/06`, `kit/08`, `kit/12`, `kit/13`, `kit/16`, `kit/17`, `kit/19`, `CHANGELOG.md`.
 
+## 0.170.1 — Texte « réservé au pôle » masqué dans l'export du droit d'accès et la reprise après une panne (27 décembre 2026)
+
+- **Défaut corrigé** : ces deux écrans montraient le texte réservé à un agent d'un autre pôle (modules Transmissions et Observations, livrés désactivés).
+- **Règle** : hors du pôle, le texte est remplacé par « Réservé au pôle : texte à demander à un agent du pôle ». Dans la reprise, l'agent ne peut pas noter la ligne « Ressaisi » ni « Rien à ressaisir » : elle attend un agent du pôle. L'administrateur voit tout, comme avant. `aReprendre` masque par défaut si l'appelant ne fournit pas `masquer`.
+- **À reprendre dans** : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/fiche-technique.md`, `kit/13` (droit d'accès), guide du mode secours.
+
 ## 0.171.0 — Copie de la sauvegarde du DPI : une archive par sauvegarde, alerte dans Tessera (27 décembre 2026)
 
 - **Demandes du porteur** (27 décembre 2026) : adapter la copie chiffrée sur 7 jours à la vraie sauvegarde ; prévenir si la sauvegarde ne s'est pas faite.

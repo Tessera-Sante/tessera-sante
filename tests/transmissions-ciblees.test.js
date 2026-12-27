@@ -114,6 +114,13 @@ test('Secours : transmissions à reporter après un incident, module réservé a
   assert.ok(S.MODULES.some((m) => m.id === 'transmissions' && m.defaut === 'incident'));
 });
 
+test('Secours : texte réservé au pôle non montré hors du pôle, signalé comme à reprendre par le pôle', () => {
+  const a = tr('2026-12-22T03:00', { d: 'Texte sensible (fictif)', a: 'Écoute (fictif)', conf: { d: { pole: true } } }), st = T.reduire([a, sur(a, '2026-12-22T04:00', 'TRANSMISSION_RECTIFICATIF', { motif: 'Erreur', texte: 'Autre texte sensible (fictif)' }), sur(a, '2026-12-22T04:10', 'TRANSMISSION_SUITE', { texte: 'Suite sensible (fictif)', conf: { pole: true } })]);
+  const lire = (services) => SIC.modules.lire('transmissions.aReprendre', st, Object.assign({ service: 'U1', debut: '2026-12-22T02:00', fin: '' }, services ? { masquer: (c, o) => T.masque(c, o, ACTIF, services) } : {}))[0];
+  assert.match(lire(['U2']).detail, /Texte sensible.*Suite sensible.*Autre texte sensible/); assert.equal(lire(['U2']).cache, false);
+  for (const x of [lire(['U3']), lire(null)]) { assert.doesNotMatch(x.detail, /sensible/); assert.match(x.detail, /Écoute/); assert.ok(x.detail.includes(T.RESERVE)); assert.equal(x.cache, true); }
+});
+
 test('Actions en lignes : codes gardés, texte recomposé, ligne vide écartée, liste réglable', () => {
   const st = T.reduire([tr('2026-12-22T08:00', { d: '', a: 'autre texte', actions: [{ code: 'act-med', libelle: 'Médecin prévenu', precision: 'à 9 h (fictif)' }, { code: 'X', libelle: ' ' }, { code: '', libelle: 'Marche dans le parc' }] })]), t = st.transmissions.T1;
   assert.deepEqual(t.actions.map((x) => x.code), ['ACT-MED', '']);
