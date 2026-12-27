@@ -216,7 +216,7 @@ Les rôles et leurs droits sont modifiables par l'établissement. Chaque agent n
 
 ## 9. État d'avancement
 
-- **Socle commun et vingt-six modules** : développés et vérifiés par environ 950 tests automatiques et un parcours complet des écrans (version 0.165.0 du 26 décembre 2026), démonstration sur données fictives. Audit complet le 15 novembre 2026, points bloquants corrigés. Aucune utilisation avec des données réelles à ce jour. L'installation sur les postes et le gardien restent à essayer sur de vrais postes.
+- **Socle commun et vingt-sept modules** : développés et vérifiés par plus de 1 000 tests automatiques et un parcours complet des écrans (version 0.176.1 du 27 décembre 2026), démonstration sur données fictives. Audit complet le 15 novembre 2026, points bloquants corrigés. Aucune utilisation avec des données réelles à ce jour. L'installation sur les postes et le gardien restent à essayer sur de vrais postes.
 - **Préparation du pilote** : une page de Tessera rassemble ce qui reste à faire avant les premiers vrais patients, avec un document pour la direction.
 - **Documents pour chaque décideur** : délégué à la protection des données, responsable de la sécurité informatique, service informatique, ressources humaines, direction des soins et commission médicale, direction juridique, représentants du personnel (`kit/`).
 - **Kit de déploiement** : guide d'installation, procédures de secours, éléments RGPD (un traitement par module), guides utilisateur et guide pratique illustré, imports (dossier `kit/` du dépôt).
@@ -232,7 +232,7 @@ Les rôles et leurs droits sont modifiables par l'établissement. Chaque agent n
 | 5. Pilote à l'UHP | En parallèle des outils actuels, avec comparaison des échéances. 1 à 2 mois. L'outil peut être utilisé dans sa **version publiée sur GitHub** : le porteur garde la maîtrise des évolutions jusqu'à maturité des modules, sans solliciter le service informatique à chaque version. Seul le code y est hébergé ; les données restent sur le réseau de l'établissement. Double authentification activée sur le compte GitHub. |
 | 6. Bilan et généralisation | Bilan présenté à la direction des soins ; installation sur l'intranet de l'établissement une fois les modules mûrs ; autres unités, abandon des outils antérieurs. |
 
-Formation : 20 à 30 minutes par agent, avec un **mode formation** sur données fictives.
+Formation : 20 à 30 minutes par agent, avec un **mode formation** sur données fictives et des **exercices guidés** dans les vrais écrans (module « Se former », isolement et contention d'abord).
 
 ## 11. Risques et parades
 

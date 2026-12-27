@@ -90,6 +90,8 @@ Pour les services de soins, Tessera rend visibles les tâches à faire et garde 
 - [ ] Gardien : dossier `gardien` et ses droits, fréquence des copies.
 - [ ] Clés USB et dossier relais (si retenus) : ports autorisés, clés dédiées, poste qui héberge le relais.
 - [ ] Copie de la sauvegarde du DPI (si retenue) : poste, dossier, droit de copier (éditeur).
+- [ ] Adresse du site du projet à autoriser par le proxy : `https://tessera-sante.github.io` (nouvelle adresse depuis le 26 décembre 2026).
+- [ ] Essai de la copie et de l'import avec une vraie sauvegarde du DPI, sur un poste.
 - [ ] Recette technique (fiche technique, § 14).
 
 ## 7. Documents de référence

@@ -20,6 +20,7 @@ Plateforme de suivi et d'organisation d'un service de soins : un socle commun (c
 | Contrôles | Contrôles du service, dont les contrôles périodiques. |
 | Audits internes | Grilles d'audit, résultats et graphiques. |
 | Formations | Demandes et suivi des formations des agents. |
+| Se former | Exercices guidés dans les vrais écrans, sur des données fictives ; première formation : isolement et contention. |
 | Heures supplémentaires | Suivi et validation des heures. |
 | Données cliniques | Feuille de staff et notes du séjour ; **désactivées par défaut**, activées par l'établissement selon ses choix et ses avis. |
 | Prescriptions et surveillance | Listes de l'établissement, ordonnance, plan de soins, pancarte ; **désactivé par défaut**. Aucun contrôle de dose ni d'interaction. |

@@ -1,4 +1,4 @@
-# Reprise du projet — état au 26 décembre 2026 (version 0.165.0)
+# Reprise du projet — état au 27 décembre 2026 (version 0.176.1)
 
 *Point d'entrée pour une nouvelle session de travail (nouveau projet Claude, autre outil, autre contributeur). À lire après `CLAUDE.md`, qui fait foi pour les règles. À tenir à jour à la fin de chaque grande étape.*
 
@@ -13,7 +13,7 @@
 | Règles métier d'Isocont | `docs/consignes-isocont.md` |
 | Pistes pour plus tard (ne pas développer sans demande) | `docs/evolutions-futures.md` |
 | Historique détaillé des décisions | `docs/historique-decisions.md` |
-| Documentation reportée en attente | `docs/a-documenter.md` (vide au 26 décembre 2026) |
+| Documentation reportée en attente | `docs/a-documenter.md` (vide au 27 décembre 2026) |
 | Écrire un module ; modules d'autres développeurs | `docs/modules.md`, `exemples/module-pharmacie/`, `catalogue/` |
 | Postes, copies, pannes | `docs/architecture.md` § 7 septdecies, `kit/10`, `kit/22` |
 | Contribuer, reprendre le projet | `CONTRIBUTING.md`, `kit/21-continuite-reversibilite.md` |
@@ -31,7 +31,15 @@
 
 ## 3. État des chantiers
 
-**Fait récemment (25 et 26 décembre 2026)**
+**Fait les 26 et 27 décembre 2026** (`docs/architecture.md` § 7 novodecies)
+- 0.166.0 : expertise ordonnée par le juge ; 0.167.0 : barre et Paramètres par groupes activés par défaut ; 0.167.1 : dépôt transféré à l'organisation `tessera-sante`.
+- 0.168.0, 0.171.0, 0.172.0 : sauvegarde du DPI analysée, copiée (une archive par sauvegarde), puis import des patients et des séjours.
+- 0.168.1, 0.174.0, 0.176.0 : ouverture complète ou refusée, plus rapide, « Recharger » qui relit le serveur.
+- 0.169.0 : choix du patient en tête de fenêtre ; 0.170.0 : module « Se former », Isocont d'abord.
+- 0.170.1, 0.173.0 : texte réservé au pôle masqué partout hors du pôle, puis sous une clé propre.
+- 0.175.0 : registre des consultations complété ; 0.176.1 : évolutions futures et documentation à jour.
+
+**Fait les 25 et 26 décembre 2026**
 - 0.158.0 : saisies d'un poste retiré, historique des connexions (livré désactivé).
 - 0.159.0 : analyse sur place de la sauvegarde du DPI.
 - 0.160.0 à 0.163.0 : module Information médicale (livré désactivé).
@@ -48,7 +56,8 @@
 
 **En attente du porteur**
 - Essai de `tester-ce-poste.cmd` sur un vrai poste, puis installation et gardien.
-- Rapport d'analyse d'une vraie sauvegarde du DPI (page `analyse-dpi.html`), après l'accord de l'établissement.
+- Essai de la copie et de l'import avec une vraie sauvegarde du DPI sur un poste, après l'accord de l'établissement.
+- Autorisation de `https://tessera-sante.github.io` par le proxy ; mise à jour des copies déjà installées (`kit/03` § 3 bis).
 - Relecture du module Information médicale par le médecin de l'information médicale, et du module Documents légaux par la direction juridique.
 - Décision sur l'information du préfet 48 heures avant une sortie non accompagnée (loi du 27 juillet 2026), dans Documents légaux et dans les permissions de l'Agenda.
 - **Juste avant le pilote** : lui rappeler le retour aux trois versions (`PRODUCTION_DEPUIS_MAIN` = `non`, `CLAUDE.md` § 6).
@@ -65,12 +74,16 @@
 **Lots suivants, avec l'accord du porteur pour chacun**
 - Décisions et réévaluations médicales de l'isolement et de la contention dans Isocont.
 - Signature des scripts ; enveloppe post-quantique de la copie du DPI.
-- Import de la sauvegarde du DPI, une fois sa structure connue.
+- Autres données de la sauvegarde du DPI (allergies, mode légal, diagnostics, traitements recopiés mot pour mot).
+- Formations interactives des autres modules.
+- Revue annuelle des droits, secret demandé par un mineur (`docs/evolutions-futures.md`, lots E et F).
 - Isolement des modules du dépôt dans le cadre isolé : reporté.
 
 **Choix proposés, à confirmer par le porteur** (détail : `docs/historique-decisions.md`, « Choix de Claude, à confirmer » des versions 0.135.0 à 0.138.0 et 0.141.0)
 - Secours du DPI : Prescriptions « seulement pendant un incident » par défaut, lecture seule pendant la reprise.
-- Transmissions : « réservée au pôle » masquée à l'écran sans clé distincte ; lecture gardée par agent ; liste de départ des actions ; résultat exigé pour chaque patient présent dans une transmission de groupe.
+- Textes réservés : clé du pôle remise à tous les agents du pôle qui lisent le module, réglable ; un auteur hors du pôle ne peut pas en écrire.
+- Expertise : 14 jours comptés du lendemain de l'ordonnance. Se former : contenu du niveau 2, aucun ordre imposé entre les niveaux. Import : médecins et proches laissés de côté.
+- Transmissions : lecture gardée par agent ; liste de départ des actions ; résultat exigé pour chaque patient présent dans une transmission de groupe.
 - Unité : mouvements gardés dans le module Patients ; affichage « Liste du service » ouvert par défaut.
 - Accès : motifs proposés pour le bris de glace.
 - Postes, copies et pannes : délais par défaut (vérification de la copie 90 jours, exercice 180 jours, clé USB 72 heures, sauvegarde du DPI gardée 7 jours et alerte à 36 heures), seuil de 20 saisies changées, liste des points de « Prêt pour le pilote ».

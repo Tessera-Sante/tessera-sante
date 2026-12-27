@@ -14,7 +14,7 @@ Les cinq phases du plan d'action du 13 novembre 2026 sont réalisées (versions 
 
 **Ajoutées le 27 décembre 2026** (demande du porteur) : revue annuelle des droits des agents (E), secret demandé par un mineur (F).
 
-**État au 25 décembre 2026** : réalisés depuis, plusieurs clés de sécurité par agent (H), relevé automatique d'accessibilité (N, restent l'audit manuel et la déclaration), vérification des signatures gardée sur le poste (R, livrée désactivée), catalogue de modules, modules cliniques et mode secours, travail à plusieurs postes sans réseau et gardien des postes. Restent, avec l'accord du porteur pour chaque lot : recueil pour l'information médicale, import de la sauvegarde du DPI, lien avec le logiciel d'admission (fin du document), isolement des modules du dépôt.
+**État au 25 décembre 2026** : réalisés depuis, plusieurs clés de sécurité par agent (H), relevé automatique d'accessibilité (N, restent l'audit manuel et la déclaration), vérification des signatures gardée sur le poste (R, livrée désactivée), catalogue de modules, modules cliniques et mode secours, travail à plusieurs postes sans réseau et gardien des postes. Recueil pour l'information médicale (0.160.0 à 0.163.0), import des patients et des séjours de la sauvegarde du DPI (0.172.0) : faits depuis. Restent, avec l'accord du porteur pour chaque lot : autres données de cette sauvegarde, lien avec le logiciel d'admission (fin du document), isolement des modules du dépôt.
 
 **Écartées pour le moment** : trame et roulement du personnel, remplacements (J) ; réunions, questionnaire de sortie (L) ; renforts entre services (M) ; commandes et stocks, matériel remis par poste, budget des activités (Q). Elles restent décrites ci-dessous.
 
@@ -408,7 +408,7 @@ Suites du test de charge (`docs/test-de-charge.md`), versées ici à la demande 
 
 ### Secours du DPI, suite
 
-- **Import de la sauvegarde du DPI** : reprendre dans Tessera, au début d'une panne, le plan de soins et les prescriptions de la sauvegarde. Fichier lu dans le navigateur, structure à étudier sur un exemple sans donnée réelle.
+- **Import de la sauvegarde du DPI** : patients et séjours faits (0.172.0). Restent, sans demande à ce jour : allergies, mode légal, diagnostics et poids ; puis traitements **recopiés mot pour mot**, relus à côté du PDF, jamais interprétés. Proches : aucune place prévue dans la fiche.
 - **Plusieurs postes sans réseau, gardien des postes** : faits (0.144.0 à 0.154.0). Saisies d'un poste retiré mises à l'écart : fait (0.158.0). Restent : signature des scripts, enveloppe post-quantique de la copie du DPI.
 - **Signature d'un médecin ayant un numéro RPPS** (répertoire partagé des professionnels de santé ; porteur, 25 décembre 2026) : pour certains actes non développés (certificats des 24 et 72 heures, contre-signature de prescriptions…), distinguer la qualité du signataire de ses droits. Pour le moment, un interne ou un praticien à diplôme hors Union européenne a les mêmes droits qu'un médecin. Règles exactes à demander au porteur avant tout développement.
 

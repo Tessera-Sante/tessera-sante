@@ -165,6 +165,7 @@ Les modules qui concernent des patients (Isocont, Agenda) **dépendent** du modu
   - `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`
   - `Cache-Control: no-cache` sur `index.html` et les scripts, pour que les postes prennent une mise à jour sans délai.
   - Pour la mise en cache de l'outil sur des postes désignés (travail hors réseau) : `sw.js` servi avec son propre en-tête `Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'` (ce script ne relit que les fichiers du site ; la page garde `connect-src 'none'`).
+  - Pour les boutons « Recharger » et « Réessayer » (0.176.0) : `rafraichir.html` servie avec `connect-src 'self'` ; sinon la page se recharge simplement.
 
 ### Mécanismes ajoutés du 11 au 15 novembre 2026 *(existant, versions 0.21 à 0.70)*
 
@@ -286,6 +287,18 @@ Les modules qui concernent des patients (Isocont, Agenda) **dépendent** du modu
 | Contenu des saisies | Identifiants réservés refusés à toute profondeur, 60 niveaux au plus, chaque saisie d'un lot contrôlée (0.165.0) |
 | Synchronisation avec la messagerie | Liste vide renvoyée par le serveur alors que trois éléments au moins étaient synchronisés : rien n'est supprimé, tout est renvoyé (0.165.0) |
 
+### Mécanismes ajoutés les 26 et 27 décembre 2026 *(existant, versions 0.166.0 à 0.176.1)*
+
+| Mécanisme | Mise en œuvre |
+| --- | --- |
+| Ouverture complète ou refusée | Tessera ne démarre que si tous les fichiers de la page sont reçus : deux rechargements automatiques au plus, puis un message avec la liste des fichiers manquants (0.168.1) |
+| Ouverture plus rapide | Fichiers de la page demandés ensemble (`defer`) au lieu d'un par un. Essai local, 100 ms par réponse, HTTP/2 : écran affiché en 0,8 s au lieu de 12,8 s. Politique de sécurité inchangée (0.174.0) |
+| « Recharger » et « Réessayer » | Page `rafraichir.html`, ouverte dans un cadre invisible : relit chaque fichier de l'application sur le serveur et contrôle son empreinte. **Seule page avec `connect-src 'self'`** (ce même site), sans aucune donnée transmise ; la page de Tessera garde `connect-src 'none'`. Si le serveur impose `connect-src 'none'` à tous les fichiers, la page se recharge simplement (0.176.0) |
+| Se former | Exercices dans les vrais écrans, sur un jeu fictif gardé **en mémoire** sous une clé jetable : rien n'est écrit sur le partage. Suivi des niveaux réussis par le cadre : fonction soumise à avis `suivi-apprentissage`, **livrée désactivée** (0.170.0) |
+| Copie de la sauvegarde du DPI | Une archive ZIP faite en mémoire puis chiffrée, par sauvegarde et par unité ; attente de deux minutes après la dernière écriture ; sauvegarde refusée si le dossier d'un patient cité manque. Toutes gardées deux jours, puis la dernière de chaque jour. Alerte dans Tessera au cadre et à l'administrateur (0.171.0) |
+| Texte réservé au pôle | Transmissions et Observations : texte rangé dans une saisie à part, sous une clé propre au pôle, remise aux agents du pôle qui lisent le module (rôles réglables) ; un texte réservé en clair est refusé à l'enregistrement (0.173.0). Hors du pôle, il est aussi masqué dans l'export du droit d'accès et la reprise après une panne (0.170.1) |
+| Registre des consultations | Correction : les écrans Transmissions, Observations, Suivi social, Documents légaux et Information médicale n'étaient pas tracés, même avec la fonction activée ; l'agent suivant sur le même poste non plus. Les ouvertures passées ne peuvent pas être retrouvées (0.175.0) |
+
 ## 5. Dossier de données et droits
 
 - Créer un dossier dédié, par exemple `\\serveur\donnees\TesseraSante`, **un par périmètre de confidentialité** (un établissement, un pôle). Tous les modules y sont rangés.
@@ -342,6 +355,7 @@ Tous les fichiers importés sont **lus dans le navigateur** ; ils ne sont ni cop
 | Import | Fonctionnement |
 | --- | --- |
 | Liste des patients exportée du DPI (CSV ou Excel) | Un agent exporte la liste depuis le DPI et l'ouvre dans Tessera. Attribution des colonnes au moment de l'import (l'export diffère d'un DPI à l'autre), mémorisée dans les réglages ; **découpage d'une colonne qui regroupe plusieurs champs** (voir ci-dessous) ; correspondance des valeurs (sexe, codes d'unité, formats de date) ; aperçu ; enregistrement en un lot annulable. L'IPP est indispensable pour retrouver la fiche d'un import à l'autre. |
+| Patients et séjours depuis la sauvegarde du DPI *(existant, 0.172.0)* | Dossier de la sauvegarde sur le poste (noms des fichiers et liste des patients seulement) ou dernière copie chiffrée. Fichiers « .js » lus comme du texte, jamais exécutés. Sauvegarde incomplète refusée ; aperçu, choix patient par patient, lot annulable. Médecins, proches et documents non importés. |
 | Historique des mesures (registre du service ou classeur Excel existant) | Import existant d'Isocont, adapté (existant depuis la version 0.7.0) : un lot pour Patients et un lot pour Isocont, liés (annulation conjointe, pas de doublon si relancé). |
 
 **Colonne regroupant plusieurs champs.** Certains DPI exportent le nom, le prénom et le nom de naissance dans une seule colonne. L'import permet d'attribuer une colonne à plusieurs champs et de la découper selon une règle choisie sur un aperçu des premières lignes :
@@ -381,7 +395,7 @@ Le prénom est affiché avec une initiale majuscule (« Marie », « Jean-Pierre
 
 ## 9. Sécurité applicative
 
-- Politique de sécurité du contenu stricte : aucun script chargé hors de l’application (le fichier tiers ML-KEM est copié dans l’application et contrôlé par son empreinte), aucune requête réseau, aucun formulaire envoyé ; analyse automatique du code par CodeQL (0.97.0).
+- Politique de sécurité du contenu stricte : aucun script chargé hors de l’application (le fichier tiers ML-KEM est copié dans l’application et contrôlé par son empreinte), aucune requête réseau (sauf `rafraichir.html`, qui relit les seuls fichiers de l'application sur le même site), aucun formulaire envoyé ; analyse automatique du code par CodeQL (0.97.0).
 - Interface construite sans interprétation HTML des données saisies (pas d'`innerHTML`) : pas d'injection de script par une donnée, y compris par un fichier importé.
 - Aucune donnée de patient conservée dans le navigateur après fermeture ; seuls le dernier dossier ouvert, le service affiché et des préférences d'affichage sont mémorisés localement.
 - Code public, sans minification, relisible ; empreinte SHA-256 de chaque fichier publiée avec chaque version.
@@ -457,8 +471,9 @@ Le prénom est affiché avec une initiale majuscule (« Marie », « Jean-Pierre
 - Traçabilité des consultations (fonction désactivée par défaut) : seule l'application trace ; un détenteur de clé qui lit les fichiers directement ne laisse pas de trace ; des traces en attente (20 secondes au plus) sont perdues si le navigateur est fermé brutalement.
 - Effacement des données échues : les sauvegardes du service informatique, le miroir robocopy et l'historique du coffre gardent leurs copies jusqu'à leur propre rotation ; un poste resté ouvert garde les données en mémoire jusqu'à sa synchronisation suivante.
 - Détection d'une version antérieure du coffre : par les postes qui ont vu une version plus récente et par l'historique du coffre ; si l'historique a aussi été supprimé, un poste neuf ne peut pas la détecter.
-- Texte « réservé au pôle » ou « réservé au service social » : masqué à l'écran, sans clé distincte ; un agent qui détient la clé du module et des compétences techniques pourrait le lire.
-- Mode secours : il ne remplace pas un réseau. Sans réseau, seul un poste désigné avec une copie locale continue ; plusieurs postes peuvent s'échanger leurs saisies si l'établissement l'active. L'import de la sauvegarde du DPI dans les modules reste à construire.
+- Texte « réservé au service social » : masqué à l'écran, sans clé distincte ; un agent qui détient la clé du module et des compétences techniques pourrait le lire.
+- Texte « réservé au pôle » (clé propre depuis la 0.173.0) : l'administrateur et le code de secours peuvent l'ouvrir ; patient, cible, auteur et heure restent visibles ; un service qui rejoint le pôle lit les anciens textes ; les textes saisis avant cette version restent masqués à l'écran seulement.
+- Mode secours : il ne remplace pas un réseau. Sans réseau, seul un poste désigné avec une copie locale continue ; plusieurs postes peuvent s'échanger leurs saisies si l'établissement l'active. De la sauvegarde du DPI, seuls les patients et les séjours s'importent (0.172.0), pas les traitements ; essai avec une vraie sauvegarde à faire.
 - Règle « un patient, un poste » : appliquée par l'écran du plan de soins, pas revérifiée au journal ; deux attributions simultanées sur deux postes séparés ne se voient qu'après un échange.
 - Copies limitées à des services : une saisie récente d'un autre service peut arriver, chiffrée, jusqu'au classement suivant .
 - Poste retiré : un agent sans accès au module Secours du DPI ne voit pas le retrait ; pour lui, les saisies de ce poste s'appliquent.

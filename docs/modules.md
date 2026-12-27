@@ -1,6 +1,6 @@
 # Écrire un module pour Tessera Santé
 
-*Guide du développeur de modules — version 0.165.0 (26 décembre 2026). Exemple complet : `exemples/module-pharmacie/`. Contrôle automatique : `node scripts/verifier-module.mjs`.*
+*Guide du développeur de modules — version 0.176.1 (27 décembre 2026). Exemple complet : `exemples/module-pharmacie/`. Contrôle automatique : `node scripts/verifier-module.mjs`.*
 
 Tessera Santé est fait d'un **socle commun** (connexion, comptes, services, droits, chiffrement, stockage, journal, administration) et de **modules** activés service par service. Ce guide dit comment écrire un module qui s'intègre à tout Tessera **sans modifier le socle** : il déclare ce qu'il est, ce qu'il fournit, ce dont il dépend et ce qu'il ajoute, et le socle fait le reste (droits, clés, réglages, onglet Validations, conservation, journal, barre des modules).
 
@@ -124,6 +124,7 @@ Le fichier d'interface complète le contrat : `SIC.modules.completerInterface(id
 | `informations` | `function () { return [{ id, titre, detail, ouvrir }] }` : informations de l'agent |
 | `droitAcces` | `function (etat, patient) { return [{ libelle, entete, cellules }] }` : export du droit d'accès |
 | `encarts` | `{ aujourdhui: function () {…}, patient: function ({ id }) {…} }` (0.125.0) : encart affiché dans « Aujourd'hui » (place réglable par le cadre puis par chaque agent, 0.126.0) ou **onglet du module** dans la fiche d'un patient (0.126.0 : un onglet par module, construit à son ouverture ; `patient` peut renvoyer un élément construit avec `h()`, mise en page libre ; module isolé : l'onglet est un second cadre isolé qui affiche ce que renvoie `patient`) ; renvoie `{ titre, lignes: [{ texte, detail, niveau }], vide }` (niveau : « alerte », « info » ou rien ; 20 lignes au plus, textes courts) ; demande la permission « encart-aujourdhui » (ordinaire) ou « encart-patient » (sensible) ; la fiche du patient ne reçoit que son identifiant, le module n'affiche que ses propres données |
+| `choixPatient` | `true` : la liste des patients se place en tête de la fenêtre « Patient » et le patient choisi est gardé d'un onglet à l'autre (0.169.0 ; modules du dossier livrés avec Tessera) |
 
 Ce que l'interface peut utiliser : `SIC.ui` (`h`, `modale`, `toast`, `alerte`, `confirmer`, `demander`, `services`, `rendreContenu`, `exporter`, `App.service`) et la session `SIC.ui.App.session` : `ouvert(id)`, `etatModule(id)`, `peut(type)`, `enregistrer(type, data)`, `compteEffectif()`, `roles()`, `nomAuteur(id)`. Rien d'autre.
 
@@ -146,9 +147,10 @@ Le contrôle d'une saisie (`saisies.controler`) reçoit `ctx` : `{ etat, config,
 1. Partir de `exemples/module-pharmacie/` : copier les deux fichiers, changer l'identifiant, le préfixe des types et le contenu.
 2. Écrire les tests de la logique sous Node (`tests/<id>.test.js`), avec des données fictives.
 3. Écrire la fiche `module.json` (§ 3 bis), puis lancer `node scripts/verifier-module.mjs app/js/module-<id>.js app/js/ui-<id>.js` jusqu'à « Module conforme » (la fiche est cherchée à côté du fichier de logique).
-4. **Contribution au dépôt** : ajouter les fichiers à `app/js/`, charger la logique dans `app/index.html` avec les autres modules et l’interface dans la liste `SUITE` de `app/js/chargement.js` (écrans chargés après le premier écran, version 0.117.0), ajouter l'écran au parcours des écrans (`tests/ecrans/`), puis ouvrir une demande de fusion en français : ce que fait le module, les avis qu'il demande, ce qui reste à valider.
+4. **Contribution au dépôt** : ajouter les fichiers à `app/js/`, charger la logique dans `app/index.html` avec les autres modules (attribut `defer` obligatoire, contrôlé par `tests/ouverture.test.js`) et l’interface dans la liste `SUITE` de `app/js/chargement.js` (écrans chargés après le premier écran, version 0.117.0), ajouter l'écran au parcours des écrans (`tests/ecrans/`), puis ouvrir une demande de fusion en français : ce que fait le module, les avis qu'il demande, ce qui reste à valider.
 
 - **Module livré avec Tessera** (0.128.0) : ses données fictives de démonstration vont dans `app/js/demo-<identifiant>.js` (une ou plusieurs parties `SIC.demoParties` / `SIC.demoSession`, avec un rang qui fixe l'ordre), ajouté aux deux listes `SIC.demo.FICHIERS` (`demo.js`) et `A_LA_DEMANDE` (`chargement.js`) ; la base commune (services, patients, chambres, médecins, dates, `ajouter`, `cfg`) est fournie par `demo.js`. Chargé seulement à la création d'une démonstration ou du jeu de formation. Un module d'un autre développeur garde son `formation.generer`.
+- **Formation interactive** (0.170.0) : une formation de plus dans « Se former » est un fichier `app/js/formation-<module>.js` qui appelle `SIC.apprentissage.declarer` (niveaux, exercices, étapes). Une étape vérifie la donnée enregistrée, pas les clics, et explique l'erreur. Une nouvelle version d'un niveau le rend « à refaire ».
 - **Module d'un autre développeur** : peut être proposé au catalogue des modules (§ 9 bis), s'il est gratuit.
 
 ## 7. Relecture

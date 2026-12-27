@@ -94,7 +94,7 @@ Les saisies propres au socle (`COMPTE`, réglages de l'établissement et des ser
 
 **Administration unique** : un onglet général pour les éléments communs (comptes, services, activation des modules, sécurité, sauvegardes) et un onglet par module, fourni par le module. Avec la barre par groupes (0.131.0), la même fenêtre s'appelle « Paramètres » et range les mêmes rubriques par groupes, avec une recherche.
 
-**Chargement en trois temps** (`chargement.js`, 0.117.0 et 0.127.0) : le socle, la logique des modules et l'écran de connexion d'abord (`index.html`) ; les écrans des modules ensuite, pendant que l'agent se connecte (liste `SUITE`) ; le jeu de démonstration seulement s'il sert (`A_LA_DEMANDE`). Un nouvel écran s'ajoute à `SUITE`, pas à `index.html`. Guide complet pour écrire un module : `docs/modules.md`.
+**Chargement en trois temps** (`chargement.js`, 0.117.0 et 0.127.0) : le socle, la logique des modules et l'écran de connexion d'abord (`index.html`) ; les écrans des modules ensuite, pendant que l'agent se connecte (liste `SUITE`) ; le jeu de démonstration seulement s'il sert (`A_LA_DEMANDE`). Un nouvel écran s'ajoute à `SUITE`, pas à `index.html`. Tout script du corps de `index.html` porte `defer` (0.174.0) ; Tessera ne démarre que si tous les fichiers de la page sont reçus (0.168.1). Guide complet pour écrire un module : `docs/modules.md`.
 
 ## 4. Comptes, droits et clés
 
@@ -491,7 +491,7 @@ Feuille de staff clinique et notes cliniques rattachées au séjour (décisions 
 
 Lots de l'audit pris dans l'ordre validé par le porteur : traçabilité des consultations (ANS-3), identité des patients (ANS-4), conservation et effacement (ANS-5, = J4), petits points du pilote, courbe P-384 (PQ-3). Détail : `docs/historique-decisions.md`.
 
-**Traçabilité des consultations** (0.101.0, `consultations.js`, `ui-consultations.js`). Fonction soumise à avis `tracabilite-consultations`, **livrée désactivée**. Seules les fiches sont tracées, pas les listes : fiche du patient, mesures d'isolement et de contention du patient, données cliniques du séjour (avec mention du bris de glace), exports au nom du patient ; ouverture du registre et purge toujours tracées. Une trace : date et heure, agent, patient, service, écran, mention « hors de ses services ». Traces **hors du journal** (purgeables), dans `consultations\AAAA\MM\`, un fichier par lot (25 traces au plus, écrit 20 secondes après la première), clé propre à chaque lot emballée pour les clés de lecture `r-e` (établissement) et `r-c.<service>`, lot signé comme une saisie, numérotation par agent (lot manquant signalé). Réglage `consultations` : conservation **5 ans par défaut** (choix du porteur), écrans tracés, rôles lecteurs (cadre, cadre supérieur, directeur des soins ; l'administrateur lit toujours). Purge des mois échus par l'administrateur. Limite : une lecture directe des fichiers par un détenteur de clé ne laisse pas de trace.
+**Traçabilité des consultations** (0.101.0, `consultations.js`, `ui-consultations.js`). Fonction soumise à avis `tracabilite-consultations`, **livrée désactivée**. Seules les fiches sont tracées, pas les listes : fiche du patient, mesures d'isolement et de contention du patient, données cliniques du séjour (avec mention du bris de glace), Transmissions, Observations, Suivi social, Documents légaux et Information médicale (depuis la 0.175.0), exports au nom du patient ; ouverture du registre et purge toujours tracées. Une trace : date et heure, agent, patient, service, écran, mention « hors de ses services ». Traces **hors du journal** (purgeables), dans `consultations\AAAA\MM\`, un fichier par lot (25 traces au plus, écrit 20 secondes après la première), clé propre à chaque lot emballée pour les clés de lecture `r-e` (établissement) et `r-c.<service>`, lot signé comme une saisie, numérotation par agent (lot manquant signalé). Réglage `consultations` : conservation **5 ans par défaut** (choix du porteur), écrans tracés, rôles lecteurs (cadre, cadre supérieur, directeur des soins ; l'administrateur lit toujours). Purge des mois échus par l'administrateur. Limite : une lecture directe des fichiers par un détenteur de clé ne laisse pas de trace.
 
 **Identité des patients** (0.102.0, `identite.js`, `ui-identite.js`). Champs de la fiche : § 7. Affichage selon le RNIV (« NOM DE NAISSANCE Prénom, né(e) le…, sexe », puis le nom et le prénom utilisés s'ils diffèrent) : réglage **désactivé par défaut**, recommandé par le kit ; l'Agenda garde ses initiales. Repères « identité douteuse », « identité fictive », « identité provisoire », « homonyme » ; panneau « Doublons possibles (identité) » avec fusion par le cadre. Création des fiches : « libre » par défaut, ou « IPP obligatoire », ou « import du DPI seulement » (contrôlé à l'écriture, vaut aussi pour Isocont). Réglage `identitePatients` ; simples réglages, hors de l'onglet Validations. Import du DPI : colonnes « Premier prénom de naissance », « Prénom utilisé », « Lieu de naissance », « Statut de l'identité » (§ 8).
 
@@ -556,7 +556,7 @@ Cinq modules, chacun avec sa clé, ses droits et sa fonction soumise à avis, **
 
 **Limite tenue : pas de dispositif médical.** Tessera ne contrôle ni dose, ni interaction, ni allergie, et ne calcule jamais une dose d'après le patient. Il compare une mesure aux **seuils écrits par le prescripteur**, un horaire à l'**intervalle et au maximum prescrits**, et affiche les conversions de débit avec leur formule.
 
-**Données de tiers et texte réservé.** « Donnée de tiers » : exclue de l'export du droit d'accès. « Réservée au pôle » et « réservé au service social » : masqués à l'écran, **sans clé distincte**. Depuis un événement partagé entre services, le patient d'un autre service n'est montré que par son nom et son service ; ouvrir son dossier demande un bris de glace, dont le motif est choisi dans une liste.
+**Données de tiers et texte réservé.** « Donnée de tiers » : exclue de l'export du droit d'accès. « Réservée au pôle » : texte sous une clé propre au pôle depuis la 0.173.0 (§ 7 novodecies). « Réservé au service social » : masqué à l'écran, **sans clé distincte**. Depuis un événement partagé entre services, le patient d'un autre service n'est montré que par son nom et son service ; ouvrir son dossier demande un bris de glace, dont le motif est choisi dans une liste.
 
 **Unité : chambres et mouvements** (0.137.0, 0.138.0 ; module Patients, sans fonction nouvelle soumise à avis). Déplacement d'un patient sur la vue des chambres (IDE, secrétaire, cadre ; pas les aides-soignants), patients « à installer », lit occupé (inverser ou mettre en attente), chambre gardée pendant une mesure d'isolement, permissions au retour validé à la main, occupation à une date passée, onglet *Mouvements*, bouton *Admission* (statut de l'identité seulement, matricule INS jamais conservé). Liste des patients : jours d'hospitalisation, affichages du service réglés par le cadre, patients sortis dans une fenêtre, motif lu dans la feuille de staff si les données cliniques sont activées.
 
@@ -574,7 +574,7 @@ Cinq modules, chacun avec sa clé, ses droits et sa fonction soumise à avis, **
 | **Copie limitée à des services** (0.146.0, 0.148.0) | `copie-locale.js`. Tri fait par Tessera ouvert, qui a les clés ; liste par copie (`tri-copies/<copie>.txt`) lue sans clé par robocopy et par le gardien |
 | **Comptes provisoires** (0.147.0, `comptes-provisoires`, livrée désactivée) | `comptes-provisoires.js`. Fichier à part, signé par le cadre ; clés de la fonction parmi celles du cadre ; coffre inchangé jusqu'à la validation par l'administrateur, qui garde le même identifiant interne |
 | **Copie de secours sûre** (0.149.0, 0.150.0, 0.155.0) | Saisie changée jamais recopiée, copie suspendue au-delà d'un seuil ; restauration par Tessera avec mise de côté ; vérification entière avec rappel |
-| **Gardien** (0.151.0 à 0.154.0) | `gardien.ps1`, **sans clé** ; réglages communs dans un seul fichier déposé par l'administrateur. Copie sur deux clés USB (`copie-cle-usb`) et copie chiffrée de la sauvegarde du DPI (`copie-sauvegarde-dpi`), livrées désactivées |
+| **Gardien** (0.151.0 à 0.154.0) | `gardien.ps1`, **sans clé** ; réglages communs dans un seul fichier déposé par l'administrateur. Copie sur deux clés USB (`copie-cle-usb`) et copie chiffrée de la sauvegarde du DPI (`copie-sauvegarde-dpi`), livrées désactivées ; une archive par sauvegarde depuis la 0.171.0 (§ 7 novodecies) |
 | **« Ce qui a changé »** (0.155.0) | `nouveautes.js` : montré une fois à chaque agent, selon son rôle et ses fenêtres |
 | **Options pour les développeurs** (0.156.0) | `essais.js`, `tester-poste.ps1` : essais de Tessera et du poste, rapport sans aucun nom |
 | **« Prêt pour le pilote », exercices de panne** (0.157.0) | `pilote.js`, saisie `SECOURS_BILAN` : points vérifiés ou notés, rien de bloqué ; rappel et bilan des exercices |
@@ -600,6 +600,31 @@ Détail des saisies, réglages, limites et points à valider : `docs/historique-
 **Revue générale du 26 décembre 2026** (0.165.0, demande du porteur) : sécurité, stabilité, droit, documentation. Défauts corrigés : déclarations d'effacement acceptées d'un agent sans droit, copie complète incomplète pendant une coupure, identifiants réservés dans le contenu d'une saisie, suppression en bloc quand l'agenda de la messagerie revient vide, droit manquant dans le modèle de notification.
 
 **Reste à faire** : essai des fichiers officiels avec les logiciels de l'ATIH ; information du préfet dans le circuit des permissions de l'Agenda ; décisions et réévaluations médicales dans Isocont (à concevoir avec le porteur).
+
+## 7 novodecies. Sauvegarde du DPI, formations interactives, clé du pôle et ouverture (26 et 27 décembre 2026, versions 0.166.0 à 0.176.1)
+
+Détail des saisies, réglages, limites et points à valider : `docs/historique-decisions.md`.
+
+| Élément | Fonctionnement retenu |
+| --- | --- |
+| **Expertise ordonnée par le juge** (0.166.0) | `module-legaux.js` (`prolonger`), saisie `LEGAUX_FAIT` « expertise ». Échéance du juge prolongée de 14 jours au plus à compter de l'ordonnance (art. L. 3211-12-1), jamais raccourcie |
+| **Organisation GitHub `tessera-sante`** (0.167.1) | Dépôt et site transférés pour la continuité du projet. Ne jamais recréer un dépôt `rodtrip2/tessera-sante` : les redirections de GitHub cesseraient |
+| **Analyse de la sauvegarde du DPI** (0.168.0) | `analyse-dpi/par-patient.js` : un dossier par patient reconnu, seules les données des patients et les noms des professionnels sont masqués ; relecture avant de transmettre |
+| **Ouverture complète ou refusée** (0.168.1) | `ouverture.js`, premier fichier de la page : si un fichier manque, deux rechargements au plus, puis un message avec la liste ; jamais d'outil incomplet |
+| **Choix du patient** (0.169.0) | `U.placerChoixPatient` : liste en tête de la fenêtre « Patient », gardée d'un onglet à l'autre ; un écran sans donnée pour ce patient le dit, sans en ouvrir un autre |
+| **Se former** (0.170.0, module `apprentissage`, activé) | `module-apprentissage.js`, `dossier-memoire.js`. Exercices dans les vrais écrans, sur des données fictives en mémoire ; formation → niveaux → exercices → étapes ; première formation : Isocont, deux niveaux. Suivi par le cadre : fonction `suivi-apprentissage`, livrée désactivée ; ni durée ni erreurs gardées |
+| **Copie de la sauvegarde du DPI** (0.171.0) | `lecture-dpi.js`, `donnees-js.js`. Une archive chiffrée par sauvegarde et par unité ; toutes gardées deux jours, puis la dernière de chaque jour ; sauvegarde incomplète refusée ; alerte au cadre et à l'administrateur (36 heures par défaut) |
+| **Import des patients et des séjours** (0.172.0) | Depuis la sauvegarde du DPI : § 8 |
+| **Clé propre au pôle** (0.173.0) | `reserve-pole.js`. Texte « réservé au pôle » des Transmissions et des Observations rangé à part, sous la clé `tc-p.<pôle>` ou `om-p.<pôle>` ; sans accès par bris de glace ; rôles lecteurs réglables par l'administrateur (`lecteursReserve`) |
+| **Ouverture plus rapide** (0.174.0) | Scripts de `index.html` en `defer`, demandés ensemble : 12,8 s avant, 0,8 s après, sur un serveur d'essai à 100 ms par réponse |
+| **Registre des consultations** (0.175.0) | Transmissions, Observations, Suivi social, Documents légaux et Information médicale tracés à leur tour ; un écran ajouté par une version est tracé tant que l'administrateur ne l'a pas décoché |
+| **« Recharger » et « Réessayer »** (0.176.0) | `rafraichir.html` : relit les fichiers de l'application sur le serveur et contrôle leur empreinte, comme Ctrl + F5 |
+
+**Règles tenues** : fichiers « .js » de la sauvegarde lus comme du texte, jamais exécutés ; aucun médecin, proche ni document importé ; patient entré dans Tessera après l'extraction jamais proposé à la sortie.
+
+**Limites de la clé du pôle** : l'administrateur et le code de secours peuvent l'ouvrir ; patient, cible, auteur et heure restent visibles ; un auteur hors du pôle ne peut pas écrire de texte réservé ; un service qui rejoint le pôle lit les anciens textes ; un pôle supprimé laisse ses textes au seul administrateur ; les textes saisis avant la 0.173.0 restent masqués à l'écran seulement.
+
+**Reste à faire** : essai de la copie et de l'import avec une vraie sauvegarde sur un poste ; allergies, diagnostics, mode légal et traitements de la sauvegarde (sans demande à ce jour) ; formations des autres modules.
 
 ## 8. Imports
 
@@ -635,6 +660,13 @@ Export CSV fait par un agent depuis le DPI, importé dans Tessera (requête plan
 **Découpage du nom** : (1) ce qui suit `Né` / `Née` est le nom de naissance ; (2) si le texte avant le mot-clé commence par le nom de naissance, ce nom est le nom d'usage et le reste le prénom ; (3) sinon, le dernier mot est le prénom (trait d'union conservé) ; (4) toute ligne découpée par la règle 3 avec plus de deux mots est signalée ; le découpage validé est gardé pour la fiche. Prénom affiché avec initiale majuscule, nom en capitales.
 
 **IEP et IPP** : sans IPP dans l'export, une réadmission arrive avec un nouvel IEP et doit être rattachée par la détection des doublons (nom, prénom, nom de naissance, date de naissance, sexe), avec confirmation. Le registre exige l'identifiant du patient : ajout de l'IPP à l'export à demander à l'administrateur de Sillage ; à défaut, saisie dans Tessera.
+
+### Patients et séjours depuis la sauvegarde du DPI (0.172.0, décision du 27 décembre 2026)
+
+- **Sources** : dossier de la sauvegarde sur le poste (seuls les noms des fichiers et la liste des patients sont lus), ou dernière copie chiffrée (mêmes droits et même trace que sa lecture). Sauvegarde fictive en démonstration.
+- **Structure reconnue** (`lecture-dpi.js`) : `data_listePatients.js` à la racine de l'unité (31 colonnes ; autre nombre : rien n'est lu), puis un dossier par patient et par séjour, avec les données du DPI (`autres`), les documents (`documents`) et des listes « .js ».
+- **Règles** : mêmes contrôles que l'export, lot annulable ; sauvegarde refusée en entier si le dossier d'un patient manque ; hospitalisations et séances seulement ; même patient dans deux unités : une fiche, deux séjours ; chambre, lit ou service changés dans Tessera après l'extraction : gardés et signalés.
+- **Pour toutes les sources** : chaque patient peut être décoché ; un séjour ouvert à la main sans numéro, entré le même jour, est complété au lieu d'être doublé ; une différence de majuscules n'est plus un changement.
 
 ### Reprise de l'historique des mesures (décision du 5 novembre 2026)
 
@@ -872,5 +904,11 @@ Points de vigilance : `ui.js` est le découpage le plus long, à faire par blocs
 | Poste retiré, historique des connexions | Saisies relues avant de compter ; historique livré désactivé | 25 déc. 2026 |
 | Information médicale | Module dans Tessera, sans transmission ; secrétaires autorisées à coder les actes ; isolement et contention probablement fournis seuls au début | 25 déc. 2026 |
 | Documents légaux | Remplace la décision du 7 novembre qui écartait les échéances des certificats ; information nouvelle du préfet désactivée tant qu'elle n'est pas appliquée sur le terrain ; psychiatre avant directeur ; certificat joint à la saisine en isolement et en contention | 25 déc. 2026 |
+| Expertise ordonnée par le juge | Échéance prolongée de 14 jours au plus à compter de l'ordonnance | 26 déc. 2026 |
+| Dépôt et site | Transférés à l'organisation GitHub `tessera-sante` ; barre et Paramètres par groupes activés par défaut | 26 déc. 2026 |
+| Se former | Formations interactives pour tous les agents, Isocont d'abord ; niveaux réussis vérifiables par le cadre, suivi livré désactivé | 27 déc. 2026 |
+| Sauvegarde du DPI | Copie chiffrée sur 7 jours, alerte si elle manque, puis import des patients et des séjours | 27 déc. 2026 |
+| Textes réservés au pôle | Clé propre au pôle, sans accès par bris de glace ; modules toujours livrés désactivés | 27 déc. 2026 |
+| Projet de recommandation de la CNIL sur le DPI | Revue annuelle des droits et secret demandé par un mineur : gardés pour plus tard (`docs/evolutions-futures.md`) | 27 déc. 2026 |
 
 **Questions restantes** : ajout de l'IPP à l'export de Sillage (à demander à l'administrateur du DPI) ; devenir du dépôt `Suivi-mesures-isocont` une fois Tessera en service.
