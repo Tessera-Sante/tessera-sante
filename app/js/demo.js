@@ -191,6 +191,7 @@
         'documents-legaux': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)', dpoInforme: jourIso(-2) },
         'comptes-provisoires': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)' },
         'secours-dpi': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)', dpoInforme: jourIso(-2) },
+        'suivi-apprentissage': { etat: 'accord', date: jourIso(-2), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote dans l’Unité 1 (fictif)', dpoInforme: jourIso(-4) },
         heures: { etat: 'accord', date: jourIso(-2), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote dans l’Unité 1 (fictif)', dpoInforme: jourIso(-4) },
         'audit-dossier': { etat: 'accord', date: jourIso(-1), auteur: 'Directeur des soins (fictif)', reference: 'Accord pour le pilote (démonstration, fictif)', dpoInforme: jourIso(-2) },
         'mesure-usage': { etat: 'accord', date: jourIso(-7), auteur: 'Cadre supérieur de santé (fictif)', reference: 'Agents informés en réunion d’équipe (fictif)' },
@@ -485,7 +486,7 @@
         }
   } });
   // Fichiers des parties propres aux modules (chargés à la demande avec demo.js ; même liste que chargement.js)
-  var FICHIERS = ['demo-isocont', 'demo-agenda', 'demo-travaux', 'demo-vehicules', 'demo-suivi', 'demo-salles', 'demo-infos', 'demo-equipe', 'demo-messagerie', 'demo-controles', 'demo-audits', 'demo-conges', 'demo-clinique', 'demo-prescriptions', 'demo-secours', 'demo-transmissions', 'demo-observations', 'demo-social', 'demo-recueil', 'demo-legaux', 'demo-documents'];
+  var FICHIERS = ['demo-isocont', 'demo-agenda', 'demo-travaux', 'demo-vehicules', 'demo-suivi', 'demo-salles', 'demo-infos', 'demo-equipe', 'demo-messagerie', 'demo-controles', 'demo-audits', 'demo-conges', 'demo-clinique', 'demo-prescriptions', 'demo-secours', 'demo-transmissions', 'demo-observations', 'demo-social', 'demo-recueil', 'demo-legaux', 'demo-documents', 'demo-apprentissage'];
   SIC.demo = {
     FICHIERS: FICHIERS,
     /** Parties du jeu de démonstration (socle et modules), rangées par rang. */

@@ -38,6 +38,7 @@
     bandeau: function () {
       var s = U.App.session;
       if (!s || !s.formation) return null;
+      if (s.exercice) return U.apprentissage.bandeau();   // exercice guidé (0.170.0) : panneau de consignes
       return h('div', { class: 'bandeau-formation', role: 'status' },
         h('span', { text: 'MODE FORMATION — données fictives. Ne saisissez aucune donnée réelle.' }),
         h('button', { class: 'btn petit', onclick: U.formation.quitter }, 'Passer aux données réelles'));

@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.170.0', date: '2026-12-27', lignes: [
+      { roles: ['IDE', 'AS', 'SECRETAIRE', 'CADRE'], module: 'apprentissage', onglet: 'formation', texte: 'Nouvelle fenêtre « Se former » : des exercices guidés sur l’isolement et la contention, dans les vrais écrans, avec des patients fictifs. Deux niveaux, à votre rythme.' },
+      { roles: ['CADRE', 'CADRE_SUP'], module: 'apprentissage', onglet: 'suivi', fonction: 'suivi-apprentissage', texte: '« Se former », Suivi de l’équipe : les niveaux réussis par les agents de vos services, avec leur date. Vous pouvez noter ceux que vous avez vérifiés.' }
+    ] },
     { version: '0.169.0', date: '2026-12-27', lignes: [
       { module: 'prescriptions', onglet: 'plan', fonction: 'prescriptions', texte: 'Le choix du patient est maintenant en haut à gauche de la fenêtre « Patient ». Il vaut pour tous les onglets du dossier ; « Ranger par nom » ou « par chambre » est au bas de la liste.' },
       { texte: 'Les onglets d’une fenêtre passent à la ligne quand l’écran est étroit, par exemple dans « Unité » : ils restent tous visibles, sans défilement.' }

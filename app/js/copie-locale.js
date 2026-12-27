@@ -15,7 +15,7 @@
   'use strict';
   var JOURS = 7, JOUR = 86400000;
   /** Données liées aux agents : leurs modules peuvent être laissés hors de la copie. */
-  var PERSONNEL = ['conges', 'formations', 'heures', 'equipe'];
+  var PERSONNEL = ['conges', 'formations', 'heures', 'equipe', 'apprentissage'];
   /** Outils communs à plusieurs services ou personnels : toujours copiés. */
   var COMMUNS = ['messagerie', 'documents', 'retours'];
   function objet(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }

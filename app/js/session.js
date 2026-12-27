@@ -85,6 +85,7 @@
     this.donnees = null;       // Dossier du jeu de formation quand il est ouvert
     this.cleDonnees = null;    // sa clé
     this.formation = false;
+    this.exercice = false;     // exercice de formation : jeu fictif gardé en mémoire (0.170.0)
   }
 
   function dossierActif(s) { return s.formation ? s.donnees : s.dossier; }
@@ -1375,7 +1376,7 @@
     this.trousseau = null; this.privee8 = null; this.cleV1 = null; this.moduleChoisi = undefined;
     A.effacerCles(this.attest); this.attest = null; this.ancre = null; this.controle = null;
     this.cle = null; this.utilisateur = null; this.comptes = []; this.connexionDouble = false;
-    this.donnees = null; this.cleDonnees = null; this.formation = false; oublierJournaux(this); this.preferences = null;
+    this.donnees = null; this.cleDonnees = null; this.formation = false; this.exercice = false; oublierJournaux(this); this.preferences = null;
     this.connexionTracee = null;
     this.apercu = null; this.provisoires = null; this.fichierProvisoire = null; this.provisoiresEcartes = null;
   };
@@ -3064,7 +3065,7 @@
     var d = dossierActif(this), dossier = X.dossierExports(config(this)), CSV = socle('csv', './csv.js');
     if (CSV && /\.csv$/i.test(nom)) octets = CSV.neutraliserOctets(octets);   // injection de formule (constat S7)
     var chemin = await d.ecrireExport(dossier, [X.dossierExportService(options && options.service), categorie], nom, octets);
-    if (!(options && options.sansTrace)) { try { await this.tracer('EXPORT', { libelle: chemin }); } catch (e) { /* sans conséquence sur l'export */ } }
+    if (!(options && options.sansTrace) && !this.exercice) { try { await this.tracer('EXPORT', { libelle: chemin }); } catch (e) { /* sans conséquence sur l'export */ } }
     return chemin;
   };
   Session.prototype.listerExports = function () {
@@ -3869,7 +3870,7 @@
           if (!(await confronterTrousseau(this, coffre))) return 0;
         }
         if (coffre && this.coffre && coffre.rev !== this.coffre.rev) {
-          var jeuChange = this.formation && JSON.stringify(coffre.formation || null) !== JSON.stringify(this.coffre.formation || null);
+          var jeuChange = this.formation && !this.exercice && JSON.stringify(coffre.formation || null) !== JSON.stringify(this.coffre.formation || null);
           this.coffre = coffre; await lireComptes(this); joindreProvisoires(this);
           var moi = this.utilisateur && this.comptes.filter(function (c) { return c.id === this.utilisateur.id; }, this)[0];
           if (moi) this.utilisateur = moi;
@@ -4252,9 +4253,28 @@
     await this.synchroniser();
   };
 
+  /**
+   * Exercice de formation (0.170.0) : l'agent travaille seul dans les vrais écrans, sur des données fictives gardées en
+   * mémoire (`handle` : SIC.dossierMemoire.creer()), sous une clé tirée au hasard et jamais conservée. Rien n'est écrit
+   * sur le partage ni dans le jeu de formation commun ; tout disparaît au retour aux données réelles (`fermerFormation`).
+   */
+  Session.prototype.ouvrirExercice = async function (handle, saisies) {
+    if (!this.utilisateur) throw new Error('Connectez-vous d’abord.');
+    if (!this.accesFormation()) throw new Error('L’accès au mode formation est désactivé pour ce compte : demandez à l’administrateur de le rétablir.');
+    if (this.apercu) throw new Error('Quittez d’abord l’aperçu d’un rôle.');
+    if (this.formation && !this.exercice) throw new Error('Passez d’abord aux données réelles : l’exercice a ses propres données fictives.');
+    var df = new SIC.Dossier(handle, 'formation'), cle = await C.nouvelleCleDonnees(), at = new Date().toISOString();
+    var lot = { v: 1, id: SIC.horodatageCompact(at) + '_' + this.utilisateur.id + '_' + id8(), at: at, by: this.utilisateur.id, type: 'LOT', data: { evenements: saisies, libelle: 'Exercice de formation (données fictives)' }, prec: null };
+    await signerSaisie(this, lot);
+    await df.ecrireEvenement(cle, lot);
+    this.donnees = df; this.cleDonnees = cle; this.formation = true; this.exercice = true;
+    oublierJournaux(this);
+    await this.synchroniser();
+  };
+
   /** Revient aux données réelles. */
   Session.prototype.fermerFormation = async function () {
-    this.donnees = null; this.cleDonnees = null; this.formation = false;
+    this.donnees = null; this.cleDonnees = null; this.formation = false; this.exercice = false;
     var coffre = await this.dossier.lireCoffre();
     if (!(await confronterTrousseau(this, coffre))) return;
     this.coffre = coffre;
