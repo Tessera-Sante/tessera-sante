@@ -17,19 +17,19 @@
  * transmission par patient présent, reliée au même événement de l'agenda (`groupe`), jamais les noms des autres.
  *
  * Confidentialité, champ par champ : « donnée de tiers » (exclue de la communication du dossier au patient) et « réservée
- * au pôle » (masquée à l'écran hors du pôle de rédaction ; la clé reste celle du module). « Lu » est propre à chaque agent
+ * au pôle » (texte rangé sous la clé du pôle depuis la 0.173.0, reserve-pole.js : saisie `TRANSMISSION_RESERVE`). « Lu » est propre à chaque agent
  * et gardé dans ses préférences : personne d'autre ne voit qui a lu quoi.
  * Données de santé : fonction « transmissions » de l'onglet Validations, livrée désactivée.
  * Le tableau de transmissions de la Vue d'ensemble (transmissions.js) est un autre outil, inchangé.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'));
-  else (root.SIC = root.SIC || {}).transmissionsCiblees = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules);
-})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./reserve-pole.js'));
+  else (root.SIC = root.SIC || {}).transmissionsCiblees = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.reservePole);
+})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, RP) {
   'use strict';
 
-  var MODULE = 'transmissions', FONCTION = 'transmissions', LECTURE = 'TRANSMISSION_LECTURE';
-  var TYPES = ['TRANSMISSION', 'TRANSMISSION_SUITE', 'TRANSMISSION_RECTIFICATIF', 'TRANSMISSION_CIBLE', 'TRANSMISSION_EPINGLE'];
+  var MODULE = 'transmissions', FONCTION = 'transmissions', LECTURE = 'TRANSMISSION_LECTURE', RESERVEE = 'TRANSMISSION_RESERVE';
+  var TYPES = ['TRANSMISSION', 'TRANSMISSION_SUITE', 'TRANSMISSION_RECTIFICATIF', 'TRANSMISSION_CIBLE', 'TRANSMISSION_EPINGLE', RESERVEE];
   var MIN = 60000, HEURE = 60 * MIN, JOUR = 24 * HEURE, MOTIF_DH = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, MOTIF_H = /^([01]\d|2[0-3]):[0-5]\d$/;
   var MAX = 4000;
   // Proposition de départ (codes propres à Tessera, modifiables par l'établissement)
@@ -105,17 +105,34 @@
   function texteActions(l) { return l.map(function (x) { return x.libelle + (x.precision ? ' : ' + x.precision : ''); }).join('\n'); }
   function lire(d) {
     var actions = lireActions(d.actions);
-    return { heure: dateHeure(d.heure), cible: texte(d.cible, 120), codeCible: texte(d.codeCible, 40).toUpperCase(), lien: lireLien(d.lien), d: long(d.d), a: actions.length ? long(texteActions(actions)) : long(d.a), actions: actions, groupe: texte(d.groupe, 40), r: long(d.r), reeval: dateHeure(d.reeval), epingle: d.epingle === true, conf: lireConf(d.conf, ['d', 'a', 'r']) };
+    var res = RP.lire(d, ['d', 'a', 'r']), x = { heure: dateHeure(d.heure), cible: texte(d.cible, 120), codeCible: texte(d.codeCible, 40).toUpperCase(), lien: lireLien(d.lien), d: long(d.d), a: actions.length ? long(texteActions(actions)) : long(d.a), actions: actions, groupe: texte(d.groupe, 40), r: long(d.r), reeval: dateHeure(d.reeval), epingle: d.epingle === true, conf: lireConf(d.conf, ['d', 'a', 'r']) };
+    if (res) res.champs.forEach(function (k) { x[k] = RP.TEXTE; if (k === 'a') x.actions = []; });
+    return x;
   }
+
+  function lireReserve(d) {
+    var c = objet(d.champs), a = lireActions(c.actions);
+    return { d: long(c.d), a: a.length ? long(texteActions(a)) : long(c.a), actions: a, r: long(c.r), texte: long(c.texte) };
+  }
+  /** Textes d'une saisie à ranger sous la clé du pôle ; `t` : la transmission complétée ou rectifiée. */
+  function aReserver(type, d, t) {
+    if (type === 'TRANSMISSION') { var cf = lireConf(d.conf, ['d', 'a', 'r']); return Object.keys(cf).filter(function (k) { return cf[k].pole; }); }
+    if (type === 'TRANSMISSION_SUITE') return objet(d.conf).pole === true ? ['texte'] : [];
+    return type === 'TRANSMISSION_RECTIFICATIF' && t && confRectificatif(t).pole ? ['texte'] : [];
+  }
+  /** Saisie en deux parties (reserve-pole.js) : { data, reserve }. */
+  function separer(type, d, config, st, piece) { return RP.separer(d, aReserver(type, d, st && st.transmissions[d.id]), config, piece); }
 
   // ------------------------------------------------------------ Reconstitution de l'état
   function cleDe(patientId, sejour, cible) { return [patientId, sejour, cleCible(cible)].join('|'); }
   function appliquer(st, e) {
-    var d = e.data || {}, nom = texte(d.nom, 80), t;
+    var d = e.data || {}, nom = texte(d.nom, 80), t, res, el;
+    if (e.type === RESERVEE) { RP.recevoir(st, e, lireReserve(d)); return; }
     if (e.type === 'TRANSMISSION') {
       var x = lire(d);
       if (!d.id || !d.patientId || !d.sejour || !x.cible || st.transmissions[d.id]) return;
       st.transmissions[d.id] = Object.assign(x, { id: d.id, saisie: e.id, patientId: d.patientId, sejour: d.sejour, service: texte(d.service, 40), pole: texte(d.pole, 40), metier: texte(d.metier, 40), heure: x.heure || local(new Date(e.at).getTime()), le: e.at, par: e.by, nom: nom, suites: [], rectificatifs: [], ecartee: false });
+      RP.renvoyer(st, e, RP.lire(d, ['d', 'a', 'r']), st.transmissions[d.id]);
       return;
     }
     if (e.type === 'TRANSMISSION_CIBLE') {
@@ -125,11 +142,14 @@
     }
     t = st.transmissions[d.id];
     if (!t || t.patientId !== d.patientId || (d.saisie && d.saisie !== t.saisie)) return;
-    if (e.type === 'TRANSMISSION_SUITE' && long(d.texte)) t.suites.push({ texte: long(d.texte), reevaluee: d.reevaluee === true, conf: lireConf({ r: d.conf }, ['r']).r || null, service: texte(d.service, 40), pole: texte(d.pole, 40), heure: dateHeure(d.heure) || local(new Date(e.at).getTime()), le: e.at, par: e.by, nom: nom });
-    if (e.type === 'TRANSMISSION_RECTIFICATIF' && (long(d.texte) || texte(d.motif) === PATIENT)) { t.rectificatifs.push({ texte: long(d.texte), motif: texte(d.motif), service: texte(d.service, 40), pole: texte(d.pole, 40), le: e.at, par: e.by, nom: nom }); if (texte(d.motif) === PATIENT) t.ecartee = true; }
+    res = RP.lire(d, ['texte']);
+    var ecrit = res ? RP.TEXTE : long(d.texte);
+    if (e.type === 'TRANSMISSION_SUITE' && ecrit) t.suites.push(el = { texte: ecrit, reevaluee: d.reevaluee === true, conf: lireConf({ r: d.conf }, ['r']).r || null, service: texte(d.service, 40), pole: texte(d.pole, 40), heure: dateHeure(d.heure) || local(new Date(e.at).getTime()), le: e.at, par: e.by, nom: nom });
+    if (e.type === 'TRANSMISSION_RECTIFICATIF' && (ecrit || texte(d.motif) === PATIENT)) { t.rectificatifs.push(el = { texte: ecrit, motif: texte(d.motif), service: texte(d.service, 40), pole: texte(d.pole, 40), le: e.at, par: e.by, nom: nom }); if (texte(d.motif) === PATIENT) t.ecartee = true; }
+    if (el) RP.renvoyer(st, e, res, el);
     if (e.type === 'TRANSMISSION_EPINGLE') t.epingle = d.epingle === true;
   }
-  function reduire(evts) { return N.reduire(evts, { cle: MODULE, etat: function () { return { transmissions: {}, cibles: {} }; }, appliquer: appliquer }); }
+  function reduire(evts) { return N.reduire(evts, { cle: MODULE, etat: function () { return RP.etat({ transmissions: {}, cibles: {} }); }, appliquer: appliquer }); }
 
   // ------------------------------------------------------------ Lectures
   /** Transmissions d'un patient (`ids` : sa fiche et celles fusionnées avec elle), les plus récentes d'abord. */
@@ -174,8 +194,8 @@
    * Texte réservé remplacé hors du module (reprise après un incident, droit d'accès). `masquer(conf, origine)` dit si l'agent
    * ne doit pas le lire ; sans cette fonction, tout texte réservé au pôle est masqué.
    */
-  var RESERVE = '[Réservé au pôle : texte à demander à un agent du pôle]';
-  function aMasquer(masquer, conf, origine) { return !!(conf && conf.pole) && (typeof masquer !== 'function' || !!masquer(conf, origine)); }
+  var RESERVE = RP.TEXTE;
+  function aMasquer(masquer, conf, origine, v) { return v === RESERVE || !!(conf && conf.pole) && (typeof masquer !== 'function' || !!masquer(conf, origine)); }
   /** Un rectificatif suit les restrictions de la transmission qu'il corrige : son texte peut reprendre n'importe quel champ. */
   function confRectificatif(t) { var l = Object.keys(t.conf).map(function (k) { return t.conf[k]; }).concat(t.suites.map(function (x) { return x.conf || {}; })); return { tiers: l.some(function (x) { return x.tiers; }), pole: l.some(function (x) { return x.pole; }) }; }
   /** Non lue par l'agent : ni la sienne, ni dans ses lectures, et plus récente que la durée réglée. Une suite ou un rectificatif d'un autre la rend à relire. */
@@ -192,6 +212,8 @@
     if (!fonctionActive(cfg)) throw new Error('Transmissions : fonction désactivée par l’établissement (onglet « Validations »).');
     if (!D.peut(roles, type, cfg)) throw new Error('Votre rôle ne permet pas de saisir des transmissions.');
     if (!d.patientId || !d.sejour || !d.service) throw new Error('Patient ou séjour manquant.');
+    if (type === RESERVEE) return RP.controler(d, lireReserve(d), cfg);
+    RP.refuserEnClair(d, aReserver(type, d, st.transmissions[d.id]));
     if (type === 'TRANSMISSION') {
       var x = lire(d);
       if (!d.id || st.transmissions[d.id]) throw new Error('Transmission déjà enregistrée.');
@@ -217,14 +239,14 @@
     if (!tr || tr.saisie !== d.saisie || tr.patientId !== d.patientId) throw new Error('Transmission introuvable.');
     if (tr.ecartee) throw new Error('Cette transmission a été écartée (erreur de patient).');
     if (type === 'TRANSMISSION_SUITE') {
-      if (!long(d.texte)) throw new Error('Écrivez le résultat observé.');
+      if (!long(d.texte) && !RP.lire(d, ['texte'])) throw new Error('Écrivez le résultat observé.');
       if (!dateHeure(d.heure)) throw new Error('Indiquez la date et l’heure.');
       if (d.heure > now) throw new Error('L’heure du résultat ne peut pas être à venir.');
       if (d.heure < tr.heure) throw new Error('Le résultat est avant la transmission : vérifiez l’heure.');
     }
     if (type === 'TRANSMISSION_RECTIFICATIF') {
       if (options(cfg, d.service).motifRectificatif && !texte(d.motif)) throw new Error('Indiquez le motif du rectificatif.');
-      if (texte(d.motif) !== PATIENT && !long(d.texte)) throw new Error('Écrivez ce qu’il fallait lire.');
+      if (texte(d.motif) !== PATIENT && !long(d.texte) && !RP.lire(d, ['texte'])) throw new Error('Écrivez ce qu’il fallait lire.');
     }
   }
 
@@ -250,7 +272,7 @@
       var t = st.transmissions[k];
       if (t.service !== o.service || (t.ecartee && !(o.fin && t.rectificatifs.some(function (x) { return x.motif === PATIENT && x.le > o.fin; })))) return;
       var complements = t.suites.concat(t.rectificatifs), cache = false;
-      function montrer(conf, origine, v) { if (!aMasquer(o.masquer, conf, origine)) return v; cache = true; return RESERVE; }
+      function montrer(conf, origine, v) { if (!aMasquer(o.masquer, conf, origine, v)) return v; cache = true; return RESERVE; }
       if (!dans(t) && !complements.some(dans)) return;
       r.push({ id: 'tra:' + version(t), patientId: t.patientId, qui: 'soin', type: 'Transmission', groupe: false, libelle: t.cible + (t.ecartee ? ' (écartée depuis : erreur de patient)' : ''), heure: t.heure, le: t.le, par: t.par, nom: t.nom,
         detail: CHAMPS.filter(function (c) { return t[c.code]; }).map(function (c) { return c.code.toUpperCase() + reserve(t, c.code) + ' : ' + montrer(t.conf[c.code], t, t[c.code]); }).concat(t.suites.map(function (x) { return 'R complété' + (x.conf ? reserve({ conf: { r: x.conf } }, 'r') : '') + ' : ' + montrer(x.conf, x, x.texte); }), t.rectificatifs.map(function (x) { return 'Rectificatif' + reserve({ conf: { x: confRectificatif(t) } }, 'x') + ' : ' + montrer(confRectificatif(t), x, x.texte); })).join(' · '), cache: cache });
@@ -282,11 +304,12 @@
     acces: ACCES,
     droits: D,
     clesBrisDeGlace: true,
+    cles: RP.cles({ module: MODULE, libelle: 'Transmissions', prefixe: 'tc-p.', type: RESERVEE, lecture: LECTURE, droits: function () { return D; }, active: fonctionActive }),
     saisies: { types: TYPES, champ: function () { return null; }, cibles: ciblesSaisie, services: ciblesSaisie, reduire: reduire, controler: controler, sansAnnulation: TYPES },
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { transmissions: controlerReglage } },
     vues: { onglets: [{ code: 'patient', libelle: 'Transmissions' }, { code: 'service', libelle: 'Transmissions du service' }, { code: 'releve', libelle: 'Synthèse de relève' }] },
     avis: [{ code: FONCTION, libelle: 'Transmissions ciblées du patient (données, actions, résultats) et synthèse de relève', categorie: 'clinique', interlocuteurs: ['dpo', 'rssi', 'soins'], masquerModule: true,
-      description: 'Données de santé rattachées au séjour : cible, données, actions et résultats écrits par les soignants, avec leur auteur et l’heure. Accès réglé par rôle, avec les limites communes (patients présents, bris de glace). Une information venant d’un tiers est marquée et exclue de l’export du droit d’accès ; une information réservée au pôle est masquée à l’écran hors du pôle de rédaction, sans chiffrement distinct. Les lectures de chaque agent restent dans ses préférences, visibles de lui seul. Le dossier patient informatisé reste la référence : risque de double saisie à examiner avec la direction des soins. Désactivé : module masqué, données conservées.',
+      description: 'Données de santé rattachées au séjour : cible, données, actions et résultats écrits par les soignants, avec leur auteur et l’heure. Accès réglé par rôle, avec les limites communes (patients présents, bris de glace). Une information venant d’un tiers est marquée et exclue de l’export du droit d’accès ; une information réservée au pôle est chiffrée par une clé propre au pôle, remise aux seuls agents du pôle qui lisent le module (et à l’administrateur) ; le bris de glace ne l’ouvre pas. Les lectures de chaque agent restent dans ses préférences, visibles de lui seul. Le dossier patient informatisé reste la référence : risque de double saisie à examiner avec la direction des soins. Désactivé : module masqué, données conservées.',
       ou: 'Administration → Transmissions ; Rôles et accès' }],
     migrations: [],
     formulaires: [{ nom: 'transmissions.nouvelle', version: 1, libelle: 'Transmission ciblée', niveau: 'clinique',
@@ -298,6 +321,6 @@
     besoins: [{ fourniture: 'prescriptions.deTransmission', version: 1, obligatoire: false }, { fourniture: 'prescriptions.soinsPropres', version: 1, obligatoire: false }, { fourniture: 'observations.deTransmission', version: 1, obligatoire: false }]
   };
   registre.declarer(contrat);
-  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, CIBLES: CIBLES, ACTIONS: ACTIONS, BON: BON, MOTIFS: MOTIFS, PATIENT: PATIENT, EQUIPES: EQUIPES, CHAMPS: CHAMPS, DEFAUT: DEFAUT, options: options, controlerReglage: controlerReglage, lireCibles: lireCibles, cleCible: cleCible, fonctionActive: fonctionActive,
+  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, RESERVEE: RESERVEE, CLE: 'tc-p.', separer: separer, FONCTION: FONCTION, CIBLES: CIBLES, ACTIONS: ACTIONS, BON: BON, MOTIFS: MOTIFS, PATIENT: PATIENT, EQUIPES: EQUIPES, CHAMPS: CHAMPS, DEFAUT: DEFAUT, options: options, controlerReglage: controlerReglage, lireCibles: lireCibles, cleCible: cleCible, fonctionActive: fonctionActive,
     equipe: equipe, depuisReleve: depuisReleve, reduire: reduire, dePatient: dePatient, cloture: cloture, reevaluation: reevaluation, cibles: cibles, masque: masque, RESERVE: RESERVE, aMasquer: aMasquer, confRectificatif: confRectificatif, version: version, nonLue: nonLue, liens: liens, deEvenement: deEvenement, lireActions: lireActions, texteActions: texteActions, aReprendre: aReprendre, controler: controler, local: local, texte: texte };
 });

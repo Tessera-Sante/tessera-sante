@@ -35,12 +35,12 @@
 
   // ------------------------------------------------------------ Formulaires
   function modaleObservation(f, nature) {
-    var o = O.options(cfg(), f.service), id = identifiant('OM'), n = TC.champListe('Nature', libelles(o.natures), nature || '', true), txt = TC.zone('Observation (obligatoire)', '', 10), conf = TC.champConf('Observation'), quand = RX.champDate('Date et heure', T.local(Date.now()), true);
+    var o = O.options(cfg(), f.service), id = identifiant('OM'), n = TC.champListe('Nature', libelles(o.natures), nature || '', true), txt = TC.zone('Observation (obligatoire)', '', 10), conf = TC.champConf('Observation', O, f.service), quand = RX.champDate('Date et heure', T.local(Date.now()), true);
     txt.t.maxLength = 8000;
     return U.modale('Observation médicale — ' + RX.nomP(f), h('div', { class: 'pile' }, n.el, txt.el, quand.el, h('details', {}, h('summary', { text: 'Confidentialité' }), h('div', { class: 'pile serre' }, conf.el, TC.noteConf()))),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
         var x = choisi(o.natures, n.lire());
-        await s().enregistrer('OBSERVATION', Object.assign(signature(f), { id: id, nature: x.libelle, codeNature: x.code, texte: txt.t.value, heure: quand.lire(), conf: conf.lire() }));
+        await TC.enregistrer(O, 'observations', 'OBSERVATION', Object.assign(signature(f), { id: id, nature: x.libelle, codeNature: x.code, texte: txt.t.value, heure: quand.lire(), conf: conf.lire() }));
         U.toast('Observation enregistrée.');
       } }], { large: true, focus: nature ? txt.t : n.sel });
   }
@@ -49,7 +49,7 @@
     function maj() { info.hidden = motif.sel.value !== O.PATIENT; }
     motif.sel.addEventListener('change', maj); maj();
     return U.modale('Rectifier — ' + x.nature, h('div', { class: 'pile' }, h('p', { class: 'muted', text: auteur ? 'Le texte d’origine reste lisible ; votre rectificatif s’affiche en dessous, avec votre nom.' : 'Seul l’auteur rectifie le contenu. Vous pouvez signaler que cette observation concerne un autre patient.' }), motif.el, info, txt.el),
-      [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () { await s().enregistrer('OBSERVATION_RECTIFICATIF', Object.assign(sur(f, x), { motif: motif.lire(), texte: txt.t.value })); U.toast('Rectificatif enregistré.'); } }], { focus: motif.sel });
+      [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () { await TC.enregistrer(O, 'observations', 'OBSERVATION_RECTIFICATIF', Object.assign(sur(f, x), { motif: motif.lire(), texte: txt.t.value })); U.toast('Rectificatif enregistré.'); } }], { focus: motif.sel });
   }
   function modaleSomatique(f, x) {
     var a = TC.zone('Antécédents somatiques', 'Suivent le patient d’un séjour à l’autre', 4), v = TC.zone('Avis spécialisés de ce séjour', 'Spécialité, date, conclusion', 3), re = h('input', { type: 'date', value: x.reevaluation });
@@ -213,16 +213,16 @@
     function lire(t) { return T.lireCibles(t.value.split('\n').map(function (x) { var i = x.indexOf(';'); return i < 0 ? { libelle: x } : { code: x.slice(0, i), libelle: x.slice(i + 1) }; })); }
     function coche(k, texte) { cases[k] = h('input', { type: 'checkbox', checked: o[k] }); return h('label', { class: 'case' }, cases[k], h('span', { text: texte })); }
     async function ecrire(v) { var x = Object.assign({}, cfg().observations); if (v) x[portee] = v; else delete x[portee]; try { await U.enregistrerConfig([['observations', x]]); U.toast('Réglage enregistré.'); } catch (e) { U.alerte(e.message); } }
-    var natures = zone(o.natures), motifs = zone(o.motifs);
+    var natures = zone(o.natures), motifs = zone(o.motifs), lecteurs = portee === '*' ? TC.champLecteurs(O, 'observations') : null;
     return h('section', { class: 'panneau pile' }, h('h2', { text: 'Observations médicales' }), h('label', { class: 'en-ligne' }, 'Portée', h('select', { onchange: function (e) { portee = e.target.value; U.rendreContenu(); } }, svs.map(function (x) { return h('option', { value: x, text: x === '*' ? 'Tout l’établissement' : U.libService(x), selected: x === portee }); }))),
       portee !== '*' ? h('p', { class: 'muted', text: brut ? 'Ce service a ses propres réglages.' : 'Ce service suit les réglages de l’établissement ; enregistrer lui en donne de propres.' }) : null,
       h('label', {}, 'Natures d’observation (une par ligne : « code ; libellé », code facultatif ; « Autre » est toujours ajouté)', natures), h('small', { class: 'muted', text: 'Le code ' + O.EXAMEN_ENTREE + ' désigne l’examen somatique d’entrée : gardez-le pour que le suivi somatique le retrouve.' }),
       coche('bons', 'Suivi somatique et bons somatiques (à désactiver là où le suivi médical se fait dans les observations)'), h('label', {}, 'Motifs d’un bon somatique (même présentation)', motifs),
-      coche('descriptionObligatoire', 'Description obligatoire dans un bon'), coche('conclusionObligatoire', 'Conclusion écrite obligatoire pour clore un bon'), coche('motifRectificatif', 'Motif obligatoire pour un rectificatif'),
+      coche('descriptionObligatoire', 'Description obligatoire dans un bon'), coche('conclusionObligatoire', 'Conclusion écrite obligatoire pour clore un bon'), coche('motifRectificatif', 'Motif obligatoire pour un rectificatif'), lecteurs && lecteurs.el,
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () {
         var v = { natures: lire(natures), motifs: lire(motifs) };
         if (!v.natures.length || !v.motifs.length) { U.alerte('Indiquez au moins une nature et un motif.'); return; }
-        Object.keys(cases).forEach(function (k) { v[k] = cases[k].checked; }); ecrire(v);
+        Object.keys(cases).forEach(function (k) { v[k] = cases[k].checked; }); if (lecteurs) v.lecteursReserve = lecteurs.lire(); ecrire(v);
       } }, 'Enregistrer'), brut ? h('button', { class: 'btn', type: 'button', onclick: function () { ecrire(null); } }, portee === '*' ? 'Reprendre les réglages proposés' : 'Revenir aux réglages de l’établissement') : null));
   }
 
@@ -239,7 +239,7 @@
       return { libelle: 'Bon somatique du ' + lib(b.heure) + ' : ' + b.motif, entete: entete, cellules: [b.heure.replace('T', ' '), 'Bon somatique : ' + b.motif, qui(b), [b.texte, b.mesures].filter(Boolean).join(' | '), b.conclusion ? 'Conclusion : ' + b.conclusion.texte : b.annulation ? 'Annulé : ' + b.annulation.motif : 'En attente'] };
     }));
   }
-  var LIB = { OBSERVATION: 'Observation médicale', OBSERVATION_RECTIFICATIF: 'Observation rectifiée', REPERES_SOMATIQUES: 'Repères somatiques', BON_SOMATIQUE: 'Bon somatique émis', BON_SOMATIQUE_PRISE: 'Bon somatique pris en charge', BON_SOMATIQUE_CONCLUSION: 'Bon somatique conclu', BON_SOMATIQUE_ANNULATION: 'Bon somatique annulé' };
+  var LIB = { OBSERVATION: 'Observation médicale', OBSERVATION_RECTIFICATIF: 'Observation rectifiée', OBSERVATION_RESERVE: 'Texte réservé au pôle', REPERES_SOMATIQUES: 'Repères somatiques', BON_SOMATIQUE: 'Bon somatique émis', BON_SOMATIQUE_PRISE: 'Bon somatique pris en charge', BON_SOMATIQUE_CONCLUSION: 'Bon somatique conclu', BON_SOMATIQUE_ANNULATION: 'Bon somatique annulé' };
   SIC.modules.completerInterface('observations', {
     choixPatient: true,
     vues: { patient: vuePatient, somatique: vueSomatique, bons: vueBons },

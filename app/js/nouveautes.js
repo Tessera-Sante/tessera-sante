@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.173.0', date: '2026-12-27', lignes: [
+      { roles: ['IDE', 'AS', 'CADRE', 'MEDECIN'], module: 'transmissions', fonction: 'transmissions', texte: 'Transmission « réservée au pôle » : le texte est maintenant chiffré à part, seuls les agents du pôle peuvent l’ouvrir. La cible et l’auteur restent visibles : choisissez une cible neutre.' },
+      { roles: ['CADRE', 'MEDECIN'], module: 'observations', fonction: 'observations', texte: 'Observation « réservée au pôle » : le texte est maintenant chiffré à part, seuls les agents du pôle peuvent l’ouvrir, même après un « bris de glace ».' }
+    ] },
     { version: '0.170.1', date: '2026-12-27', lignes: [
       { roles: ['IDE', 'AS', 'CADRE', 'MEDECIN'], module: 'secours', fonction: 'secours-dpi', texte: 'Reprise après une panne du DPI : un texte « réservé au pôle » n’est plus montré aux agents des autres pôles. La ligne indique qu’un agent du pôle doit la ressaisir.' },
       { roles: ['CADRE'], module: 'transmissions', fonction: 'transmissions', texte: 'Droit d’accès du patient : si vous n’êtes pas du pôle, l’export signale le texte réservé sans le montrer. Demandez-le à un agent du pôle avant de remettre le document.' }
