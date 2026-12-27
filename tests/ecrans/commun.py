@@ -145,14 +145,14 @@ def parcours():
     sys.exit(1 if erreurs or echecs else 0)
 
 
-def telechargements(page, cliquer, rangs):
+def telechargements(page, cliquer, rangs, au_moins=None):
     """Fichiers enregistrés d'un coup sur le poste : textes rangés selon `rangs` (morceau du nom de chacun), quel que soit
-    l'ordre d'arrivée, que le navigateur ne garantit pas. Attend un fichier par rang, 15 s au plus, puis une seconde sans rien de neuf."""
+    l'ordre d'arrivée, que le navigateur ne garantit pas. Attend un fichier par rang (ou `au_moins`), 15 s au plus, puis une seconde encore."""
     recus = []
     def suivi(d): recus.append(d)
     page.on('download', suivi); cliquer()
     for _ in range(30):   # wait_for_timeout : les téléchargements ne sont signalés que pendant un appel
-        if len(recus) >= len(rangs): break
+        if len(recus) >= (au_moins or len(rangs)): break
         page.wait_for_timeout(500)
     page.wait_for_timeout(1000); page.remove_listener('download', suivi)
     print('       fichiers reçus, dans l’ordre d’arrivée :', [d.suggested_filename for d in recus], flush=True)
