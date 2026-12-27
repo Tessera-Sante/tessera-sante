@@ -32,6 +32,22 @@ with parcours() as (a, ctx, nav):
     t = open(d.value.path(), encoding='utf-8-sig').read()
     noms = [x for x in a.evaluate("SIC.ui.App.session.comptes.map(c => c.nom)") if len(x) > 6]
     verifier(t.startswith('Tessera Santé : rapport') and d.value.suggested_filename.endswith('.txt') and not any(x in t for x in noms) and 'localhost' not in t, 'essais : rapport enregistré, sans nom d’agent ni adresse')
+    print('Fichier non reçu à l’ouverture (0.168.1) : page rechargée seule, puis message, jamais d’outil incomplet')
+    pertes = {'reste': 1, 'fichier': 'module-patients.js'}
+    def perdre(route):
+        if pertes['reste'] > 0 and route.request.url.endswith('/' + pertes['fichier']): pertes['reste'] -= 1; route.abort()
+        else: route.continue_()
+    c2 = nav.new_context(locale='fr-FR'); o = c2.new_page(); o.route('**/*.js', perdre); o.goto(ARGS.url)
+    o.get_by_role('button', name='Mode démonstration (données fictives)').wait_for(timeout=30000)
+    verifier(o.evaluate("SIC.modules.liste().some(m => m.id === 'patients') && SIC.ouverture.rechargements().n === 1"), 'ouverture : fichier perdu une fois, page rechargée, module Patients présent')
+    o.evaluate('SIC.chargement.pret().then(() => true)'); time.sleep(1); pertes.update(reste=1, fichier='ui-agenda.js'); o.goto(ARGS.url)
+    # Rien évaluer avant le rechargement : evaluate compte comme une action de l'agent, et time.sleep suspend les fichiers interceptés
+    o.wait_for_timeout(8000)
+    verifier(attendre_vrai(o, "SIC.ouverture && SIC.ouverture.rechargements().n === 1 && SIC.chargement.etat().fin && !SIC.chargement.etat().erreur"), 'ouverture : écran de module perdu une fois, page rechargée')
+    pertes.update(reste=99, fichier='module-patients.js'); o.goto(ARGS.url); alerte = o.get_by_role('alert'); alerte.wait_for(timeout=30000)
+    verifier('js/module-patients.js' in alerte.inner_text() and o.get_by_role('button', name='Mode démonstration (données fictives)').count() == 0, 'ouverture : fichier toujours absent, outil non démarré, fichier nommé'); capture(o, 'ouverture-incomplete')
+    pertes['reste'] = 0; o.get_by_role('button', name='Recharger la page').click(); o.get_by_role('button', name='Mode démonstration (données fictives)').wait_for(timeout=30000)
+    verifier(o.get_by_role('alert').count() == 0, 'ouverture : fichier revenu, outil ouvert'); c2.close()
     # Avant la connexion : mêmes essais, sans les écrans ni les données en service
     a.evaluate('SIC.ui.verrouiller()'); time.sleep(1.5)
     a.get_by_role('button', name='Essais de l’outil sur ce poste').click(); time.sleep(1); dp = a.locator('dialog[open]')

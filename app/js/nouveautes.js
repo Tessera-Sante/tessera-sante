@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.168.1', date: '2026-12-27', lignes: [
+      { texte: 'Si une partie de Tessera n’arrive pas jusqu’au poste (réseau lent ou coupé un instant), la page se recharge seule. Si cela ne suffit pas, un message nomme ce qui manque, au lieu d’ouvrir un outil incomplet.' }
+    ] },
     { version: '0.168.0', date: '2026-12-27', lignes: [
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'developpeurs', texte: 'L’analyse de la sauvegarde du DPI reconnaît les dossiers des patients : elle masque leurs données et laisse lisible ce qui vient du logiciel. Paramètres, Options pour les développeurs.' }
     ] },

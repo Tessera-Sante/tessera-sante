@@ -19,5 +19,5 @@ test('Trusted Types : règle exigée par la page et chargée avant les autres sc
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../app/index.html'), 'utf8');
   assert.match(html, /require-trusted-types-for 'script'; trusted-types tessera/);
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(scripts.slice(0, 2), ['js/theme.js', 'js/confiance.js']);
+  assert.deepEqual(scripts.slice(0, 3), ['js/ouverture.js', 'js/theme.js', 'js/confiance.js']);
 });

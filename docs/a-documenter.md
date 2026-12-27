@@ -38,3 +38,11 @@ Décision du porteur du 26 décembre 2026 (continuité du projet) : le dépôt p
 - **PDF imprimés en largeur sur une page en hauteur** : le texte tourné d'un quart ou d'un demi-tour est remis dans le sens de lecture (`pdf-lecture.js`) ; il était écarté, et le document annoncé à tort comme une image.
 - **Autre rangement** : règles de la 0.159.0 inchangées.
 - **À reprendre dans** : `docs/architecture.md` § 8 (structure de la sauvegarde), `docs/fiche-technique.md`, `docs/evolutions-futures.md` (import de la sauvegarde), `kit/13`, `kit/14`, `kit/22`.
+
+## 0.168.1 — Ouverture incomplète : page rechargée, démarrage refusé (27 décembre 2026)
+
+- **Origine** : rapport d'essais du porteur, première ouverture sur un poste personnel : `js/module-patients.js` non reçu, outil ouvert sans le module Patients (25 modules sur 26) et sans blocage de la connexion.
+- **Règle** (`app/js/ouverture.js`, premier fichier de la page) : Tessera ne démarre que si tous les scripts de `index.html` sont reçus ; sinon rechargement automatique, deux fois au plus (compte gardé dans la mémoire de l'onglet, oublié après deux minutes), puis message avec la liste des fichiers. Feuille de style absente : mêmes rechargements, sans bloquer ensuite.
+- **Suite de l'outil** (`chargement.js`) : même rechargement, seulement si l'agent n'a encore rien fait dans la page ; sinon le message existant, connexion bloquée.
+- **Rapport d'essais** : B02 échoue si un fichier de la page n'est pas reçu et indique les rechargements faits ; B04 échoue si un module de la page n'est pas déclaré.
+- **À reprendre dans** : `docs/architecture.md` (socle, chargement), `docs/fiche-technique.md`, `CLAUDE.md` § 5 (chargement en trois temps), `kit/22` ou guide de dépannage (message affiché), `CHANGELOG.md`.
