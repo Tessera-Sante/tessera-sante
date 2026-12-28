@@ -592,7 +592,7 @@ function Terminer-Installation {
   if ($DONNEES) { Write-Host 'Installation complète : le dossier des données est fixé pour tous les agents. Relancer ce fichier pour chaque mise à jour ; sur chaque poste, lancer « installer-ce-poste.cmd » depuis ce dossier.' }
   else {
     Write-Host 'Prochaines étapes :'
-    Write-Host ('  1. Ouvrir ' + (Join-Path $Destination 'index.html') + ' avec Edge ou Chrome, puis choisir le dossier ' + (Chemin-Reseau $dossierData) + ' et initialiser les données.')
+    Write-Host ('  1. Sur ce poste, lancer « installer-ce-poste.cmd » depuis ce dossier, ouvrir Tessera par le raccourci du bureau, puis choisir le dossier ' + (Chemin-Reseau $dossierData) + ' et initialiser les données. Ne pas ouvrir index.html par un chemin \\serveur : Edge et Chrome y refusent l''ouverture des dossiers.')
     Write-Host '  2. Relancer ce fichier : il fixera ce dossier pour tous les agents.'
   }
 }

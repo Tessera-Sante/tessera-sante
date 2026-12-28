@@ -104,3 +104,19 @@ test('Erreurs relevées : regroupées, reprises masquées dans le rapport', asyn
   SIC.journalErreurs.vider();
   assert.equal((await E.lancer({ familles: ['K'] }))[0].etat, 'ok');
 });
+
+test('Ouvert depuis un fichier : stockage du navigateur non prévu, parcours en mémoire ou sur le dossier des données (0.176.4)', async () => {
+  SIC.dossierMemoire = require('../app/js/dossier-memoire.js');
+  const donnees = new Repertoire('Tessera'), codes = ['D01', 'D02', 'F01', 'F02', 'F03', 'F05', 'F07', 'F11', 'F12', 'F13', 'F14', 'F15'];
+  globalThis.location = { protocol: 'file:', host: '', pathname: '/C:/Tessera/app/index.html' };
+  try {
+    for (const lieuParcours of ['navigateur', 'donnees']) {
+      const l = await E.lancer({ codes, lieuParcours, dossier: { handle: donnees, mode: 'reseau' } }), e = etats(l);
+      assert.equal(dire(l), '', lieuParcours);
+      assert.equal(e.D01, 'non'); assert.match(l.find((x) => x.code === 'D01').detail, /ouvert depuis un fichier/);
+      codes.filter((c) => c[0] === 'F').forEach((c) => assert.equal(e[c], 'ok', lieuParcours + ' ' + c));
+      assert.match(l.find((x) => x.code === 'F01').detail, lieuParcours === 'donnees' ? /dossier des données/ : /en mémoire/);
+    }
+    assert.equal((await donnees.getDirectoryHandle('tri-copies'))['e'].size, 0, 'rien ne reste');
+  } finally { delete globalThis.location; }
+});

@@ -39,7 +39,7 @@
   async function memoriser(cle, valeur) {
     try {
       var db = await idb();
-      await new Promise(function (ok, ko) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(valeur, cle); t.oncomplete = ok; t.onerror = function () { ko(t.error); }; });
+      await new Promise(function (ok, ko) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(valeur, cle); t.oncomplete = ok; t.onerror = t.onabort = function () { ko(t.error); }; });   // onabort : écriture annulée par le navigateur sans « error » (0.176.4)
     } catch (e) { /* stockage indisponible : sans conséquence */ }
   }
   async function relire(cle) {
@@ -56,7 +56,28 @@
     this.nom = mode === 'demo' ? 'Stockage de démonstration du navigateur' : handle.name;
   }
 
+  /**
+   * Page ouverte par un chemin réseau \\serveur\partage (adresse file://serveur/…, 28 décembre 2026, essais avec Edge 159) :
+   * Edge et Chrome n'accordent jamais l'écriture dans un dossier à cette page. Le sélecteur s'ouvre, puis se referme en
+   * AbortError, comme une annulation. Une adresse sans serveur (C:\…, lettre de lecteur) ou en HTTPS n'a pas cette limite,
+   * même si les données sont sur \\serveur. Renvoie null, ou { texte, installeur } (chemin supposé de installer-ce-poste.cmd).
+   */
+  Dossier.adresseBloquee = function (lieu) {
+    lieu = lieu || root.location;
+    if (!lieu || lieu.protocol !== 'file:' || !lieu.host) return null;
+    var chemin = lieu.pathname; try { chemin = decodeURIComponent(chemin); } catch (e) { /* gardé tel quel */ }
+    var parties = chemin.split('/').filter(Boolean).slice(0, -2);   // sans « app/index.html »
+    return { installeur: '\\\\' + [lieu.host].concat(parties, 'installer-ce-poste.cmd').join('\\'),
+      texte: 'Tessera est ouvert par un chemin réseau (\\\\serveur\\…) : à cette adresse, Edge et Chrome n’autorisent l’ouverture d’aucun dossier de données. Les données peuvent rester sur le réseau ; seule la façon d’ouvrir Tessera est à changer.' };
+  };
+  /** Refuse avec une explication, au lieu d'un sélecteur qui se referme sans rien dire. */
+  function exigerDossiersPermis() {
+    var b = Dossier.adresseBloquee();
+    if (b) throw new Error(b.texte + ' Ouvrez-le par le raccourci du bureau créé par « installer-ce-poste.cmd », ou depuis la lettre du lecteur réseau.');
+  }
+
   Dossier.choisirReseau = async function () {
+    exigerDossiersPermis();
     if (!window.showDirectoryPicker) throw new Error("Ce navigateur ne permet pas d'ouvrir un dossier réseau. Utilisez Edge ou Chrome à jour.");
     var h = await window.showDirectoryPicker({ id: 'sic-dossier' + suffixe(), mode: 'readwrite' });
     await Dossier.verifierEssai(h);
@@ -69,7 +90,11 @@
   Dossier.demo = async function () {
     if (fixees()) throw new Error('Mode démonstration indisponible : cette copie de Tessera n’ouvre que les données de l’établissement, fixées par le service informatique. Le mode formation reste proposé à la connexion.');
     if (!navigator.storage || !navigator.storage.getDirectory) throw new Error('Le stockage de démonstration n\'est pas disponible dans ce navigateur.');
-    var racine = await navigator.storage.getDirectory();
+    var racine;
+    try { racine = await navigator.storage.getDirectory(); } catch (e) {
+      if (root.location && root.location.protocol === 'file:') throw new Error('Le mode démonstration n’est pas disponible quand Tessera est ouvert depuis un fichier : le navigateur n’y donne pas de stockage. Ouvrez Tessera par une adresse https (intranet ou site de démonstration).');
+      throw e;
+    }
     var h = await racine.getDirectoryHandle('SuiviIsoCont-demo' + suffixe(), { create: true });
     await memoriser('mode', 'demo');
     return new Dossier(h, 'demo');
@@ -1515,6 +1540,7 @@
 
   /** Dossier choisi par l'utilisateur, sans le retenir comme dossier de travail (secours, nouveau dossier). */
   Dossier.choisirAutre = async function (id) {
+    exigerDossiersPermis();
     if (!window.showDirectoryPicker) throw new Error("Ce navigateur ne permet pas d'ouvrir un dossier réseau. Utilisez Edge ou Chrome à jour.");
     return new Dossier(await window.showDirectoryPicker({ id: id || 'sic-autre', mode: 'readwrite' }), 'reseau');
   };

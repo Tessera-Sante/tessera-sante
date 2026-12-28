@@ -352,6 +352,18 @@
   }
 
   // ---------------------------------------------------------------- Accueil
+  /** Tessera ouvert par \\serveur\… : comment l'ouvrir autrement (0.176.4). */
+  function blocAdresseReseau(b) {
+    return h('div', { class: 'alerte pile', role: 'alert' },
+      h('b', { text: 'Tessera doit être ouvert autrement' }),
+      h('div', { text: b.texte }),
+      h('div', { text: 'Sur ce poste, lancez une fois « installer-ce-poste.cmd », dans le dossier réseau de Tessera, puis ouvrez Tessera par le raccourci du bureau. Autre possibilité : ouvrir index.html depuis la lettre du lecteur réseau (par exemple T:), si le partage en a une.' }),
+      h('button', { class: 'btn', type: 'button', onclick: async function () {
+        try { await navigator.clipboard.writeText(b.installeur); toast('Chemin copié : collez-le dans la barre d’adresse de l’Explorateur Windows.'); }
+        catch (e) { await SIC.ui.demander('Copiez ce chemin :', b.installeur); }
+      } }, 'Copier le chemin de installer-ce-poste.cmd'));
+  }
+
   function ecranAccueil() {
     var zoneErr = h('div');
     if (App.message) { zoneErr.appendChild(h('div', { class: 'info', text: App.message })); App.message = null; }
@@ -360,7 +372,12 @@
 
     async function ouvrir(fn) {
       try { App.dossier = await fn(); await App.dossier.verifierDonneesFixees(); await demarrerSession(); }
-      catch (e) { if (e.name !== 'AbortError') erreurDans(zoneErr, e); }
+      catch (e) {
+        if (e.name !== 'AbortError') { erreurDans(zoneErr, e); return; }
+        // Annulation, ou refus du navigateur : les deux arrivent sous la même forme (0.176.4)
+        vider(zoneErr);
+        zoneErr.appendChild(h('div', { class: 'info', role: 'status', text: 'Aucun dossier ouvert : le choix a été annulé, ou l’autorisation de modifier le dossier n’a pas été donnée. Si vous n’avez rien annulé, recommencez et acceptez l’autorisation demandée par le navigateur ; si elle n’apparaît pas, prévenez le service informatique.' }));
+      }
     }
     SIC.Dossier.miroirPoste('local').then(function (local) {
       if (!local) return;
@@ -374,13 +391,14 @@
         pile.insertBefore(h('div', { class: 'separateur', text: 'ou' }), pile.children[1]);
       }
     });
-    var reseauOk = !!window.showDirectoryPicker;
+    var bloquee = SIC.Dossier.adresseBloquee(), reseauOk = !!window.showDirectoryPicker && !bloquee;
+    if (bloquee) pile.appendChild(blocAdresseReseau(bloquee));
     var zoneChoix = h('div', { class: 'pile' });
     pile.appendChild(zoneChoix);
     function choixLibres() {
       vider(zoneChoix);
       zoneChoix.appendChild(h('button', { class: 'btn' + (reseauOk ? ' primaire' : ''), disabled: !reseauOk, onclick: function () { ouvrir(SIC.Dossier.choisirReseau); } }, 'Ouvrir le dossier réseau du service…'));
-      if (!reseauOk) zoneChoix.appendChild(h('small', { text: 'L’ouverture d’un dossier réseau nécessite Edge ou Chrome à jour.' }));
+      if (!reseauOk && !bloquee) zoneChoix.appendChild(h('small', { text: 'L’ouverture d’un dossier réseau nécessite Edge ou Chrome à jour.' }));
       zoneChoix.appendChild(h('button', { class: 'btn', onclick: function () { ouvrir(SIC.Dossier.demo); } }, 'Mode démonstration (données fictives)'));
     }
     // Choix du dossier bloqué par l'établissement : seules les mêmes données s'ouvrent sans administrateur,
@@ -399,7 +417,7 @@
       }
       zoneChoix.appendChild(h('button', { class: 'btn primaire', disabled: !reseauOk, onclick: function () { ouvrir(SIC.Dossier.choisirReseau); } }, (fixe.chemin ? '2. ' : '') + 'Ouvrir le dossier des données…'));
       zoneChoix.appendChild(h('button', { class: 'btn', disabled: !reseauOk, title: 'Dossier de secours, nouvel emplacement après un déplacement : les mêmes données seulement', onclick: function () { ouvrir(SIC.ui.verrou.ouvrirMemesDonnees); } }, 'Ouvrir une autre copie de ces données…'));
-      if (!reseauOk) zoneChoix.appendChild(h('small', { text: 'L’ouverture d’un dossier réseau nécessite Edge ou Chrome à jour.' }));
+      if (!reseauOk && !bloquee) zoneChoix.appendChild(h('small', { text: 'L’ouverture d’un dossier réseau nécessite Edge ou Chrome à jour.' }));
     }
     if (!fixe) SIC.Dossier.lireVerrou().catch(function () { return null; }).then(function (v) {
       if (!v) { choixLibres(); astuce.hidden = false; return; }

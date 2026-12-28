@@ -40,7 +40,7 @@
 - **raccourci Windows** (toutes situations) : clic droit sur le bureau → *Nouveau → Raccourci*, cible `"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --app=https://intranet.etablissement.fr/tessera/`, puis *Propriétés → Changer d'icône* et choisir `icone.ico` ;
 - **stratégie de groupe** : raccourci déployé sur les postes concernés (préférence *Raccourcis*, champ *Fichier d'icône* pointant vers `\\serveur\partage\tessera\img\icone.ico`).
 
-**Sans serveur web : sur le partage réseau** — l'application est copiée dans un dossier du partage, en lecture seule pour les agents, et ouverte avec Edge ou Chrome (`index.html`). Rien n'est installé sur les postes et rien ne vient d'Internet. Les clés de sécurité ne fonctionnent pas dans ce mode. Mise en place et protection du code : § 3 bis.
+**Sans serveur web : sur le partage réseau** — l'application est copiée dans un dossier du partage, en lecture seule pour les agents, puis ouverte sur chaque poste par le raccourci que crée `installer-ce-poste.cmd` (copie de l'application sur le poste, mise à jour depuis le partage, sans administrateur). **Ne pas ouvrir `index.html` par un chemin `\\serveur\…`** : à cette adresse, Edge et Chrome refusent l'ouverture de tout dossier de données. À défaut de copie sur le poste, `index.html` peut être ouvert depuis une **lettre de lecteur réseau** (par exemple `T:\app\index.html`). Les données, elles, peuvent rester sur un chemin `\\serveur\…`. Rien ne vient d'Internet. Les clés de sécurité ne fonctionnent pas dans ce mode. Mise en place et protection du code : § 3 bis.
 
 **Travail hors réseau** (facultatif, postes désignés) : voir le document 10.
 
@@ -75,7 +75,7 @@ Pour un pilote sur le partage, application et données peuvent tenir dans **un s
 | `Tessera\gardien\` | Réglages communs du gardien (document 22, facultatif) | Agents : **lecture seule**. Administrateur : Modifier |
 
 1. Poser `installer-tessera.cmd` ([à télécharger depuis le site publié](https://tessera-sante.github.io/tessera-sante/kit/outils/installer-tessera.cmd)) **seul** dans le dossier `Tessera`, puis le lancer avec le compte de mise à jour. Il télécharge et contrôle l'application et les outils, crée `data` s'il manque et indique qui peut modifier les dossiers. **Il ne change aucun droit** : les régler ensuite avec le tableau ci-dessus.
-2. Ouvrir Tessera et initialiser les données dans `data` (§ 4).
+2. Sur un poste, lancer `installer-ce-poste.cmd` depuis ce dossier, ouvrir Tessera par le raccourci du bureau (jamais `index.html` par `\\serveur\…`, § 3) et initialiser les données dans le dossier `data` **du réseau** (§ 4).
 3. **Relancer** `installer-tessera.cmd` : le dossier des données est alors fixé (§ 3 quater), et cette copie n'a plus de mode démonstration.
 4. Relancer ce même fichier pour chaque mise à jour.
 
