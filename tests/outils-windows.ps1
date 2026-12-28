@@ -48,6 +48,37 @@ $r = Lancer $maj ($commun + '-SansConfirmation')
 Verifier ($r.Texte -match 'groupe tr.s large') 'groupe très large signalé'
 Verifier ((Get-Acl (Join-Path $reseau 'app')).Sddl -eq $avant) 'droits inchangés'
 
+# ------------------------------------------------------------------ Double-clic réel (0.176.2)
+# Le fichier .cmd posé seul dans un dossier est lancé par cmd.exe, depuis un disque puis depuis un chemin réseau (\\...), que
+# cmd.exe refuse comme dossier courant. Seule l'adresse de téléchargement est remplacée, par les outils de ce dépôt.
+$adresse = ([uri](Join-Path $depot 'kit\outils')).AbsoluteUri + '/'
+$latin = [System.Text.Encoding]::GetEncoding(28591)
+function Essayer-Cmd([string]$nom, [bool]$parReseau) {
+  $dossier = Join-Path $base ('cmd-' + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path $dossier -Force | Out-Null
+  $texte = $latin.GetString([System.IO.File]::ReadAllBytes((Join-Path $depot ('kit\outils\' + $nom))))
+  $texte = $texte -replace '(?m)^set "ADRESSE=[^"]*"', ('set "ADRESSE=' + $adresse + '"')
+  [System.IO.File]::WriteAllBytes((Join-Path $dossier $nom), $latin.GetBytes($texte))
+  $lance = $dossier
+  if ($parReseau) { $lance = '\\localhost\' + $dossier.Substring(0, 1) + '$' + $dossier.Substring(2) }
+  Push-Location -LiteralPath $lance
+  # Les messages de cmd.exe sur la sortie d'erreur ne doivent pas arrêter l'essai
+  $ErrorActionPreference = 'Continue'
+  try { $s = 'O', '', '' | & (Join-Path $lance $nom) -Source $depot 2>&1 | Out-String } finally { Pop-Location }
+  Write-Host $s
+  return [pscustomobject]@{ Dossier = $dossier; Texte = $s }
+}
+foreach ($nom in @('installer-tessera.cmd', 'mettre-a-jour-tessera.cmd')) {
+  foreach ($parReseau in @($false, $true)) {
+    $ou = $nom + $(if ($parReseau) { ' lancé depuis un chemin réseau' } else { ' lancé depuis un disque' })
+    $r = Essayer-Cmd $nom $parReseau
+    Verifier ($r.Texte -match 'Script telecharge et controle') ($ou + ' : script téléchargé et contrôlé')
+    Verifier (Test-Path (Join-Path $r.Dossier 'app\index.html')) ($ou + ' : app installé')
+    Verifier ((Test-Path (Join-Path $r.Dossier 'data')) -eq ($nom -eq 'installer-tessera.cmd')) ($ou + ' : dossier data')
+    Verifier ($r.Texte -notmatch 'is not recognized|pas reconnu') ($ou + ' : aucune commande coupée')
+  }
+}
+
 Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:echecs) { Write-Host ($script:echecs.ToString() + ' échec(s)'); exit 1 }
 Write-Host 'Tous les essais sont réussis.'

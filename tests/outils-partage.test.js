@@ -52,7 +52,14 @@ test('Outils du partage : lanceur en un double-clic (fins de ligne CRLF, vérifi
   assert.match(brut, /%~dp0mettre-a-jour-outil\.ps1"/);
   const simulation = brut.indexOf('-Simulation'), choix = brut.indexOf('choice /C ON');
   assert.ok(simulation > 0 && choix > simulation, 'la vérification doit précéder la question');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', '.gitattributes'), 'utf8'), /^\*\.cmd text eol=crlf$/m);
+});
+
+test('Outils du partage : tous les fichiers .cmd en CRLF, rangés tels quels dans le dépôt (0.176.2)', () => {
+  // « text eol=crlf » les rangeait en LF : le fichier téléchargé depuis GitHub (« Download raw file ») était inutilisable
+  assert.match(fs.readFileSync(path.join(__dirname, '..', '.gitattributes'), 'utf8'), /^\*\.cmd -text$/m);
+  const noms = fs.readdirSync(OUTILS).filter((n) => n.endsWith('.cmd'));
+  assert.ok(noms.length >= 4);
+  for (const n of noms) assert.ok(!/(^|[^\r])\n/.test(fs.readFileSync(path.join(OUTILS, n), 'utf8')), n + ' : cmd.exe exige des fins de ligne CRLF');
 });
 
 test('Outils du partage : sans paramètre, les scripts visent le dossier « app » situé à côté d’eux', () => {

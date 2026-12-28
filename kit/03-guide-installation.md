@@ -74,7 +74,7 @@ Pour un pilote sur le partage, application et données peuvent tenir dans **un s
 | `Tessera\data\` | Données chiffrées | **Modifier** pour les seuls agents du pilote |
 | `Tessera\gardien\` | Réglages communs du gardien (document 22, facultatif) | Agents : **lecture seule**. Administrateur : Modifier |
 
-1. Poser `installer-tessera.cmd` (dossier `kit/outils` du site publié) **seul** dans le dossier `Tessera`, puis le lancer avec le compte de mise à jour. Il télécharge et contrôle l'application et les outils, crée `data` s'il manque et indique qui peut modifier les dossiers. **Il ne change aucun droit** : les régler ensuite avec le tableau ci-dessus.
+1. Poser `installer-tessera.cmd` ([à télécharger depuis le site publié](https://tessera-sante.github.io/tessera-sante/kit/outils/installer-tessera.cmd)) **seul** dans le dossier `Tessera`, puis le lancer avec le compte de mise à jour. Il télécharge et contrôle l'application et les outils, crée `data` s'il manque et indique qui peut modifier les dossiers. **Il ne change aucun droit** : les régler ensuite avec le tableau ci-dessus.
 2. Ouvrir Tessera et initialiser les données dans `data` (§ 4).
 3. **Relancer** `installer-tessera.cmd` : le dossier des données est alors fixé (§ 3 quater), et cette copie n'a plus de mode démonstration.
 4. Relancer ce même fichier pour chaque mise à jour.

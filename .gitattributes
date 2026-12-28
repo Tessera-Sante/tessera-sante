@@ -1,2 +1,3 @@
-# Fichiers de commandes Windows : fins de ligne CRLF (cmd.exe les exige)
-*.cmd text eol=crlf
+# Fichiers de commandes Windows : gardés tels quels, avec leurs fins de ligne CRLF (cmd.exe les exige). Ne pas remettre
+# « text eol=crlf » : GitHub les rangerait en LF, et le bouton « Download raw file » donnerait un fichier inutilisable.
+*.cmd -text
