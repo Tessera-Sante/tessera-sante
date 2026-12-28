@@ -100,3 +100,62 @@ test('Données lues sans être exécutées ; chemin hors de la sauvegarde refus�
   const u = await L.lire({ noms: f.map((x) => x.nom), lire: async (n) => f.find((x) => x.nom === n).contenu });
   assert.equal(u[0].patients[0].documents[0].fichier, '');
 });
+
+test('Sauvegardes regroupées et mises de côté selon la copie choisie', () => {
+  const n = (h, u, lot) => '20261224-' + h + '-' + u.repeat(8) + 'c'.repeat(24) + (lot === false ? '' : '.lot') + '.tdpi';
+  const l = [n('060000', 'a'), n('061000', 'b'), n('062000', 'a'), n('120000', 'a'), n('115000', 'b'), n('030000', 'd', false), n('031000', 'e', false), 'garde.json'], g = D.sauvegardes(l);
+  assert.deepEqual(g.map((x) => x.noms.length), [2, 2, 1, 2], 'deux unités ensemble, jamais deux archives de la même unité');
+  assert.equal(g[0].copie, n('120000', 'a')); assert.ok(g.every((x, i) => !i || x.t < g[i - 1].t));
+  assert.ok(D.miseDeCote(n('120000', 'a'), g[1].copie)); assert.ok(!D.miseDeCote(g[1].copie, g[1].copie)); assert.ok(!D.miseDeCote(n('120000', 'a'), ''));
+});
+
+test('Écarts entre deux sauvegardes : patients, identité, lit, documents', async () => {
+  const t = Date.UTC(2026, 11, 24, 5), src = (l) => ({ noms: l.map((x) => x.nom), lire: async (n) => l.find((x) => x.nom === n).contenu });
+  const p = DD.patients(t), q = DD.patients(t).filter((x) => x.id !== 'P01'); q[0].lit = 'HD1-P'; q[1].naissance = '2001-01-01'; q.push(Object.assign({}, p[0], { id: 'Z', ipp: '900199', nom: 'ZULU (fictif)' }));
+  const a = await L.lire(src(DD.fichiers({ t, patients: p }))), b = await L.lire(src(DD.fichiers({ t, patients: q }).filter((x) => !/900121.*Courrier/.test(x.nom)))), e = L.ecarts(a, b);
+  assert.deepEqual([e.avant, e.apres], [4, 4]); assert.deepEqual(e.partis.map((x) => x.ipp), ['900101']); assert.deepEqual(e.arrives.map((x) => x.ipp), ['900199']);
+  assert.deepEqual(e.lits.map((x) => [x.avant, x.apres]), [['HD16-F', 'HD1-P']]); assert.deepEqual(e.identites.map((x) => x.champs), [[{ libelle: 'date de naissance', avant: '19/09/2010', apres: '01/01/2001' }]]);
+  assert.equal(e.documents.length, 1); assert.deepEqual([e.documents[0].avant, e.documents[0].apres, e.documents[0].disparus.length], [3, 2, 1]);
+  const rien = L.ecarts(a, a); assert.ok(['partis', 'arrives', 'identites', 'lits', 'documents'].every((k) => !rien[k].length));
+});
+
+test('Choix de la sauvegarde : pendant l’incident, rôle autorisé, le dernier l’emporte, import signalé', () => {
+  const E = { etat: 'accord', date: '2026-12-22', auteur: 'Direction (fictif)', dpoInforme: '2026-12-21' }, cfg = { validations: { etats: { 'secours-dpi': E, 'copie-sauvegarde-dpi': E } }, services: [{ code: 'U1', libelle: 'U1' }] };
+  const c = (j) => '202612' + j + '-070000-' + 'a'.repeat(32) + '.lot.tdpi', ev = (id, h, type, data) => ({ v: 1, id, at: '2026-12-24T' + h + ':00.000Z', by: 'ide', type, data: Object.assign({ service: 'U1', incident: 'I1', saisie: 'e1' }, data) });
+  const act = ev('e1', '08:00', 'SECOURS_ACTIVATION', { id: 'I1', motif: 'Panne du DPI', debut: '2026-12-24T08:00' }), ch = ev('e2', '08:05', 'SECOURS_CHOIX', { copie: c('22'), motif: 'fictif' }), fin = ev('e4', '09:00', 'SECOURS_ARRET', { heure: '2026-12-24T09:00' });
+  const essai = (evts, roles, d, conf) => S.controler('SECOURS_CHOIX', Object.assign({ service: 'U1', incident: 'I1', saisie: 'e1', copie: c('22') }, d), { compte: { id: 'x', roles, services: ['U1'] }, etat: S.reduire(evts), config: conf || cfg });
+  essai([act], ['IDE']); essai([act], ['CADRE']); essai([act], ['ADMIN']); essai([act, ch], ['IDE'], { copie: '' }); essai([act, ch], ['IDE'], { copie: c('23') });
+  assert.throws(() => essai([act], ['MEDECIN']), /rôle/); assert.throws(() => essai([act], ['AS']), /rôle/);
+  essai([act], ['MEDECIN'], {}, Object.assign({}, cfg, { roles: { MEDECIN: { accesModules: { secours: ['secours.choisir'] } } } }));
+  assert.throws(() => essai([], ['IDE']), /introuvable/); assert.throws(() => essai([act, fin], ['IDE']), /arrêté/); assert.throws(() => essai([act, ch], ['IDE']), /déjà/);
+  assert.throws(() => essai([act], ['IDE'], { copie: '' }), /déjà/); assert.throws(() => essai([act], ['IDE'], { copie: '../coffre.json' }), /inconnue/);
+  assert.throws(() => essai([act], ['IDE'], {}, Object.assign({}, cfg, { validations: { etats: { 'secours-dpi': E } } })), /désactivée/);
+  let st = S.reduire([act, ch, ev('e3', '08:10', 'SECOURS_SAUVEGARDE', { copie: c('24'), forme: 'import' })]); assert.equal(S.enCours(st, 'U1').copie.copie, c('22')); assert.equal(st.importsDpi[0].copie, c('24'));
+  st = S.reduire([act, ch, ev('e3', '08:10', 'SECOURS_CHOIX', { copie: '' })]); assert.equal(S.enCours(st, 'U1').copie, null); assert.equal(S.enCours(st, 'U1').choix.length, 2);
+});
+
+class Fichier {
+  constructor(name) { this.name = name; this.kind = 'file'; this.data = new Uint8Array(); }
+  async getFile() { const d = this.data; return { size: d.length, lastModified: 0, arrayBuffer: async () => d.slice().buffer }; }
+  async createWritable() { let t; return { write: async (o) => { t = new Uint8Array(o); }, close: async () => { this.data = t; } }; }
+}
+class Repertoire {
+  constructor(name) { this.name = name; this.kind = 'directory'; this.e = new Map(); }
+  async getDirectoryHandle(n, o) { return this.obtenir(n, o, Repertoire); }
+  async getFileHandle(n, o) { return this.obtenir(n, o, Fichier); }
+  obtenir(n, o, Type) { if (!this.e.has(n)) { if (!(o && o.create)) throw Object.assign(new Error('introuvable'), { name: 'NotFoundError' }); this.e.set(n, new Type(n)); } return this.e.get(n); }
+  async *values() { for (const v of [...this.e.values()]) yield v; }
+  async removeEntry(n) { if (!this.e.delete(n)) throw Object.assign(new Error('introuvable'), { name: 'NotFoundError' }); }
+}
+
+test('Incident en cours : anciennes copies gardées dans les autres dossiers, puis retirées', async () => {
+  SIC.sauvegardeDpi = D; require('../app/js/store.js');
+  const ici = new SIC.Dossier(new Repertoire('ici'), 'reseau'), la = new SIC.Dossier(new Repertoire('la'), 'reseau'), o = new Uint8Array([1]);
+  const n = (j) => new Date(Date.now() - j * 864e5).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-') + '-' + 'a'.repeat(32) + '.tdpi';
+  const recente = n(0), vieille = n(12); await ici.ecrireSauvegardeDpi('U1', recente, o); await la.ecrireSauvegardeDpi('U1', vieille, o);
+  assert.equal(await ici.suspensionSauvegardeDpi('U1'), ''); assert.equal(await ici.suspensionSauvegardeDpi('U2'), '');
+  await ici.suspendreSauvegardeDpi('U1', 'I1'); assert.equal(await ici.suspensionSauvegardeDpi('U1'), 'I1'); assert.deepEqual(await ici.nomsSauvegardeDpi('U1'), [recente], 'repère jamais pris pour une copie');
+  await ici.porterSauvegardesDpi(la, null); assert.deepEqual((await la.nomsSauvegardeDpi('U1')).sort(), [vieille, recente].sort());
+  await ici.suspendreSauvegardeDpi('U1', ''); await ici.suspendreSauvegardeDpi('U1', ''); await ici.porterSauvegardesDpi(la, null);
+  assert.deepEqual(await la.nomsSauvegardeDpi('U1'), [recente]);
+});

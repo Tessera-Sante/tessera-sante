@@ -608,7 +608,7 @@ function Faire-Dpi($communs) {
   if (-not $communs.dpiActif) { return (Resultat 6 'Copie de la sauvegarde du DPI non activée dans les réglages communs.') }
   if (-not $communs.dpiSources.Count) { return (Resultat 6 'Ce poste ne reçoit pas de sauvegarde du DPI, d''après les réglages communs.') }
   $data = Dossier-Donnees; if (-not (Test-Path -LiteralPath (Join-Path $data 'coffre.json'))) { return (Resultat 1 'Dossier principal injoignable : nouvel essai au retour du réseau.') }
-  $ano = @(); $faites = 0; $presentes = 0; $attente = 0; $refusees = 0; $recente = $null; $retirees = 0; $lots = 0; $arrivent = 0
+  $ano = @(); $faites = 0; $presentes = 0; $attente = 0; $refusees = 0; $recente = $null; $retirees = 0; $lots = 0; $arrivent = 0; $suspendus = 0
   # Empreintes déjà calculées par cette session, pour ne relire que les fichiers nouveaux ou changés
   $f_vus = Join-Path $DOSSIER 'dpi-vus.json'; $vus = @{}; $ancien = Lire-Json $f_vus; if ($ancien) { foreach ($x in $ancien.PSObject.Properties) { $vus[$x.Name] = [string]$x.Value } }
   $gardes = @{}; $racineDpi = Join-Path $data 'sauvegarde-dpi'
@@ -657,8 +657,10 @@ function Faire-Dpi($communs) {
       # Archives : la plus récente présente fait référence, à l'heure près
       $plusRecente = [datetime]::MinValue; if (-not [datetime]::TryParseExact((@($noms) | Sort-Object | Select-Object -Last 1).Substring(0, 15), 'yyyyMMdd-HHmmss', [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$plusRecente) -or $plusRecente -gt (Get-Date).ToUniversalTime()) { $plusRecente = $repere }
       $trop = @(Lots-EnTrop @((New-Object System.IO.DirectoryInfo $cible).GetFiles() | ForEach-Object { $_.Name }) $plusRecente)
+      # Incident en cours dans le service (repère déposé par Tessera, 90 jours au plus) : aucune ancienne copie retirée
+      $suspendu = New-Object System.IO.FileInfo (Join-Path $cible 'incident.json'); $suspendu = $suspendu.Exists -and $suspendu.LastWriteTimeUtc -gt (Get-Date).ToUniversalTime().AddDays(-90); if ($suspendu) { $suspendus++ }
       foreach ($f in (New-Object System.IO.DirectoryInfo $cible).GetFiles()) {
-        if (($f.Name -match $DPI_NOM -and -not $noms.Contains($f.Name) -and ([string]::CompareOrdinal($f.Name.Substring(0, 8), $limite) -lt 0 -or $trop -contains $f.Name)) -or ($f.Name -like '*.crswap' -and $f.LastWriteTimeUtc -lt (Get-Date).ToUniversalTime().AddDays(-1))) { try { [System.IO.File]::Delete($f.FullName); if ($f.Name -like '*.tdpi') { $retirees++ } } catch { } }
+        if ((-not $suspendu -and $f.Name -match $DPI_NOM -and -not $noms.Contains($f.Name) -and ([string]::CompareOrdinal($f.Name.Substring(0, 8), $limite) -lt 0 -or $trop -contains $f.Name)) -or ($f.Name -like '*.crswap' -and $f.LastWriteTimeUtc -lt (Get-Date).ToUniversalTime().AddDays(-1))) { try { [System.IO.File]::Delete($f.FullName); if ($f.Name -like '*.tdpi') { $retirees++ } } catch { } }
       }
     }
   }
@@ -669,6 +671,7 @@ function Faire-Dpi($communs) {
   if ($recente) { $t += ' Sauvegarde du DPI la plus récente : ' + $recente.ToLocalTime().ToString('dd/MM à HH:mm') + '.' }
   if ($attente) { $t += ' ' + $attente + ' fichier(s) en cours d''écriture : au prochain passage.' }
   if ($arrivent) { $t += ' ' + $arrivent + ' sauvegarde(s) en cours d''arrivée : au prochain passage.' }
+  if ($suspendus) { $t += ' Incident en cours : aucune ancienne copie retirée.' }
   if ($retirees) { $t += ' ' + $retirees + ' ancienne(s) copie(s) retirée(s).' }
   if ($ano.Count) { return (Resultat 3 (($ano -join ' ') + ' ' + $t) $ano) }
   return (Resultat 0 $t)

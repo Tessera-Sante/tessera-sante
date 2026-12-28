@@ -15,7 +15,7 @@
   function libFiche(f) { return (f.nom || '?') + ' ' + (f.prenom || '') + (f.naissance ? ' (né(e) le ' + jj(f.naissance) + ')' : '') + (f.ipp ? ' — IPP ' + f.ipp : ''); }
 
   function ouvrir() {
-    var lignes = null, modele = null, analyse = null, sauvegarde = null;
+    var lignes = null, modele = null, analyse = null, sauvegarde = null, origine = null;
     var cfg = U.config(), memorises = (cfg.importPatients && cfg.importPatients.modeles) || {};
     var fichier = h('input', { type: 'file', accept: '.csv,.txt,.xlsx,.xlsm' });
     var svDefaut = h('select', {}, U.services().map(function (s) { return h('option', { value: s.code, text: s.libelle, selected: s.code === U.App.service }); }));
@@ -51,6 +51,7 @@
     }
     /** `ouvrirSource` rend la source (lecture-dpi.js) ; `service` : service de la copie, proposé pour son unité. */
     async function lireSauvegarde(ouvrirSource, service) {
+      origine = null;
       U.vider(zoneColonnes).appendChild(h('p', { class: 'muted', role: 'status', text: 'Lecture de la sauvegarde…' })); U.vider(zoneApercu); analyse = null; lignes = null; fichier.value = '';
       try {
         var x = await ouvrirSource(); sauvegarde = IP.depuisSauvegarde(await SIC.lectureDpi.lire(x)); lignes = sauvegarde.lignes; modele = modeleSauvegarde();
@@ -177,7 +178,7 @@
     var copies = U.sauvegardeDpi ? U.sauvegardeDpi.services() : [];
     var sources = h('fieldset', { class: 'pile' }, h('legend', { text: 'Depuis la sauvegarde du DPI' }), h('small', { class: 'muted', text: 'Choisissez le dossier de l’unité, ou celui qui contient toutes les unités. Seule la liste des patients est lue ; une sauvegarde incomplète est refusée.' }),
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: choisirDossier }, 'Dossier de la sauvegarde…'),
-        copies.map(function (sv) { return h('button', { class: 'btn', type: 'button', onclick: function () { lireSauvegarde(async function () { return SIC.lectureDpi.depuisArchive((await U.sauvegardeDpi.derniereCopie(sv)).octets); }, sv); } }, 'Dernière copie chiffrée (' + U.libService(sv) + ')'); }),
+        copies.map(function (sv) { return h('button', { class: 'btn', type: 'button', onclick: function () { lireSauvegarde(async function () { var c = await U.sauvegardeDpi.derniereCopie(sv); origine = { service: sv, copie: c.copie }; return SIC.lectureDpi.depuisArchive(c.octets); }, sv); } }, (U.sauvegardeDpi.choisie(sv) ? 'Copie choisie pendant l’incident (' : 'Dernière copie chiffrée (') + U.libService(sv) + ')'); }),
         U.App.dossier && U.App.dossier.mode === 'demo' && SIC.demoDpi ? h('button', { class: 'btn', type: 'button', onclick: function () { lireSauvegarde(async function () { return fictive(); }); } }, 'Sauvegarde fictive') : null), dossierSimple);
     U.modale('Importer la liste des patients (DPI)', h('div', { class: 'pile' },
       h('p', { class: 'muted', text: 'Liste des patients venant du dossier patient informatisé (DPI) : un export (CSV ou Excel), ou la sauvegarde reçue par le service. Elle est lue sur ce poste et n’est jamais recopiée sur le partage. Rien n’est enregistré avant « Importer ».' }),
@@ -192,6 +193,8 @@
         if (!r.evenements.length && !memoriser.checked) throw new Error('Rien à importer.' + att);
         if (r.evenements.length && !await SIC.ui.confirmer('Enregistrer : ' + r.resume.creees + ' nouvelle(s) fiche(s), ' + r.resume.modifiees + ' fiche(s) mise(s) à jour, ' + r.resume.sejours + ' séjour(s), ' + r.resume.sorties + ' sortie(s) ?' + att + '\n\nL’import est annulable depuis le journal.')) return false;
         if (r.evenements.length) await U.App.session.enregistrerLot(r.evenements, { libelle: sauvegarde ? 'Import des patients depuis la sauvegarde du DPI' : 'Import de la liste des patients (DPI)' });
+        // Sauvegarde d'origine gardée au journal, pour signaler l'import si elle est ensuite mise de côté (0.177.0)
+        if (r.evenements.length && sauvegarde && origine) { try { await U.sauvegardeDpi.noterImport(origine.service, origine.copie); } catch (e) { SIC.ui.alerte('Import fait, mais la sauvegarde utilisée n’est pas inscrite au journal : ' + (e.message || e)); } }
         if (memoriser.checked) {
           var modeles = JSON.parse(JSON.stringify(memorises));
           // Sauvegarde : les colonnes mémorisées pour l'export CSV ou Excel sont gardées

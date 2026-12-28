@@ -291,6 +291,8 @@ if ((Test-Path -LiteralPath $dpiPrincipal) -and (Test-Path -LiteralPath $dpiSeco
   $motifDpi = '^\d{8}-\d{6}-[0-9a-f]{32}(\.lot)?\.tdpi$'; $demain = (Get-Date).ToUniversalTime().AddDays(1).ToString('yyyyMMdd-HHmmss'); $n = 0
   foreach ($d in Get-ChildItem -LiteralPath $dpiSecours -Directory) {
     $source = Join-Path $dpiPrincipal $d.Name; if (-not (Test-Path -LiteralPath $source)) { continue }
+    # Incident en cours dans le service (repère déposé par Tessera, 90 jours au plus) : aucune ancienne copie retirée
+    $x = New-Object System.IO.FileInfo (Join-Path $source 'incident.json'); $suspendu = $x.Exists -and $x.LastWriteTimeUtc -gt (Get-Date).ToUniversalTime().AddDays(-90)
     $ici = @([System.IO.Directory]::GetFiles($source, '*.tdpi') | ForEach-Object { [System.IO.Path]::GetFileName($_) } | Where-Object { $_ -match $motifDpi -and [string]::CompareOrdinal($_.Substring(0, 15), $demain) -le 0 } | Sort-Object)
     if (-not $ici.Count) { continue }
     $presentes = New-Object 'System.Collections.Generic.HashSet[string]'; foreach ($x in $ici) { [void]$presentes.Add($x) }
@@ -302,7 +304,7 @@ if ((Test-Path -LiteralPath $dpiPrincipal) -and (Test-Path -LiteralPath $dpiSeco
     foreach ($f in [System.IO.Directory]::GetFiles($d.FullName, '*.tdpi')) {
       $x = [System.IO.Path]::GetFileName($f); if ($x -notmatch $motifDpi) { continue }
       $trop = $x -like '*.lot.tdpi' -and [string]::CompareOrdinal($x.Substring(0, 15), $entieres) -lt 0 -and $der[$x.Substring(0, 8) + $x.Substring(16, 8)] -ne $x
-      if ($(if ($horsTri) { $presentes.Contains($x) } else { -not $presentes.Contains($x) -and ($trop -or [string]::CompareOrdinal($x.Substring(0, 15), $limite) -lt 0) })) { try { [System.IO.File]::Delete($f); $n++ } catch { Ecrire-Journal ('Copie de la sauvegarde du DPI non retirée : ' + $x) } }
+      if ($(if ($horsTri) { $presentes.Contains($x) } else { -not $suspendu -and -not $presentes.Contains($x) -and ($trop -or [string]::CompareOrdinal($x.Substring(0, 15), $limite) -lt 0) })) { try { [System.IO.File]::Delete($f); $n++ } catch { Ecrire-Journal ('Copie de la sauvegarde du DPI non retirée : ' + $x) } }
     }
   }
   if ($n) { Ecrire-Journal ($n.ToString() + ' ancienne(s) copie(s) de la sauvegarde du DPI retirée(s)') }

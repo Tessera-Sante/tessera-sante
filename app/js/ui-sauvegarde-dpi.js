@@ -5,6 +5,8 @@
  * faite par le gardien du poste qui reçoit la sauvegarde. Un document est déchiffré en mémoire, au moment de l'ouvrir.
  * Sauvegarde entière en une archive (0.171.0) : liste des patients de l'unité, puis leurs documents. Alerte au cadre et à
  * l'administrateur quand aucune nouvelle sauvegarde n'arrive.
+ * Choix de la sauvegarde à lire (0.177.0) : à l'activation du mode secours, puis à tout moment de l'incident ; les suivantes
+ * sont mises de côté. Comparaison de deux sauvegardes : Tessera montre les écarts, l'agent conclut.
  */
 (function () {
   'use strict';
@@ -32,8 +34,120 @@
       }
       l.push(x);
     }
-    return D.grouper(l);
+    return l;
   }
+  // ------------------------------------------------------------ Sauvegarde choisie pendant l'incident (0.177.0)
+  function etatSecours() { return s().etatModule(D.CLE) || S.reduire([]); }
+  function incident(sv) { return S.enCours(etatSecours(), sv); }
+  /** Choix en vigueur dans un service : { copie, motif, le, par, nom }, ou null (la plus récente). */
+  function choisie(sv) { var i = incident(sv); return i && i.copie; }
+  function deCote(sv, nom) { var c = choisie(sv); return !!c && D.miseDeCote(nom, c.copie); }
+  function auteur(x) { return x.nom || s().nomAuteur(x.par); }
+  function dateCopie(nom) { return U.date(D.dateNom(nom)); }
+  function peutChoisir(sv) { return !!s() && !s().formation && !s().apercu && active() && s().detientCle(D.CLE) && S.droits.peut(U.prescriptions.rolesDans(sv), 'SECOURS_CHOIX', cfg()); }
+  var INTACTE = 'Tessera vérifie qu’une copie n’a pas changé depuis sa réception. Il ne peut pas savoir si les données étaient justes en arrivant du DPI.';
+  /** Sauvegardes d'un service, avec ce que leurs copies déclarent : [{ copie, t, noms, copies }]. */
+  async function listeSauvegardes(sv) {
+    var l = await documents(sv), par = {}; l.forEach(function (x) { par[x.fichier] = x; });
+    return D.sauvegardes(l.map(function (x) { return x.fichier; })).map(function (g) { g.copies = g.noms.map(function (n) { return par[n]; }); return g; });
+  }
+  function lots(g) { return g.copies.filter(function (x) { return !x.illisible && D.estLot(x.fichier); }); }
+  function resume(g) {
+    var l = lots(g), n = g.copies.length - l.length, abimees = g.copies.filter(function (x) { return x.illisible; }).length, r = [];
+    if (l.length) r.push(l.reduce(function (m, x) { return m + x.patients; }, 0) + ' patient(s), ' + l.reduce(function (m, x) { return m + x.fichiers; }, 0) + ' fichier(s)');
+    if (n - abimees > 0) r.push(n - abimees + ' document(s)');
+    if (abimees) r.push(abimees + ' copie(s) illisible(s)');
+    return U.date(g.t) + ' : ' + r.join(', ');
+  }
+  /** Champs du choix : { el, lire() } ; lire() rend { copie, motif }, `copie` vide pour la plus récente. `actuelle` : copie en vigueur. */
+  function champsChoix(l, actuelle) {
+    // Copie choisie retirée ou absente de ce poste : la sauvegarde qui la précède est celle qui se lit
+    var ici = actuelle ? l.filter(function (g) { return !D.miseDeCote(g.copie, actuelle); })[0] : l[0];
+    var sel = h('select', { onchange: maj, 'data-dpi-choix': '' }, l.map(function (g, n) { return h('option', { value: n ? g.copie : '', text: resume(g) + (n ? '' : ' (la plus récente)'), selected: g === ici, disabled: n > 0 && g.copies.every(function (x) { return x.illisible; }) }); }));
+    var motif = h('select', { onchange: maj }, [h('option', { value: '', text: 'Non précisé' })].concat(S.MOTIFS_COPIE.map(function (m) { return h('option', { value: m, text: m }); }), [h('option', { value: 'autre', text: 'Autre' })]));
+    var prec = h('input', { type: 'text', maxlength: 200 }), lPrec = h('label', {}, 'Préciser', prec), lMotif = h('label', {}, 'Pourquoi une sauvegarde plus ancienne (facultatif)', motif);
+    var effet = h('p', { class: 'se-etat se-ambre', 'aria-live': 'polite' });
+    function maj() {
+      lMotif.hidden = effet.hidden = !sel.value; lPrec.hidden = !sel.value || motif.value !== 'autre';
+      effet.textContent = sel.value ? 'Tout le service lira la sauvegarde du ' + dateCopie(sel.value) + '. Les plus récentes sont mises de côté, pas supprimées. Ce qui a été prescrit, donné ou noté dans le DPI après cette date n’y figure pas.' : '';
+    }
+    maj();
+    return { el: h('div', { class: 'pile' }, h('label', {}, 'Sauvegarde du DPI à lire', sel), lMotif, lPrec, effet, h('small', { class: 'muted', text: 'En cas d’attaque du serveur du DPI, les dernières sauvegardes ont pu être falsifiées avant d’arriver ici : choisissez-en une d’avant l’attaque. ' + INTACTE })),
+      lire: function () { return { copie: sel.value, motif: sel.value ? (motif.value === 'autre' ? prec.value.trim() : motif.value) : '' }; } };
+  }
+  /** Choix proposé dans la fenêtre d'activation : { el, lire() }, ou null (fonction désactivée, rôle, moins de deux sauvegardes). */
+  async function choixActivation(sv) {
+    if (!sv || !peutChoisir(sv) || !s().dossier.nomsSauvegardeDpi) return null;
+    var l = await listeSauvegardes(sv);
+    return l.length > 1 ? champsChoix(l, '') : null;
+  }
+  async function enregistrerChoix(sv, v) {
+    var i = incident(sv); if (!i) throw new Error('Le mode secours n’est pas activé dans ce service.');
+    await s().enregistrer('SECOURS_CHOIX', { incident: i.id, saisie: i.saisie, service: sv, copie: v.copie, motif: v.motif, nom: ((s().compteEffectif() || {}).nom || '').slice(0, 80) });
+  }
+  async function dialogueChoisir(sv) {
+    var l; try { l = await listeSauvegardes(sv); } catch (e) { U.alerte(e.message || String(e)); return; }
+    var c = choisie(sv), f = champsChoix(l, c ? c.copie : '');
+    return U.modale('Choisir la sauvegarde du DPI : ' + U.libService(sv), h('div', { class: 'pile' }, f.el), [{ texte: 'Annuler' }, { texte: 'Lire cette sauvegarde', classe: 'primaire', action: async function () {
+      await enregistrerChoix(sv, f.lire()); U.toast('Sauvegarde à lire enregistrée pour tout le service.'); U.rendreContenu();
+    } }], { large: true });
+  }
+  /** Imports de patients faits depuis une sauvegarde maintenant mise de côté : signalés, jamais annulés d'office. */
+  function avisImports(sv) {
+    var l = (etatSecours().importsDpi || []).filter(function (x) { return x.service === sv && deCote(sv, x.copie); });
+    return l.length ? h('div', { class: 'se-etat se-rouge', role: 'alert', 'data-dpi-imports': '' }, h('p', { text: 'Des patients ont été importés depuis une sauvegarde mise de côté. Tessera ne l’annule pas de lui-même : relisez ces fiches, ou annulez l’import depuis le journal.' }), h('ul', {}, l.map(function (x) { return h('li', { text: 'Import du ' + lib(x.le) + ' par ' + auteur(x) + ', sauvegarde du ' + dateCopie(x.copie) }); }))) : null;
+  }
+  async function noterImport(sv, copie) { await tracer(sv, { fichier: copie }, 'import'); }
+
+  // ------------------------------------------------------------ Comparer deux sauvegardes
+  async function lireUnites(sv, g) {
+    var r = [], l = lots(g);
+    for (var i = 0; i < l.length; i++) { var o = await lireCopie(sv, l[i]); await tracer(sv, l[i], 'lu'); r = r.concat(await SIC.lectureDpi.lire(SIC.lectureDpi.depuisArchive(o.octets))); }
+    return r;
+  }
+  function tableauEcarts(e) {
+    function p(x) { return (x.lit ? x.lit + ' · ' : '') + x.nomComplet; }
+    function groupe(titre, l, dire) { return h('details', { open: l.length > 0 && l.length <= 15 }, h('summary', { text: titre + ' : ' + l.length }), l.length ? h('ul', {}, l.map(function (x) { return h('li', { text: dire(x) }); })) : null); }
+    return h('div', { class: 'pile', 'data-dpi-ecarts': '' }, h('p', { text: e.avant + ' patient(s) dans l’ancienne, ' + e.apres + ' dans la récente.' }),
+      groupe('Identité différente pour un même séjour', e.identites, function (x) { return p(x.patient) + ' : ' + x.champs.map(function (c) { return c.libelle + ' « ' + (c.avant || 'vide') + ' » puis « ' + (c.apres || 'vide') + ' »'; }).join(', '); }),
+      groupe('Patients absents de la récente', e.partis, p), groupe('Patients nouveaux dans la récente', e.arrives, p),
+      groupe('Lit différent', e.lits, function (x) { return x.patient.nomComplet + ' : ' + (x.avant || 'sans lit') + ' puis ' + (x.apres || 'sans lit'); }),
+      groupe('Documents en plus ou en moins', e.documents, function (x) { return p(x.patient) + ' : ' + x.avant + ' document(s) puis ' + x.apres + (x.disparus.length ? ' ; absents de la récente : ' + x.disparus.slice(0, 10).join(', ') + (x.disparus.length > 10 ? '…' : '') : ''); }),
+      h('p', { class: 'se-etat se-ambre', text: 'Un écart peut être normal : sortie, entrée, changement de lit, document ajouté. L’absence d’écart ne prouve rien non plus : le contenu des documents (traitements, doses, allergies) n’est pas comparé. Ouvrez-les et vérifiez auprès du patient, du médecin ou de la pharmacie.' }));
+  }
+  async function dialogueComparer(sv) {
+    var l; try { l = (await listeSauvegardes(sv)).filter(function (g) { return lots(g).length; }); } catch (e) { U.alerte(e.message || String(e)); return; }
+    if (l.length < 2) { U.alerte('Il faut au moins deux sauvegardes entières pour comparer.'); return; }
+    var c = choisie(sv), lue = Math.max(0, c ? l.findIndex(function (g) { return !D.miseDeCote(g.copie, c.copie); }) : 0), zone = h('div', { class: 'pile', 'aria-live': 'polite' });
+    function choix(n) { return h('select', {}, l.map(function (g, i) { return h('option', { value: i, text: resume(g), selected: i === n }); })); }
+    var a = choix(lue ? lue : 1), b = choix(0), bt = h('button', { class: 'btn primaire', type: 'button', onclick: async function () {
+      var i = +a.value, j = +b.value; U.vider(zone);
+      if (i === j) { zone.appendChild(h('p', { class: 'texte-bad', role: 'alert', text: 'Choisissez deux sauvegardes différentes.' })); return; }
+      zone.appendChild(h('p', { class: 'muted', text: 'Lecture des deux sauvegardes…' })); bt.disabled = true;
+      try { var e = SIC.lectureDpi.ecarts(await lireUnites(sv, l[Math.max(i, j)]), await lireUnites(sv, l[Math.min(i, j)])); U.vider(zone).appendChild(tableauEcarts(e)); }
+      catch (x) { U.vider(zone).appendChild(h('p', { class: 'texte-bad', role: 'alert', text: x.message || String(x) })); }
+      bt.disabled = false;
+    } }, 'Comparer');
+    return U.modale('Comparer deux sauvegardes du DPI : ' + U.libService(sv), h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Pour repérer ce qui a changé d’une sauvegarde à l’autre. Les deux lectures sont inscrites au journal, avec votre nom.' }), h('div', { class: 'grille-2' }, h('label', {}, 'Première sauvegarde', a), h('label', {}, 'Seconde sauvegarde', b)), h('div', { class: 'actions gauche' }, bt), zone), [{ texte: 'Fermer' }], { large: true });
+  }
+
+  // ------------------------------------------------------------ Anciennes copies gardées tant que l'incident dure
+  var garde = { t: 0, session: null };
+  /** Pose ou retire le repère lu par le gardien et par robocopy ; au plus toutes les 10 minutes, sauf `force`. Sans effet sur l'écran. */
+  async function tenirGarde(force) {
+    var x = s(); if (!x || !x.etat || x.formation || x.apercu || !active() || !U.secours.actif() || !x.detientCle(D.CLE) || !x.dossier || !x.dossier.suspendreSauvegardeDpi) return;
+    if (!force && garde.session === x && Date.now() - garde.t < 6e5) return;
+    garde = { t: Date.now(), session: x };
+    var l = U.secours.mesServices();
+    for (var n = 0; n < l.length; n++) {
+      try {
+        var rang = D.rangement(l[n]), st = etatSecours(), i = S.enCours(st, l[n]), pose = await x.dossier.suspensionSauvegardeDpi(rang);
+        if (i) { if (pose !== i.id && (await x.dossier.nomsSauvegardeDpi(rang)).length) await x.dossier.suspendreSauvegardeDpi(rang, i.id); }
+        else if (pose) { var fini = st.incidents[st.alias[pose] || pose]; if (fini && fini.arret) await x.dossier.suspendreSauvegardeDpi(rang, ''); }   // incident inconnu ici : saisies pas encore reçues, repère laissé
+      } catch (e) { console.error(e); }
+    }
+  }
+
   function montrerTexte(nom, o) { return U.modale(nom, h('pre', { class: 'dpi-document', tabindex: '0', text: D.texte(o) }), [{ texte: 'Fermer' }], { large: true }); }
   /** Lit une copie entière ; ouverture inscrite au journal avant tout affichage : sans trace, pas de lecture. */
   async function lireCopie(sv, x) {
@@ -41,11 +155,11 @@
     if (!o) throw new Error('Copie introuvable : elle a peut-être été remplacée par une plus récente. Rouvrez la liste.');
     return s().ouvrirSauvegardeDpi(o, sv);
   }
-  /** Dernière sauvegarde entière copiée pour un service, ouverture inscrite au journal : { octets, modifie } (import des patients). */
+  /** Sauvegarde entière à lire pour un service (la choisie, sinon la dernière), ouverture inscrite au journal : { octets, modifie, copie } (import des patients). */
   async function derniereCopie(sv) {
-    var n = (await s().dossier.nomsSauvegardeDpi(D.rangement(sv))).filter(D.estLot).sort(function (a, b) { return D.dateNom(a) - D.dateNom(b); }).pop();
+    var n = (await s().dossier.nomsSauvegardeDpi(D.rangement(sv))).filter(function (x) { return D.estLot(x) && !deCote(sv, x); }).sort(function (a, b) { return D.dateNom(a) - D.dateNom(b); }).pop();
     if (!n) throw new Error('Aucune copie entière de la sauvegarde du DPI pour ce service.');
-    var r = await lireCopie(sv, { fichier: n }); await tracer(sv, { fichier: n }, 'lu');
+    var r = await lireCopie(sv, { fichier: n }); await tracer(sv, { fichier: n }, 'lu'); r.copie = n;
     return r;
   }
   async function tracer(sv, x, forme, iep) {
@@ -71,6 +185,7 @@
     } catch (e) { if (w) w.close(); U.alerte(e.message || String(e)); }
   }
   async function ouvrir(sv, x) {
+    if (deCote(sv, x.fichier) && !await U.confirmer('Cette sauvegarde a été mise de côté par ' + auteur(choisie(sv)) + (choisie(sv).motif ? ' (' + choisie(sv).motif + ')' : '') + '. Ne vous en servez pas pour soigner. L’ouvrir pour vérification ?')) return;
     if (D.estLot(x.fichier)) return ouvrirLot(sv, x);
     return montrer(x.nom, async function (forme) { var r = await lireCopie(sv, x); await tracer(sv, x, forme); return r; });
   }
@@ -78,7 +193,7 @@
   // ------------------------------------------------------------ Sauvegarde entière : patients, puis documents
   async function ouvrirLot(sv, x) {
     var zone = h('div', { class: 'pile', 'aria-live': 'polite', 'data-dpi-lot': '' }, h('p', { class: 'muted', text: 'Ouverture de la sauvegarde…' })), source, unites, traces = {};
-    U.modale('Sauvegarde du DPI du ' + lib(x.modifie), zone, [{ texte: 'Fermer' }], { large: true });
+    U.modale('Sauvegarde du DPI du ' + lib(x.modifie), deCote(sv, x.fichier) ? h('div', { class: 'pile' }, h('p', { class: 'se-etat se-rouge', text: 'Sauvegarde mise de côté : à ouvrir pour vérification seulement.' }), zone) : zone, [{ texte: 'Fermer' }], { large: true });
     function retour(texte, faire) { return h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: faire }, texte)); }
     function libPatient(p) { return (p.nom || p.nomComplet) + ' ' + p.prenom; }
     function liste() {
@@ -141,18 +256,23 @@
   function bouton(sv, x, petit) { return h('button', { class: 'btn petit' + (petit ? '' : ' primaire'), type: 'button', disabled: !!s().apercu, 'aria-label': 'Ouvrir ' + x.nom + ', sauvegarde du ' + lib(x.modifie), onclick: function () { ouvrir(sv, x); } }, 'Ouvrir'); }
   function ligne(sv, x) {
     if (x.illisible) return h('li', { class: 'se-ligne', 'data-dpi': 'illisible' }, h('div', { class: 'se-corps' }, h('b', { text: 'Copie illisible' }), h('small', { class: 'muted', text: 'Sauvegarde du ' + lib(new Date(x.t).toISOString()) + ' : fichier abîmé ou modifié, ou clé pas encore remise.' })));
-    return h('li', { class: 'se-ligne', 'data-dpi': D.estLot(x.fichier) ? 'lot' : 'document' }, h('div', { class: 'se-corps' }, h('b', { text: D.estLot(x.fichier) ? 'Dossiers des patients (' + x.nom.replace(/\.zip$/, '') + ')' : x.nom }), h('small', { class: 'muted', text: 'Sauvegarde du ' + lib(x.modifie) + ', copiée par le poste ' + (x.poste || 'inconnu') + (x.fichiers ? ' : ' + x.patients + ' patient(s), ' + x.fichiers + ' fichier(s)' : '') }),
+    return h('li', { class: 'se-ligne', 'data-dpi': D.estLot(x.fichier) ? 'lot' : 'document' }, h('div', { class: 'se-corps' }, h('b', { text: D.estLot(x.fichier) ? 'Dossiers des patients (' + x.nom.replace(/\.zip$/, '') + ')' : x.nom }), h('small', { class: 'muted', text: 'Sauvegarde du ' + lib(x.modifie) + ', copiée ' + (x.fait ? 'le ' + lib(x.fait) + ' ' : '') + 'par le poste ' + (x.poste || 'inconnu') + (x.fichiers ? ' : ' + x.patients + ' patient(s), ' + x.fichiers + ' fichier(s)' : '') }),
       x.versions.length ? h('details', {}, h('summary', { text: x.versions.length + (x.versions.length > 1 ? ' versions précédentes' : ' version précédente') }), h('ul', { class: 'se-detail' }, x.versions.map(function (v) { return h('li', { class: 'en-ligne' }, h('span', { text: lib(v.modifie) }), bouton(sv, v, true)); }))) : null), bouton(sv, x));
   }
   function bloc(sv) {
     var zone = h('div', { class: 'pile', 'aria-live': 'polite' }, h('p', { class: 'muted', text: 'Lecture de la liste…' })), chercher = h('input', { type: 'search', placeholder: 'Chercher un document', 'aria-label': 'Chercher un document' });
-    documents(sv).then(function (l) {
+    documents(sv).then(function (tout) {
+      var ecartees = D.grouper(tout.filter(function (x) { return deCote(sv, x.fichier); })), l = D.grouper(tout.filter(function (x) { return !deCote(sv, x.fichier); })), c = choisie(sv);
       var recent = l.reduce(function (t, x) { return x.illisible ? t : Math.max(t, x.t); }, 0);
       U.vider(zone);
+      if (c) zone.appendChild(h('div', { class: 'se-etat se-rouge', 'data-dpi-choisie': '' }, h('p', { text: 'Sauvegarde choisie par ' + auteur(c) + ' le ' + lib(c.le) + (c.motif ? ', motif : ' + c.motif : '') + '. Les plus récentes sont mises de côté.' + (tout.some(function (x) { return x.fichier === c.copie; }) ? '' : ' La copie choisie (' + dateCopie(c.copie) + ') n’est pas dans ce dossier : celle d’avant est montrée.') })));
+      var imports = avisImports(sv), deux = D.sauvegardes(tout.map(function (x) { return x.fichier; })).length > 1; if (imports) zone.appendChild(imports);
+      if (deux) zone.appendChild(h('div', { class: 'actions gauche' }, incident(sv) && peutChoisir(sv) ? h('button', { class: 'btn', type: 'button', onclick: function () { dialogueChoisir(sv); } }, 'Choisir une autre sauvegarde…') : null, h('button', { class: 'btn', type: 'button', disabled: !!s().apercu, onclick: function () { dialogueComparer(sv); } }, 'Comparer deux sauvegardes…')));
+      if (ecartees.length) zone.appendChild(h('details', { 'data-dpi-ecartees': '' }, h('summary', { text: 'Sauvegardes mises de côté' }), h('ul', { class: 'rx-lignes' }, ecartees.map(function (x) { return ligne(sv, x); }))));
       if (!l.length) { zone.appendChild(h('p', { class: 'info', text: 'Aucune copie de la sauvegarde du DPI pour ce service.' })); return; }
       function dessiner() { var q = chercher.value.trim().toLowerCase(), v = l.filter(function (x) { return !q || x.nom.toLowerCase().indexOf(q) >= 0; }); U.vider(ul); v.slice(0, 200).forEach(function (x) { ul.appendChild(ligne(sv, x)); }); n.textContent = v.length > 200 ? '200 documents affichés sur ' + v.length + ' : précisez la recherche.' : v.length ? '' : 'Aucun document ne correspond.'; }
       var ul = h('ul', { class: 'rx-lignes' }), n = h('p', { class: 'muted', role: 'status' });
-      if (recent) zone.appendChild(h('p', { class: 'se-etat se-ambre', text: 'Sauvegarde du ' + lib(new Date(recent).toISOString()) + '. Ce qui a été prescrit, donné ou noté dans le DPI après cette heure n’y figure pas.' }));
+      if (recent) zone.appendChild(h('p', { class: 'se-etat se-ambre', text: 'Sauvegarde du ' + lib(new Date(recent).toISOString()) + '. Ce qui a été prescrit, donné ou noté dans le DPI après cette heure n’y figure pas. ' + INTACTE }));
       if (l.length > 8) { chercher.addEventListener('input', dessiner); zone.appendChild(chercher); }
       zone.append(ul, n); dessiner();
     }).catch(function (e) { U.vider(zone).appendChild(h('p', { class: 'texte-bad', role: 'alert', text: 'Liste non lue : ' + (e.message || e) })); });
@@ -161,7 +281,7 @@
   function vue() {
     var l = services().filter(function (sv) { return U.App.service === '*' || sv === U.App.service; });
     return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: 'Sauvegarde du DPI' })),
-      h('p', { class: 'muted', text: 'Documents de la dernière sauvegarde du DPI reçue par le service, en lecture seule. Chaque ouverture est inscrite au journal, avec votre nom.' }),
+      h('p', { class: 'muted', text: 'Documents de la dernière sauvegarde du DPI reçue par le service, ou de celle choisie pendant l’incident, en lecture seule. Chaque ouverture est inscrite au journal, avec votre nom.' }),
       l.length ? l.map(bloc) : h('p', { class: 'info', text: S.options(cfg()).sauvegarde === 'incident' ? 'La sauvegarde du DPI se lit quand le mode secours est activé dans votre service, avec un rôle autorisé.' : 'Votre rôle n’ouvre pas la lecture de la sauvegarde du DPI.' }));
   }
 
@@ -191,7 +311,7 @@
           if (!n) res.push(['bad', dit + 'aucune copie.']);
           else {
             var r = await s().ouvrirSauvegardeDpi(await s().dossier.lireSauvegardeDpi(rang, n), svs[i]); var pt = 0; if (D.estLot(n)) (await SIC.lectureDpi.lire(SIC.lectureDpi.depuisArchive(r.octets))).forEach(function (u) { pt += u.patients.length; });
-            r.octets.fill(0); res.push(['ok', dit + (noms.length + 1) + ' copie(s), la plus récente du ' + lib(r.modifie) + ' s’ouvre et son contenu est intact' + (pt ? ' (' + pt + ' patients).' : '.')]); }
+            r.octets.fill(0); res.push(['ok', dit + (noms.length + 1) + ' copie(s), la plus récente du ' + lib(r.modifie) + ' s’ouvre et son contenu est intact depuis sa réception' + (pt ? ' (' + pt + ' patients).' : '.')]); }
         } catch (e) { res.push(['bad', dit + (e.message || e)]); }
       }
       U.vider(essai); (res.length ? res : [['bad', 'Aucun poste enregistré.']]).forEach(function (x) { essai.appendChild(h('p', { class: x[0] === 'ok' ? 'texte-ok' : 'texte-bad', 'data-dpi-essai': x[0], text: x[1] })); });
@@ -200,12 +320,12 @@
     var el = h('div', { class: 'pile', 'data-dpi-postes': '' }, h('h3', { text: 'Sauvegarde du dossier patient informatisé (DPI)' }),
       h('p', { class: 'muted', text: 'Pour ne pas dépendre du seul poste qui reçoit la sauvegarde du DPI. Le gardien de ce poste en fait une copie chiffrée dans les données de Tessera, reprise par les copies locales, le dossier de secours et les clés USB. L’original est seulement lu : il n’est ni modifié, ni déplacé, ni supprimé. La copie se lit dans Secours du DPI.' }),
       actifIci ? [corps, h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { ajouter({ poste: '', service: '', dossier: '' }); } }, 'Ajouter un poste'), h('button', { class: 'btn', type: 'button', onclick: verifier }, 'Vérifier les copies')), essai,
-        h('div', { class: 'grille-2' }, h('label', {}, 'Chercher une nouvelle sauvegarde', freq), h('label', {}, 'Garder les anciennes copies (jours)', garde), h('label', {}, 'Prévenir sans nouvelle sauvegarde depuis (heures ; 0 : jamais)', delai)), rep]
+        h('div', { class: 'grille-2' }, h('label', {}, 'Chercher une nouvelle sauvegarde', freq), h('label', {}, 'Garder les anciennes copies (jours, 30 au plus)', garde), h('label', {}, 'Prévenir sans nouvelle sauvegarde depuis (heures ; 0 : jamais)', delai)), h('small', { class: 'muted', text: 'Une falsification plus ancienne que cette durée toucherait toutes les copies : plus elle est longue, plus vous pourrez remonter avant une attaque. Pendant un incident, aucune ancienne copie n’est retirée.' }), rep]
         : h('p', { class: 'muted', 'data-dpi-inactif': '', text: 'Fonction désactivée. Elle s’active dans Validations, après les avis demandés par l’établissement.' }));
     return { el: el, lire: function () { return { frequence: +freq.value, garde: garde.value === '' ? NaN : Number(garde.value), delai: delai.value === '' ? NaN : Number(delai.value), sources: lignes.map(function (l) { return { poste: l.poste.value.trim().toUpperCase(), service: l.service.value, dossier: l.dossier.value.trim().replace(/\\+$/, '') }; }) }; } };
   }
   /** Clé remise aux postes au prochain enregistrement, ou null si la fonction est désactivée. */
   async function cleADeposer() { return active() ? s().cleSauvegardeDpi() : null; }
 
-  U.sauvegardeDpi = { derniereCopie: derniereCopie, active: active, services: services, vue: vue, panneauLecture: panneauLecture, reglagesPostes: reglagesPostes, cleADeposer: cleADeposer, bandeau: bandeau };
+  U.sauvegardeDpi = { choisie: choisie, dateCopie: dateCopie, choixActivation: choixActivation, enregistrerChoix: enregistrerChoix, noterImport: noterImport, tenirGarde: tenirGarde, derniereCopie: derniereCopie, active: active, services: services, vue: vue, panneauLecture: panneauLecture, reglagesPostes: reglagesPostes, cleADeposer: cleADeposer, bandeau: bandeau };
 })();
