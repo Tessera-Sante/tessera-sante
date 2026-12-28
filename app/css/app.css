@@ -2139,6 +2139,17 @@ main.analyse-dpi { max-width: 1100px; }
 .analyse-dpi textarea { width: 100%; font: .82rem/1.45 var(--mono); }
 .analyse-dpi progress { width: 100%; }
 .analyse-dpi label.case span { overflow-wrap: anywhere; }
+.analyse-dpi .rx-lue { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 8px; overflow-wrap: anywhere; }
+.analyse-dpi .rx-lue[data-niveau="relire"] { border-left-color: var(--warn); }
+.analyse-dpi .rx-lue[data-niveau="non"] { border-left-color: var(--bad); }
+.analyse-dpi .rx-lue h4, .analyse-dpi .rx-lue p { margin: 0 0 6px; }
+.analyse-dpi .rx-raisons { margin: 0 0 8px; padding-left: 20px; }
+.analyse-dpi .rx-compris { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 10px; }
+.analyse-dpi .rx-compris dt { color: var(--ink-2); }
+.analyse-dpi .rx-compris dd { margin: 0; font-weight: 600; }
+.analyse-dpi .rx-voie { margin: 8px 0 0; }
+.analyse-dpi select { max-width: 100%; }
+@media (max-width: 760px) { .analyse-dpi .rx-lue { grid-template-columns: minmax(0, 1fr); } }
 
 /* Information médicale (0.160.0) */
 .im-sequence.im-completer { border-left-color: var(--warn); }

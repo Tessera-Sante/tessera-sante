@@ -8,14 +8,14 @@
   var A = self.SIC.analyseDpi, racine = document.getElementById('analyse'), MONTRES = 200;
   function h(nom, attrs) {
     var e = document.createElement(nom); Object.keys(attrs || {}).forEach(function (k) { var v = attrs[k]; if (k === 'text') e.textContent = v; else if (/^on/.test(k)) e.addEventListener(k.slice(2), v); else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v); });
-    [].slice.call(arguments, 2).forEach(function (c) { if (c != null) e.append(c); }); return e;
+    [].slice.call(arguments, 2).flat(3).forEach(function (c) { if (c != null) e.append(c); }); return e;
   }
   function pause() { return new Promise(function (r) { setTimeout(r, 0); }); }
-  var suite = h('div', { class: 'pile' }), releve = null, arret = false, occupe = false;
+  var suite = h('div', { class: 'pile' }), releve = null, arret = false, occupe = false, but = lancer;
 
   // ---- 1. Choisir
   var entree = h('input', { type: 'file', webkitdirectory: true, multiple: true, hidden: true, onchange: function () {
-    var l = Array.from(entree.files).map(function (f) { return decrire(f, (f.webkitRelativePath || f.name).split('/').slice(f.webkitRelativePath ? 1 : 0).join('/')); }); entree.value = ''; if (l.length) lancer(l);
+    var l = Array.from(entree.files).map(function (f) { return decrire(f, (f.webkitRelativePath || f.name).split('/').slice(f.webkitRelativePath ? 1 : 0).join('/')); }); entree.value = ''; if (l.length) but(l);
   } });
   function decrire(f, chemin) { return { chemin: chemin, taille: f.size, date: f.lastModified, lire: async function () { return new Uint8Array(await f.arrayBuffer()); } }; }
   async function parcourir(dossier, chemin, l, dire) {
@@ -25,13 +25,14 @@
       else { try { l.push(decrire(await x.getFile(), chemin + x.name)); } catch (e) { l.push({ chemin: chemin + x.name, taille: 0, date: 0, lire: async function () { throw new Error('illisible'); } }); } if (l.length % 200 === 0) dire(l.length); }
     }
   }
-  async function choisir() {
-    if (occupe) return;
+  /** `faire` : ce qu'il faut faire du dossier choisi (`lancer` : le décrire ; `prescriptions` : lire les prescriptions). */
+  async function choisir(faire) {
+    if (occupe) return; but = faire;
     if (!window.showDirectoryPicker) { entree.click(); return; }
     var d; try { d = await window.showDirectoryPicker({ id: 'sauvegarde-dpi', mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') entree.click(); return; }
     var l = [], t = h('p', { role: 'status', text: 'Recherche des fichiers…' }); arret = false; occupe = true; suite.replaceChildren(h('section', { class: 'panneau' }, t));
     try { await parcourir(d, '', l, function (n) { t.textContent = 'Recherche des fichiers… ' + n; }); } catch (e) { occupe = false; probleme('Le dossier n’a pas pu être lu en entier. Vérifiez vos droits sur ce dossier.'); return; }
-    occupe = false; if (l.length) lancer(l); else probleme('Ce dossier est vide.');
+    occupe = false; if (l.length) but(l); else probleme('Ce dossier est vide.');
   }
   function probleme(t) { suite.replaceChildren(h('p', { class: 'alerte', role: 'alert', text: t })); }
 
@@ -43,6 +44,17 @@
     try { releve = await (rec ? A.parPatient : A.analyse).analyser(fichiers, { arret: function () { return arret; }, avancer: async function (n, sur) { barre.value = n / sur; if (n % 5 === 0 || n === sur) { t.textContent = n + ' sur ' + sur + ' documents'; await pause(); } } }, rec); }
     catch (e) { occupe = false; probleme('L’analyse s’est arrêtée sur une erreur. Réessayez avec un dossier plus petit.'); return; }
     occupe = false; relire();
+  }
+
+  // ---- Essai de la lecture des prescriptions (0.178.0)
+  async function prescriptions(fichiers) {
+    if (occupe) return; occupe = true; arret = false; var l;
+    var barre = h('progress', { max: 1, value: 0, 'aria-label': 'Avancement de la lecture' }), t = h('p', { role: 'status', text: 'Lecture des prescriptions…' });
+    suite.replaceChildren(h('section', { class: 'panneau pile' }, h('h2', { text: 'Lecture en cours' }), barre, t, h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { arret = true; } }, 'Arrêter'))));
+    try { l = await A.prescriptions.lireTout(fichiers, { arret: function () { return arret; }, avancer: async function (n, sur) { barre.value = n / sur; t.textContent = n + ' sur ' + sur + ' documents'; await pause(); } }); }
+    catch (e) { occupe = false; probleme('La lecture s’est arrêtée sur une erreur.'); return; }
+    occupe = false; if (!l.length) { probleme(arret ? 'Lecture arrêtée.' : 'Aucun document de prescriptions trouvé (« prescriptionsRealisation.pdf »). Choisissez le dossier qui contient les dossiers des patients.'); return; }
+    A.ecranPrescriptions.montrer(h, suite, l, enregistrer, function () { suite.replaceChildren(); });
   }
 
   // ---- 2. Intitulés, 3. Rapport
@@ -67,8 +79,8 @@
           h('button', { class: 'btn', type: 'button', onclick: async function () { try { await navigator.clipboard.writeText(texte.value); dit.textContent = 'Rapport copié.'; } catch (e) { texte.focus(); texte.select(); dit.textContent = 'Copie refusée par le navigateur : le texte est sélectionné, faites Ctrl + C.'; } } }, 'Copier'),
           h('button', { class: 'btn', type: 'button', onclick: function () { releve = null; suite.replaceChildren(); } }, 'Effacer et recommencer')), dit));
   }
-  function enregistrer(t) {
-    var u = URL.createObjectURL(new Blob(['\ufeff' + t.replace(/\r?\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' })), a = h('a', { href: u, download: 'analyse-sauvegarde-dpi.txt' });
+  function enregistrer(t, nom) {
+    var u = URL.createObjectURL(new Blob(['\ufeff' + t.replace(/\r?\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' })), a = h('a', { href: u, download: nom || 'analyse-sauvegarde-dpi.txt' });
     document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
   }
 
@@ -77,6 +89,8 @@
       h('ul', {}, h('li', { text: 'Tout se passe sur ce poste : la page n’a aucun accès au réseau et ne modifie aucun fichier.' }), h('li', { text: 'Le navigateur peut parler d’« importer » ou d’« envoyer » les fichiers vers ce site : ils sont seulement lus sur le poste.' }), h('li', { text: 'Un document numérisé (image) ou protégé par mot de passe est signalé, mais pas lu.' })),
       h('p', { class: 'alerte', text: 'Avant de l’utiliser sur une vraie sauvegarde, prévenez le service informatique et le délégué à la protection des données (DPO, référent RGPD), et utilisez un poste de l’hôpital.' })),
     h('section', { class: 'panneau pile' }, h('h2', { text: '1. Choisir la sauvegarde' }),
-      h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: choisir }, 'Choisir le dossier'), h('button', { class: 'btn', type: 'button', onclick: function () { lancer(A.exemples.fichiersParPatient()); } }, 'Essayer avec une sauvegarde fictive'), h('button', { class: 'btn', type: 'button', onclick: function () { lancer(A.exemples.fichiers()); } }, 'Essayer avec des fichiers fictifs en vrac')), entree),
+      h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () { choisir(lancer); } }, 'Choisir le dossier'), h('button', { class: 'btn', type: 'button', onclick: function () { lancer(A.exemples.fichiersParPatient()); } }, 'Essayer avec une sauvegarde fictive'), h('button', { class: 'btn', type: 'button', onclick: function () { lancer(A.exemples.fichiers()); } }, 'Essayer avec des fichiers fictifs en vrac')),
+      h('h3', { text: 'Essayer la lecture des prescriptions' }), h('p', { text: 'Lit seulement le document des prescriptions de chaque patient et montre, à côté du texte du DPI, ce que Tessera en comprend. Vous contrôlez, puis vous enregistrez un bilan sans donnée de patient.' }),
+      h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { choisir(prescriptions); } }, 'Lire les prescriptions d’un dossier'), h('button', { class: 'btn', type: 'button', onclick: function () { prescriptions(A.exemples.fichiersPrescriptions()); } }, 'Essayer avec des prescriptions fictives')), entree),
     suite, h('p', { class: 'muted', text: 'Tessera Santé ' + self.SIC.VERSION + '. Dossiers par patient : tout est lu, sauf les dossiers « documents ». Autre rangement : au plus 200 documents lus par sorte.' }));
 })();

@@ -19,15 +19,17 @@
   async function degonfle(s, sens) { return new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream(sens || 'deflate'))).arrayBuffer()); }
   function latin(s) { return Uint8Array.from(s, function (c) { return c.charCodeAt(0) & 255; }); }
   function joindre(l) { var n = 0, r; l.forEach(function (x) { n += x.length; }); r = new Uint8Array(n); n = 0; l.forEach(function (x) { r.set(x, n); n += x.length; }); return r; }
-  /** PDF d'une page : textes [x, y, corps, gras, texte], contenu compressé. */
+  /** PDF : textes [x, y, corps, gras, texte] d'une page, ou une liste de pages ; contenu compressé. */
   async function pdf(textes) {
     function ch(s) { return '(' + s.replace(/[\\()]/g, '\\$&') + ')'; }
-    var flux = await degonfle(latin('40 60 515 700 re S\n' + textes.map(function (t) { return 'BT /F' + (t[3] ? 2 : 1) + ' ' + t[2] + ' Tf ' + (t[5] || '1 0 0 1') + ' ' + t[0] + ' ' + t[1] + ' Tm ' + ch(t[4]) + ' Tj ET'; }).join('\n')));
-    var o = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>', null,
+    var pages = textes.length && Array.isArray(textes[0][0]) ? textes : [textes], n = 9, m = [latin('%PDF-1.4\n')], pos = [], o = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [' + pages.map(function (_, i) { return (6 + 2 * i) + ' 0 R'; }).join(' ') + '] /Count ' + pages.length + ' >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>', '<< /Producer (JasperReports) /Author (Quintefeuille) >>'];
-    var m = [latin('%PDF-1.4\n')], pos = [], n = 9;
-    o.forEach(function (t, i) { pos.push(n); var p = t === null ? [latin((i + 1) + ' 0 obj\n<< /Length ' + flux.length + ' /Filter /FlateDecode >>\nstream\n'), flux, latin('\nendstream\nendobj\n')] : [latin((i + 1) + ' 0 obj\n' + t + '\nendobj\n')]; p.forEach(function (x) { m.push(x); n += x.length; }); });
-    m.push(latin('xref\n0 8\n0000000000 65535 f \n' + pos.map(function (p) { return String(p).padStart(10, '0') + ' 00000 n \n'; }).join('') + 'trailer\n<< /Size 8 /Root 1 0 R /Info 7 0 R >>\nstartxref\n' + n + '\n%%EOF\n'));
+    for (var i = 0; i < pages.length; i++) {
+      o.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (7 + 2 * i) + ' 0 R >>');
+      o.push(await degonfle(latin('40 60 515 700 re S\n' + pages[i].map(function (t) { return 'BT /F' + (t[3] ? 2 : 1) + ' ' + t[2] + ' Tf ' + (t[5] || '1 0 0 1') + ' ' + t[0] + ' ' + t[1] + ' Tm ' + ch(t[4]) + ' Tj ET'; }).join('\n'))));
+    }
+    o.forEach(function (t, i) { pos.push(n); var p = typeof t !== 'string' ? [latin((i + 1) + ' 0 obj\n<< /Length ' + t.length + ' /Filter /FlateDecode >>\nstream\n'), t, latin('\nendstream\nendobj\n')] : [latin((i + 1) + ' 0 obj\n' + t + '\nendobj\n')]; p.forEach(function (x) { m.push(x); n += x.length; }); });
+    m.push(latin('xref\n0 ' + (o.length + 1) + '\n0000000000 65535 f \n' + pos.map(function (p) { return String(p).padStart(10, '0') + ' 00000 n \n'; }).join('') + 'trailer\n<< /Size ' + (o.length + 1) + ' /Root 1 0 R /Info 5 0 R >>\nstartxref\n' + n + '\n%%EOF\n'));
     return joindre(m);
   }
   function planPdf(p) {
@@ -82,5 +84,53 @@
     ajouter('index.html', function () { return '<html><head><title>Procédure dégradée (fictif)</title><script>var x=1</script></head><body></body></html>'; });
     return l;
   }
-  return { fichiers: fichiers, fichiersParPatient: fichiersParPatient, PAR_PATIENT: PAR_PATIENT, NOMS_PAR_PATIENT: NOMS_PAR_PATIENT, NOMS: NOMS, pdf: pdf, degonfle: degonfle };
+  // ---- Documents « Historique prescriptions / réalisations » fictifs (0.178.0), pour essayer leur lecture. Mise en page en mm.
+  /** Contenu d'un document : ['voie', titre], ['page'] ou { nom: [lignes], corps: [lignes], faits: n, page: rang de la ligne qui passe à la page suivante }. */
+  function prescriptionsPdf(p, contenu) {
+    var pages = [], t, y, K = 72 / 25.4, nom = p.nom.replace(/_/g, ' ') + ' ' + p.prenom.replace(/_/g, ' ') + (p.femme ? ' née ' : ' né ') + p.naissance.replace(/_/g, ' ') + (p.femme ? ' née' : ' né') + ' le ' + p.ne;
+    function ecrire(x, haut, corps, gras, texte) { t.push([Math.round(x * K * 10) / 10, Math.round((297 - haut) * K * 10) / 10, corps, gras, texte]); }
+    function page() { if (t) pied(); t = []; pages.push(t); y = 28; if (pages.length > 1) { ecrire(11, 11, 9, 1, nom + ' - 71 kg'); ecrire(163, 11, 8, 0, 'Imprimé le 24/12/2026 06:00'); } else { ecrire(162, 11, 8, 0, 'Imprimé le 24/12/2026 06:00'); ecrire(14, 17, 12, 1, 'Historique prescriptions/réalisations du 17/12/2026 06:00 au 24/12/2026 06:00'); ecrire(14, 23, 9, 1, nom + ' - 71 kg'); ecrire(14, 28, 9, 0, 'Séjour : ' + p.sejour + ' en cours depuis le 12/12/2026'); ecrire(14, 34, 9, 1, 'Responsabilité médicale'); ecrire(64, 34, 9, 0, '294000'); ecrire(155, 39, 9, 1, 'Lit'); ecrire(163, 39, 9, 0, p.lit); ecrire(11, 46, 9, 0, 'Allergies non renseignées'); y = 60; } }
+    function pied() { ecrire(11, 288, 8, 1, '*'); ecrire(14, 287, 7, 0, 'La quantité administrée ne correspond pas à la quantité'); ecrire(14, 289.5, 7, 0, 'prescrite'); }
+    page();
+    contenu.forEach(function (c) {
+      if (c[0] === 'voie') { if (y > 250) page(); y += 6; ecrire(105 - c[1].length * 0.9, y, 10, 1, c[1]); y += 9; return; }
+      if (c[0] === 'page') { page(); return; }
+      if (y > 235) page();
+      c.nom.forEach(function (l) { ecrire(11, y, 9, 1, l); y += 4; });
+      ecrire(69, y, 8, 0, 'A administrer le'); ecrire(91, y, 8, 0, 'Validé par'); ecrire(120, y, 8, 0, 'Qté'); ecrire(141, y, 8, 0, 'Commentaire'); y += 6;
+      var n = Math.max(c.corps.length, c.faits || 0), i;
+      for (i = 0; i < n; i++) {
+        if (c.page === i) page();
+        if (c.corps[i]) ecrire(11, y, 9, 0, c.corps[i]);
+        if (i < (c.faits || 0)) { ecrire(69, y, 8, 0, '23/12 ' + String(8 + i * 4).padStart(2, '0') + ':00'); ecrire(91, y, 8, 0, 'RAGONDEAU Philomène'); ecrire(120, y, 8, 0, i ? 'Non administré' : '1 cpr'); if (i) { ecrire(141, y, 8, 0, 'refus du patient'); ecrire(196, y, 8, 1, '*'); } }
+        y += 3;
+      }
+      y += 6;
+    });
+    ecrire(11, y, 9, 0, 'Fin de l¿historique'.replace('¿', "'")); pied(); return pdf(pages);
+  }
+  var SIGNEE = ['Prescription créée le 22/12/2026 à 09:10 par', 'QUINTEFEUILLE Bérengère', 'Prescription signée le 22/12/2026 à 09:12 par', 'QUINTEFEUILLE Bérengère'];
+  function contenuPrescriptions(i) {
+    var suivi = [['voie', 'Constantes et paramètres vitaux'], { nom: ['PRESSION ARTÉRIELLE [Systolique / Diastolique / PAM /', 'Précision , Commentaire]'], corps: ['1 suivi, matin, à partir du 12/12/2026 matin'].concat(SIGNEE), faits: 2 }];
+    var lox = { nom: ['LOXAPINE 25 MG (FICTIVE) CPR'], corps: ['Dispensé par la pharmacie', 'Voie orale : 1 cpr, matin, midi, soir, 10 jours,', 'du 22/12/2026 matin au 31/12/2026 soir'].concat(SIGNEE), faits: 3 };
+    return [
+      suivi.concat([['voie', 'Voie orale'], lox, { nom: ['OXAZEPAM 10 MG (FICTIF) CPR SECABLE'], corps: ['Dispensé par la pharmacie', 'Voie orale : 1 cpr, à 8h, 2 cpr, à 20h, à partir', 'du 23/12/2026 20h'].concat(SIGNEE), faits: 2 },
+        { nom: ['PARACETAMOL 500 MG (FICTIF) GELULE'], corps: ['Voie orale : 2 gelule; intervalle entre 2 prises :', '8h (mini), dose max cumulée : 6 gelule / 24h,', 'à partir du 22/12/2026 14h, Si douleur', 'd¿intensité légère à modérée'].concat(SIGNEE) }]),
+      suivi.concat([['voie', 'Voie orale'], { nom: ['METFORMINE 500 MG (FICTIVE) CPR'], corps: ['Voie orale : 1 cpr, par jour, à partir du 20/12/2026,', 'à prendre au cours d¿un repas'].concat(SIGNEE), faits: 1 },
+        ['page'], { nom: ['QUETIAPINE LP 50 MG (FICTIVE) CPR'], corps: ['Voie orale : 1 cpr, à 22h, à partir du', '21/12/2026 22h'].concat(SIGNEE), page: 1 },
+        { nom: ['CHOLECALCIFEROL 80.000 OU 100.000 UI SOL BUV', 'AMP 2 ML'], corps: ['Voie orale : 1 ampoul, midi, 1j/28, 3 mois, du', '15/12/2026 midi au 15/03/2027 midi'].concat(SIGNEE) }]),
+      suivi.concat([['voie', 'Voie orale'], { nom: ['LOXAPINE 25 MG/ML (FICTIVE) SOL BUV FL 60 ML'], corps: ['Voie orale : 25 gouttes, soir, coucher, si besoin,', 'à partir du 19/12/2026 soir, si insomnie'].concat(SIGNEE) },
+        { nom: ['LEVODOPA 100 MG / CARBIDOPA 10 MG CPR SECABLE'], corps: ['Voie orale : 1 cpr, matin, midi, soir, à partir du', '16/12/2026 matin'].concat(SIGNEE), faits: 3 },
+        { nom: ['AMOXICILLINE 1 G (FICTIVE) CPR'], corps: ['Voie orale : 1 cpr, matin, soir, 5 jours, du', '19/12/2026 matin au 23/12/2026 soir'].concat(SIGNEE) },
+        ['voie', 'Injections'], { nom: ['MELANGE FICTIF SERINGUE'], corps: ['Composants:', '- LOXAPINE 50 MG (FICTIVE) SOL INJ AMP 2 ML', '- EAU POUR PREPARATION INJECTABLE 8 ML', 'Voie intramusculaire : 1 injection, à H0, 1 jour,', 'si agitation'].concat(SIGNEE) }]),
+      suivi.concat([['voie', 'Voie orale'], { nom: ['PREDNISOLONE 20 MG (FICTIVE) CPR ORODISPERSIBLE'], corps: ['Voie orale : 2 cpr, matin, en décroissance selon', 'le protocole, à partir du 22/12/2026 matin'].concat(SIGNEE) },
+        { nom: ['MACROGOL 4000 SANS E 10 G PDR PR SOL BUV', 'SACHET'], corps: ['Voie orale : 2 sachet, matin, à partir du', '16/12/2026 matin'].concat(SIGNEE, ['Prescription arrêtée le 23/12/2026 à 11:00 par', 'QUINTEFEUILLE Bérengère']) },
+        ['voie', 'Voies diverses (autres)'], { nom: ['NICOTINE 21 MG/24 H (FICTIVE) DISPOSITIF'], corps: ['Voie transdermique : 1 dispositif, matin, à partir', 'du 16/12/2026 matin'].concat(SIGNEE), faits: 1 }])
+    ][i % 4];
+  }
+  /** Sauvegarde fictive réduite aux documents de prescriptions. */
+  function fichiersPrescriptions() {
+    return PAR_PATIENT.slice(0, 4).map(function (p, i) { return { chemin: p.nom + p.prenom + (p.femme ? 'nee' : 'ne') + p.naissance + '_' + p.ipp + '/' + p.sejour + '/autres/prescriptionsRealisation.pdf', taille: 9000, date: new Date(2026, 11, 24, 6, 0).getTime(), lire: function () { return prescriptionsPdf(p, contenuPrescriptions(i)); } }; });
+  }
+  return { fichiersPrescriptions: fichiersPrescriptions, prescriptionsPdf: prescriptionsPdf, fichiers: fichiers, fichiersParPatient: fichiersParPatient, PAR_PATIENT: PAR_PATIENT, NOMS_PAR_PATIENT: NOMS_PAR_PATIENT, NOMS: NOMS, pdf: pdf, degonfle: degonfle };
 });

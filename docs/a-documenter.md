@@ -53,3 +53,14 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Mise en place** : relancer la mise à jour des outils pour que le gardien et la copie robocopy tiennent compte du repère.
 - **Tests** : `tests/sauvegarde-dpi.test.js`, `tests/gardien-windows.ps1`, parcours des écrans partie 9. Démonstration : sauvegarde fictive de la veille ajoutée.
 - À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/04`, `kit/06`, `kit/13`, `kit/14`, `kit/17`, `kit/22` § 6 (et PDF), `CLAUDE.md` § 7.
+
+## 0.178.0 — lire les prescriptions dans la sauvegarde du DPI : essai sur place (28 décembre 2026)
+
+- **Demande du porteur** (28 décembre 2026, après la maquette) : reprendre les prescriptions de la sauvegarde du DPI dans le module Prescriptions et surveillance, en trois étapes, une demande de fusion chacune : (1) lecture des PDF, à essayer sur de vrais fichiers ; (2) évolution du module (dosage, mesure et forme séparés, quantité par prise, signature du médecin) ; (3) reprise complète, livrée désactivée, après l'essai. Cette version est l'étape 1 : **rien n'entre dans Tessera**.
+- **Écran** : `app/analyse-dpi.html`, « Lire les prescriptions d'un dossier » (et « Essayer avec des prescriptions fictives »). À gauche le texte du DPI, à droite ce que Tessera en comprend ; la personne dit si la lecture est juste ou quelle erreur elle voit ; ouverture du document d'origine dans un autre onglet.
+- **Bilan transmissible** : nombres et formes de phrases seulement ; ni patient, ni professionnel, ni médicament, ni date, ni dose ; à relire avant de le transmettre.
+- **Fichiers** : `app/js/analyse-dpi/prescriptions-lecture.js` (lecture, sans écran, réutilisable à l'étape 3), `app/js/analyse-dpi/prescriptions.js` (lecture d'un dossier, bilan), `app/js/analyse-dpi/ecran-prescriptions.js` ; `pdf-lecture.js` garde les textes d'origine d'une ligne (`bouts`) pour séparer deux colonnes qui se touchent. Aucune saisie, aucun réglage.
+- **Règles** : rien n'est deviné (posologie, unité, dosage ambigu comme « 80/400 mg » ou « 80.000 ou 100.000 UI » : signalés) ; rien n'est omis en silence (lignes orphelines montrées, prescriptions comparées au nombre de tableaux, fin du document vérifiée) ; « compris » veut dire « phrase lue en entier », pas « juste » ; aucun jugement sur une dose.
+- **Limites** : mise en page déduite d'un relevé masqué, à confirmer sur de vrais documents ; administrations (colonnes de droite) non lues ; mélanges et perfusions reconnus mais non détaillés.
+- **Tests** : `tests/prescriptions-dpi.test.js`, parcours des écrans partie 11.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/06`, `kit/14`.
