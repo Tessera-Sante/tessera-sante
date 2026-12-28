@@ -11,3 +11,10 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Tests** : `tests/outils-partage.test.js` (CRLF des quatre fichiers) ; `tests/outils-windows.ps1` lance réellement `installer-tessera.cmd` et `mettre-a-jour-tessera.cmd` par cmd.exe, depuis un disque et depuis un chemin réseau.
 - À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, PDF du guide d'installation (`kit/03`, § 3 bis : lien de téléchargement ajouté).
 - Message « Les chemins d'accès UNC ne sont pas pris en charge » : sans conséquence, à signaler dans `kit/03` § 3 bis.
+
+## 0.176.3 — avancement lisible de l'installation (28 décembre 2026)
+
+- Retour du porteur (vidéo) : pendant le téléchargement, le bandeau de PowerShell « Écriture de la demande Web » clignotait et repartait de zéro à chaque fichier, sans dire où en était l'installation.
+- **Correction** : `mettre-a-jour-outil.ps1` affiche une seule ligne (« Téléchargement de Tessera : 45 fichiers sur 275 »), de même pour les outils, puis annonce la copie dans le dossier réseau ; bandeau retiré aussi des deux fichiers `.cmd`. Sortie gardée dans un fichier (tâche planifiée) : dernière ligne seulement.
+- Tests : `tests/outils-partage.test.js`, `tests/outils-windows.ps1` (installation par téléchargement).
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`.

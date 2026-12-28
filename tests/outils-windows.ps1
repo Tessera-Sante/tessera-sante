@@ -79,6 +79,17 @@ foreach ($nom in @('installer-tessera.cmd', 'mettre-a-jour-tessera.cmd')) {
   }
 }
 
+# ------------------------------------------------------------------ Avancement du téléchargement (0.176.3)
+$enLigne = Join-Path $base 'EnLigne'
+New-Item -ItemType Directory -Path $enLigne -Force | Out-Null
+$maj = Join-Path $enLigne 'mettre-a-jour-outil.ps1'
+Copy-Item (Join-Path $depot 'kit\outils\mettre-a-jour-outil.ps1') $maj
+$r = Lancer $maj @('-Adresse', (([uri]$depot).AbsoluteUri + '/'), '-Installer', '-SansConfirmation')
+Verifier ($r.Code -eq 0 -and (Test-Path (Join-Path $enLigne 'app\index.html'))) 'installation par téléchargement'
+$m = [regex]::Matches($r.Texte, 'de Tessera : (\d+) fichiers sur (\d+)')
+Verifier ($m.Count -eq 1 -and $m[0].Groups[1].Value -eq $m[0].Groups[2].Value) 'avancement : dernière ligne seulement dans un fichier'
+Verifier ($r.Texte -match 'des outils : (\d+) fichiers sur \1') 'avancement des outils'
+
 Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:echecs) { Write-Host ($script:echecs.ToString() + ' échec(s)'); exit 1 }
 Write-Host 'Tous les essais sont réussis.'

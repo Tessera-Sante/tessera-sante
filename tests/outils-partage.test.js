@@ -62,6 +62,13 @@ test('Outils du partage : tous les fichiers .cmd en CRLF, rangés tels quels dan
   for (const n of noms) assert.ok(!/(^|[^\r])\n/.test(fs.readFileSync(path.join(OUTILS, n), 'utf8')), n + ' : cmd.exe exige des fins de ligne CRLF');
 });
 
+test('Outils du partage : avancement en nombre de fichiers, sans le bandeau de PowerShell (0.176.3)', () => {
+  const maj = lire('mettre-a-jour-outil.ps1');
+  assert.match(maj, /^\$ProgressPreference = 'SilentlyContinue'$/m);
+  assert.match(maj, /Avancement \$fait \$liste\.Count 'Téléchargement de Tessera'/);
+  for (const n of ['installer-tessera.cmd', 'mettre-a-jour-tessera.cmd']) assert.match(lire(n), /\$ProgressPreference='SilentlyContinue'; try/);
+});
+
 test('Outils du partage : sans paramètre, les scripts visent le dossier « app » situé à côté d’eux', () => {
   assert.match(lire('mettre-a-jour-outil.ps1'), /\$Destination = Join-Path \$PSScriptRoot 'app'/);
   assert.match(lire('verifier-outil.ps1'), /\$Dossier = Join-Path \$PSScriptRoot 'app'/);

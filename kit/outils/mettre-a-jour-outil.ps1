@@ -94,6 +94,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Sans le bandeau de PowerShell, qui repart de zéro à chaque fichier (0.176.3) : avancement affiché par Avancement
+$ProgressPreference = 'SilentlyContinue'
 if (-not $Destination) {
   $Destination = Join-Path $PSScriptRoot 'app'
   if (-not (Test-Path -LiteralPath (Join-Path $Destination 'index.html')) -and -not $Revenir -and -not $Simulation -and -not $SansConfirmation) {
@@ -307,6 +309,14 @@ function Reprendre-Droits([string]$depuis, [string]$vers) {
   catch { Ecrire-Journal ('ATTENTION : droits NTFS non repris (' + $_.Exception.Message + ') ; vérifier les droits de ' + $Destination + '.') }
 }
 
+function Avancement([int]$fait, [int]$total, [string]$quoi) {
+  # Une seule ligne, récrite sur place ; sortie gardée dans un fichier (tâche planifiée) : la dernière seulement
+  $fin = $fait -ge $total
+  $texte = $quoi + ' : ' + $fait + ' fichiers sur ' + $total
+  if ([Console]::IsOutputRedirected) { if ($fin) { Write-Host $texte } }
+  else { Write-Host ("`r" + $texte) -NoNewline:(-not $fin) }
+}
+
 function Telecharger([string]$url, [string]$vers) {
   $p = @{ Uri = $url; OutFile = $vers; UseBasicParsing = $true }
   if ($Proxy) { $p.Proxy = $Proxy; $p.ProxyUseDefaultCredentials = $true }
@@ -372,9 +382,10 @@ function Mettre-A-Jour-Outils([string]$dossierSource, [string]$baseWeb, [string]
     $liste = @(Get-Content -LiteralPath (Join-Path $src $NOM_OUTILS) -Encoding UTF8 | ForEach-Object { $m = [regex]::Match($_, '^([0-9A-Fa-f]{64})\s+([A-Za-z0-9._-]+)$'); if ($m.Success) { [pscustomobject]@{ Hash = $m.Groups[1].Value.ToUpperInvariant(); Nom = $m.Groups[2].Value } } })
     if ($liste.Count -eq 0) { Ecrire-Journal 'Outils : liste vide ; outils en place conservés.'; return }
     $changes = @()
+    $fait = 0
     foreach ($o in $liste) {
       $f = Join-Path $src $o.Nom
-      if ($baseWeb) { try { Telecharger ($baseWeb + $o.Nom) $f } catch { Ecrire-Journal ('Outils : téléchargement impossible (' + $o.Nom + ') ; outils en place conservés.'); return } }
+      if ($baseWeb) { try { Telecharger ($baseWeb + $o.Nom) $f } catch { Ecrire-Journal ('Outils : téléchargement impossible (' + $o.Nom + ') ; outils en place conservés.'); return }; $fait++; Avancement $fait $liste.Count 'Téléchargement des outils' }
       if (-not (Test-Path -LiteralPath $f) -or (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ne $o.Hash) { Ecrire-Journal ('Outils refusés : empreinte différente ou fichier absent (' + $o.Nom + ') ; outils en place conservés.'); return }
       $cible = Join-Path $parent $o.Nom
       if (-not (Test-Path -LiteralPath $cible) -or (Get-FileHash -LiteralPath $cible -Algorithm SHA256).Hash -ne $o.Hash) { $changes += $o }
@@ -427,12 +438,16 @@ function Executer {
       try { Telecharger ($base + $NOM_EMPREINTES) (Join-Path $app $NOM_EMPREINTES) }
       catch { Ecrire-Journal ('ARRÊT : téléchargement impossible (' + $base + $NOM_EMPREINTES + ') : ' + $_.Exception.Message); return 1 }
       $liste = Lire-Empreintes (Join-Path $app $NOM_EMPREINTES)
+      $fait = 0
+      Avancement 0 $liste.Count 'Téléchargement de Tessera'
       foreach ($e in $liste) {
         $f = Chemin-Local $app $e.Rel
         $d = Split-Path -Parent $f
         if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
         try { Telecharger ($base + $e.Rel) $f }
-        catch { Ecrire-Journal ('ARRÊT : téléchargement interrompu (' + $e.Rel + ') : ' + $_.Exception.Message); return 1 }
+        catch { Write-Host ''; Ecrire-Journal ('ARRÊT : téléchargement interrompu (' + $e.Rel + ') : ' + $_.Exception.Message); return 1 }
+        $fait++
+        Avancement $fait $liste.Count 'Téléchargement de Tessera'
       }
       $origine = 'site publié, version ' + $Canal + ' (' + $base + ')'
     }
@@ -479,6 +494,7 @@ function Executer {
 
     # ---------------------------------------------------------------- 4. Copie, second contrôle, échange
     if (Test-Path -LiteralPath $nouveau) { Remove-Item -LiteralPath $nouveau -Recurse -Force }
+    Write-Host ('Copie de ' + $nb + ' fichiers dans ' + $parent + ', puis second contrôle : patienter…')
     Copy-Item -LiteralPath $app -Destination $nouveau -Recurse -Force
     Copier-Modules-Etablissement $nouveau
     Appliquer-Adaptation $nouveau $ORIGINES $DONNEES
