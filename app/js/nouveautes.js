@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.176.4', date: '2026-12-28', lignes: [
+      { roles: ['CADRE', 'ADMIN'], texte: 'Tessera ouvert directement par un chemin réseau (\\\\serveur\\…) ne peut pas ouvrir de dossier de données : l’écran d’accueil le dit maintenant et explique comment l’ouvrir (raccourci du bureau ou lettre du lecteur réseau).' }
+    ] },
     { version: '0.176.0', date: '2026-12-27', lignes: [
       { texte: '« Recharger la page » et « Réessayer » relisent maintenant tous les fichiers de Tessera sur le serveur, comme Ctrl + F5. Vos réglages et vos données ne sont pas touchés.' }
     ] },

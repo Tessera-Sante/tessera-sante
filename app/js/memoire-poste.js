@@ -50,11 +50,11 @@
       },
       ecrire: async function (cle, valeur) {
         var db = await ouvrir();
-        return new Promise(function (ok, ko) { var t = db.transaction('mois', 'readwrite'); t.objectStore('mois').put(valeur, cle); t.oncomplete = function () { ok(); }; t.onerror = function () { ko(t.error); }; });
+        return new Promise(function (ok, ko) { var t = db.transaction('mois', 'readwrite'); t.objectStore('mois').put(valeur, cle); t.oncomplete = function () { ok(); }; t.onerror = t.onabort = function () { ko(t.error); }; });
       },
       supprimer: async function (prefixe) {
         var db = await ouvrir();
-        return new Promise(function (ok, ko) { var t = db.transaction('mois', 'readwrite'); t.objectStore('mois').delete(plage(prefixe)); t.oncomplete = function () { ok(); }; t.onerror = function () { ko(t.error); }; });
+        return new Promise(function (ok, ko) { var t = db.transaction('mois', 'readwrite'); t.objectStore('mois').delete(plage(prefixe)); t.oncomplete = function () { ok(); }; t.onerror = t.onabort = function () { ko(t.error); }; });
       }
     };
   }

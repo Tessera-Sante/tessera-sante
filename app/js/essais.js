@@ -87,6 +87,8 @@
   }
   async function ecrire(dossier, nom, o) { var f = await dossier.getFileHandle(nom, { create: true }), w = await f.createWritable(); await w.write(o); await w.close(); return f; }
   async function lire(dossier, nom) { return new Uint8Array(await (await (await dossier.getFileHandle(nom)).getFile()).arrayBuffer()); }
+  /** Page ouverte depuis un fichier : le navigateur n'y donne pas de stockage de dossiers (0.176.4), rien à essayer. */
+  function sansStockage(ctx) { return !ctx.racineNavigateur && root.location && root.location.protocol === 'file:' ? 'non prévu quand Tessera est ouvert depuis un fichier' : ''; }
   /** Retire les dossiers d'essai laissés par un essai interrompu (plus d'une heure), et eux seuls. */
   async function menage(parent) {
     var anciens = [];
@@ -121,7 +123,10 @@
     if (p === 'file:') return r(INFO, t, 'Mode possible ; clés de sécurité et installation hors réseau indisponibles.');
     return root.isSecureContext ? t : r(ECHEC, t, 'Servir Tessera en HTTPS : sinon le chiffrement et l’ouverture des dossiers sont bloqués.');
   }, { si: dansPage });
-  ajouter('A03', 'Ouverture d’un dossier', function () { return root.showDirectoryPicker ? 'permise par le navigateur' : r(ECHEC, 'fonction absente', 'Navigateur trop ancien, ou règle de l’établissement qui bloque l’accès aux fichiers (FileSystemWriteAskForUrls, DefaultFileSystemWriteGuardSetting).'); }, { si: dansPage });
+  ajouter('A03', 'Ouverture d’un dossier', function () {
+    if (SIC.Dossier.adresseBloquee()) return r(ECHEC, 'refusée à une adresse réseau (\\\\serveur\\…)', 'Ouvrir Tessera par le raccourci du bureau (installer-ce-poste.cmd), par la lettre du lecteur réseau, ou en HTTPS.');
+    return root.showDirectoryPicker ? 'permise par le navigateur' : r(ECHEC, 'fonction absente', 'Navigateur trop ancien, ou règle de l’établissement qui bloque l’accès aux fichiers (FileSystemWriteAskForUrls, DefaultFileSystemWriteGuardSetting).');
+  }, { si: dansPage });
   ajouter('A04', 'Autorisation du dossier ouvert', async function (ctx) {
     var h = ctx.dossier.handle, l = await h.queryPermission({ mode: 'read' }), e = await h.queryPermission({ mode: 'readwrite' });
     return e === 'granted' ? 'lecture et écriture' : r(ECHEC, 'lecture : ' + l + ', écriture : ' + e, 'Rouvrir le dossier et accepter l’écriture.');
@@ -130,7 +135,7 @@
     var nom = 'tessera-essai-' + Date.now();
     var db = await new Promise(function (ok, ko) { var q = root.indexedDB.open(nom, 1); q.onupgradeneeded = function () { q.result.createObjectStore('kv'); }; q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ko(q.error); }; });
     try {
-      await new Promise(function (ok, ko) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put('fictif', 'x'); t.oncomplete = ok; t.onerror = function () { ko(t.error); }; });
+      await new Promise(function (ok, ko) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put('fictif', 'x'); t.oncomplete = ok; t.onerror = t.onabort = function () { ko(t.error); }; });
       var v = await new Promise(function (ok, ko) { var q = db.transaction('kv').objectStore('kv').get('x'); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ko(q.error); }; });
       exiger(v === 'fictif', 'valeur relue différente');
       root.localStorage.setItem(nom, '1'); exiger(root.localStorage.getItem(nom) === '1', 'stockage simple indisponible'); root.localStorage.removeItem(nom);
@@ -325,7 +330,7 @@
       return Math.abs(e) > 120000 ? r(ATTENTION, t, 'Horloge du poste ou du serveur à régler : l’ordre des saisies en dépend.') : t;
     }, o);
   }
-  stockage('D', 'navigateur', function (ctx) { return ctx.racineNavigateur || (root.navigator && root.navigator.storage && root.navigator.storage.getDirectory) ? '' : 'stockage absent du navigateur'; });
+  stockage('D', 'navigateur', function (ctx) { return sansStockage(ctx) || (ctx.racineNavigateur || (root.navigator && root.navigator.storage && root.navigator.storage.getDirectory) ? '' : 'stockage absent du navigateur'); });
   stockage('E', 'donnees', function (ctx) { return !ctx.dossier || ctx.dossier.mode !== 'reseau' ? 'aucun dossier réseau ouvert' : !ctx.essaiDonnees ? 'non demandé' : ''; });
 
   // ------------------------------------------------------------ F. Parcours complet
@@ -341,7 +346,7 @@
     await a.enregistrer('CONFIG', { cle: 'services', valeur: [{ code: 'U1', libelle: 'Unité 1 (fictive)' }, { code: 'U2', libelle: 'Unité 2 (fictive)' }] });
     await refusee(function () { return new SIC.Session(dossier(h)).initialiser({ nom: 'x', login: 'x', motDePasse: MDP }); }, 'un second coffre a pu être créé', /déjà/);
     return 'coffre créé et attesté' + (ctx.lieuParcours === 'donnees' ? ', sur le dossier des données' : ', dans le navigateur');
-  }, { si: function (ctx) { return ctx.racineNavigateur || (root.navigator && root.navigator.storage && root.navigator.storage.getDirectory) ? '' : 'stockage absent du navigateur'; } });
+  }, { si: function (ctx) { return (ctx.lieuParcours !== 'donnees' && sansStockage(ctx)) || (ctx.racineNavigateur || (root.navigator && root.navigator.storage && root.navigator.storage.getDirectory) ? '' : 'stockage absent du navigateur'); } });
   f('F02', 'Comptes et connexions', async function (ctx) {
     var p = PF(ctx);
     await p.a.creerCompte({ nom: 'Infirmier (fictif)', login: 'essai.ide', motDePasse: MDP, roles: ['IDE'], services: ['U1'] });
@@ -468,7 +473,7 @@
     var t = horloge(); await SIC.chargerDemo(a); ctx.g = { h: h, a: a };
     var x = (SIC.demoAvertissements || []).slice(av), txt = a.evts.length + ' saisies écrites en ' + ms(horloge() - t);
     return x.length ? r(ATTENTION, txt + ' ; ' + x.join(' ; '), 'Jeu de démonstration incomplet.') : txt;
-  }, { si: function (ctx) { return SIC.chargement && root.document && (ctx.racineNavigateur || root.navigator.storage.getDirectory) ? '' : 'hors du navigateur'; } });
+  }, { si: function (ctx) { return sansStockage(ctx) || (SIC.chargement && root.document && (ctx.racineNavigateur || root.navigator.storage.getDirectory) ? '' : 'hors du navigateur'); } });
   g('G02', 'Relecture complète', async function (ctx) {
     var t = horloge(), s = await connecter(ctx.g.h, 'essai.admin'), d = horloge() - t; ctx.g.s = s;
     // Une connexion d'administrateur peut créer une clé manquante et l'inscrire au journal : comparé après lecture par l'autre session
