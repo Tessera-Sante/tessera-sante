@@ -84,11 +84,27 @@ $enLigne = Join-Path $base 'EnLigne'
 New-Item -ItemType Directory -Path $enLigne -Force | Out-Null
 $maj = Join-Path $enLigne 'mettre-a-jour-outil.ps1'
 Copy-Item (Join-Path $depot 'kit\outils\mettre-a-jour-outil.ps1') $maj
-$r = Lancer $maj @('-Adresse', (([uri]$depot).AbsoluteUri + '/'), '-Installer', '-SansConfirmation')
-Verifier ($r.Code -eq 0 -and (Test-Path (Join-Path $enLigne 'app\index.html'))) 'installation par téléchargement'
+$site = Join-Path $base 'site'
+New-Item -ItemType Directory -Path (Join-Path $site 'kit') -Force | Out-Null
+Copy-Item (Join-Path $depot 'app') $site -Recurse
+Copy-Item (Join-Path $depot 'kit\outils') (Join-Path $site 'kit') -Recurse
+$enLigneParam = @('-Adresse', (([uri]$site).AbsoluteUri + '/'), '-Installer')
+$garde = Join-Path ([System.IO.Path]::GetTempPath()) 'TesseraSante-telechargement'
+$r = Lancer $maj ($enLigneParam + '-Simulation')
 $m = [regex]::Matches($r.Texte, 'de Tessera : (\d+) fichiers sur (\d+)')
-Verifier ($m.Count -eq 1 -and $m[0].Groups[1].Value -eq $m[0].Groups[2].Value) 'avancement : dernière ligne seulement dans un fichier'
+Verifier ($r.Code -eq 0 -and $m.Count -eq 1 -and $m[0].Groups[1].Value -eq $m[0].Groups[2].Value) 'avancement : dernière ligne seulement dans un fichier'
 Verifier ($r.Texte -match 'des outils : (\d+) fichiers sur \1') 'avancement des outils'
+Verifier (Test-Path (Join-Path $garde 'index.html')) 'vérification : fichiers gardés pour l''installation'
+
+# Un seul téléchargement : un fichier absent du site est repris de la vérification ; un fichier gardé puis modifié ne l'est pas
+Remove-Item (Join-Path $site 'app\js\nouveautes.js')
+[System.IO.File]::AppendAllText((Join-Path $garde 'js\version.js'), '// modifié')
+$r = Lancer $maj ($enLigneParam + '-SansConfirmation')
+$nbFichiers = [int]$m[0].Groups[2].Value
+Verifier ($r.Code -eq 0 -and (Test-Path (Join-Path $enLigne 'app\js\nouveautes.js'))) 'installation sans second téléchargement'
+Verifier ($r.Texte -match ('dont ' + ($nbFichiers - 1) + ' ')) 'fichier gardé puis modifié : téléchargé de nouveau'
+Verifier ((Get-FileHash (Join-Path $enLigne 'app\js\version.js')).Hash -eq (Get-FileHash (Join-Path $depot 'app\js\version.js')).Hash) 'version installée identique à celle du site'
+Verifier (-not (Test-Path $garde)) 'fichiers gardés effacés après l''installation'
 
 Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:echecs) { Write-Host ($script:echecs.ToString() + ' échec(s)'); exit 1 }

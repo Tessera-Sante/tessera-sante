@@ -16,5 +16,6 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 - Retour du porteur (vidéo) : pendant le téléchargement, le bandeau de PowerShell « Écriture de la demande Web » clignotait et repartait de zéro à chaque fichier, sans dire où en était l'installation.
 - **Correction** : `mettre-a-jour-outil.ps1` affiche une seule ligne (« Téléchargement de Tessera : 45 fichiers sur 275 »), de même pour les outils, puis annonce la copie dans le dossier réseau ; bandeau retiré aussi des deux fichiers `.cmd`. Sortie gardée dans un fichier (tâche planifiée) : dernière ligne seulement.
-- Tests : `tests/outils-partage.test.js`, `tests/outils-windows.ps1` (installation par téléchargement).
-- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`.
+- **Un seul téléchargement** : la vérification garde ses fichiers dans le dossier temporaire du compte (`TesseraSante-telechargement`), l'installation qui suit les reprend puis les efface. La liste des empreintes est reprise sur le site à chaque fois ; un fichier gardé ne sert que si son empreinte est celle de cette liste ; contrôles avant et après la copie inchangés. Si l'on répond « Non », les fichiers (application seule, aucune donnée) restent jusqu'au prochain lancement.
+- Tests : `tests/outils-partage.test.js`, `tests/outils-windows.ps1` (installation par téléchargement, fichier gardé modifié).
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `kit/14` et `kit/15` (fichiers gardés entre la vérification et l'installation).

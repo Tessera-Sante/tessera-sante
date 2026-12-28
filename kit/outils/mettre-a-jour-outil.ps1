@@ -405,8 +405,12 @@ function Mettre-A-Jour-Outils([string]$dossierSource, [string]$baseWeb, [string]
 
 # ------------------------------------------------------------------ 1. Récupérer la nouvelle version
 if (-not (Test-Path -LiteralPath $parent)) { Ecrire-Journal ('ARRÊT : dossier parent introuvable (' + $parent + ').'); exit 1 }
+# Fichiers téléchargés et contrôlés par la vérification (-Simulation), gardés pour l'installation qui la suit : un seul
+# téléchargement (0.176.3). La liste des empreintes est toujours reprise sur le site ; un fichier gardé ne sert que si son
+# empreinte est celle de cette liste, sinon il est téléchargé. Tous les contrôles sont ensuite refaits.
+$garde = Join-Path ([System.IO.Path]::GetTempPath()) 'TesseraSante-telechargement'
 function Executer {
-  $srcOutils = ''; $baseOutils = ''
+  $srcOutils = ''; $baseOutils = ''; $controle = $false
   $temp = Join-Path ([System.IO.Path]::GetTempPath()) ('TesseraSante-maj-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
   New-Item -ItemType Directory -Path $temp -Force | Out-Null
   try {
@@ -438,17 +442,22 @@ function Executer {
       try { Telecharger ($base + $NOM_EMPREINTES) (Join-Path $app $NOM_EMPREINTES) }
       catch { Ecrire-Journal ('ARRÊT : téléchargement impossible (' + $base + $NOM_EMPREINTES + ') : ' + $_.Exception.Message); return 1 }
       $liste = Lire-Empreintes (Join-Path $app $NOM_EMPREINTES)
-      $fait = 0
-      Avancement 0 $liste.Count 'Téléchargement de Tessera'
+      $fait = 0; $repris = 0
+      $quoi = $(if (Test-Path -LiteralPath $garde) { 'Fichiers de Tessera réunis' } else { 'Téléchargement de Tessera' })
+      Avancement 0 $liste.Count $quoi
       foreach ($e in $liste) {
         $f = Chemin-Local $app $e.Rel
         $d = Split-Path -Parent $f
         if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
-        try { Telecharger ($base + $e.Rel) $f }
+        $g = Chemin-Local $garde $e.Rel
+        $bon = $false
+        try { $bon = (Test-Path -LiteralPath $g -PathType Leaf) -and (Get-FileHash -LiteralPath $g -Algorithm SHA256).Hash -eq $e.Hash } catch { }
+        try { if ($bon) { Copy-Item -LiteralPath $g -Destination $f -Force; $repris++ } else { Telecharger ($base + $e.Rel) $f } }
         catch { Write-Host ''; Ecrire-Journal ('ARRÊT : téléchargement interrompu (' + $e.Rel + ') : ' + $_.Exception.Message); return 1 }
         $fait++
-        Avancement $fait $liste.Count 'Téléchargement de Tessera'
+        Avancement $fait $liste.Count $quoi
       }
+      if ($repris) { Write-Host ('dont ' + $repris + ' déjà téléchargés pendant la vérification.') }
       $origine = 'site publié, version ' + $Canal + ' (' + $base + ')'
     }
 
@@ -463,6 +472,7 @@ function Executer {
       Ecrire-Journal ('ARRÊT : le fichier d''empreintes ne correspond pas à l''empreinte attendue (' + $hashListe + '). Version en place conservée.')
       return 2
     }
+    $controle = $true
     $vNouv = Version-De $app
     $nb = (Lire-Empreintes (Join-Path $app $NOM_EMPREINTES)).Count
 
@@ -525,6 +535,13 @@ function Executer {
     Ecrire-Journal ('ERREUR : ' + $_.Exception.Message + ' Version en place conservée.')
     return 2
   } finally {
+    # Après la vérification : fichiers gardés ; après l'installation : effacés
+    if ($baseOutils) {
+      try {
+        if (Test-Path -LiteralPath $garde) { Remove-Item -LiteralPath $garde -Recurse -Force }
+        if ($Simulation -and $controle) { Move-Item -LiteralPath $app -Destination $garde }
+      } catch { }
+    }
     if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
   }
 }
