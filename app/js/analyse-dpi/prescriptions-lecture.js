@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: EUPL-1.2
+/*
+ * Lecture des prescriptions dans la sauvegarde du DPI (0.178.0, demande du porteur du 28 décembre 2026) : le document
+ * « Historique prescriptions / réalisations » de chaque patient, rendu par `analyseDpi.pdf.lire`, devient une liste de
+ * prescriptions. Règles :
+ * - rien n'est deviné : ce qui n'est pas compris est signalé (`raisons`), jamais complété ni arrondi ;
+ * - rien n'est omis en silence : une ligne qui ne se rattache à aucune prescription est gardée dans `horsTexte`, et le nombre de
+ *   prescriptions est comparé au nombre de tableaux du document ;
+ * - le texte du DPI est gardé tel quel (`texte`), à côté de ce qui en est compris (`posologie`) ;
+ * - aucun jugement sur une dose : « à vérifier » veut dire « mal lu ou à relire », jamais « dose inhabituelle ».
+ * Mise en page lue : un titre de voie centré ; pour chaque prescription, son nom en gras à gauche, puis la posologie écrite en
+ * phrase dessous, et à droite les colonnes des réalisations (« À administrer le », « Validé par »…), laissées de côté.
+ */
+(function (root, fabrique) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique();
+  else (root.SIC = root.SIC || {}).prescriptionsDpi = fabrique();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var MM = 72 / 25.4, DATE = '(\\d{2}\\/\\d{2}\\/\\d{4})';
+  var MOMENTS = { matin: 'matin', midi: 'midi', gouter: 'goûter', soir: 'soir', coucher: 'coucher', nuit: 'nuit', reveil: 'réveil', lever: 'réveil' }, MOMENT = '(matin|midi|go[ûu]ter|soir|coucher|nuit|r[ée]veil|lever)';
+  // Unités de prise du DPI, souvent abrégées → unité de Tessera ; une unité absente de cette liste est signalée
+  var UNITES = { cpr: 'cpr', cp: 'cpr', comprime: 'cpr', gelule: 'gélule', gel: 'gélule', sachet: 'sachet', ampoul: 'ampoule', ampoule: 'ampoule', amp: 'ampoule', goutte: 'goutte', gtte: 'goutte', ml: 'ml', mg: 'mg', g: 'g', 'µg': 'µg', ui: 'UI', dispositif: 'dispositif', patch: 'dispositif', suppositoire: 'suppositoire', suppo: 'suppositoire', bouffee: 'bouffée', application: 'application', lyoc: 'lyophilisat', lyophilisat: 'lyophilisat', flacon: 'flacon', serprr: 'seringue préremplie', seringue: 'seringue', injection: 'injection', dose: 'dose', unidose: 'unidose', 'cuillere a cafe': 'cuillère à café', suivi: 'suivi', soin: 'soin' };
+  // Forme galénique : [forme, unités de prise attendues, mots du DPI] ; la première reconnue l'emporte
+  var FORMES = [
+    ['comprimé sécable', ['cpr'], /\bCPR SEC/], ['comprimé orodispersible', ['cpr'], /\bCPR OROD/], ['comprimé effervescent', ['cpr'], /\bCPR EFF/], ['comprimé', ['cpr'], /\bCPR\b/], ['gélule', ['gélule'], /\bGELULE|\bGEL\b(?!.*(TUBE|FL))/],
+    ['lyophilisat oral', ['lyophilisat'], /\bLYO/], ['sachet', ['sachet'], /\bSACHET/], ['ampoule buvable', ['ampoule', 'ml'], /\bBUV\b.*\bAMP|\bAMP.*\bBUV\b/], ['solution buvable', ['goutte', 'ml', 'mg', 'dose'], /\b(SOL|SUSP|SIROP)\b.*\bBUV|\bSIROP\b/],
+    ['solution injectable', ['ampoule', 'ml', 'mg', 'injection', 'seringue préremplie', 'seringue', 'flacon', 'UI'], /\bINJ\b|\bSERPRR|\bSERINGUE/], ['dispositif transdermique', ['dispositif'], /\bDISPOSITIF|\bPATCH/], ['suppositoire', ['suppositoire'], /\bSUPPO/],
+    ['collyre', ['goutte', 'unidose'], /\bCOLLYRE/], ['aérosol ou poudre à inhaler', ['bouffée', 'dose', 'unidose'], /\bAEROSOL|\bINHAL|\bNEBUL/], ['crème, gel ou pommade', ['application'], /\bCREME|\bPOMMADE|\bGEL\b/]
+  ];
+  var MESURES = { MG: 'mg', G: 'g', 'µG': 'µg', MCG: 'µg', UI: 'UI', MMOL: 'mmol', MEQ: 'mEq', '%': '%' };
+  /** Raisons de relire une ligne ; `non` : la posologie n'est pas comprise ; `relire` : comprise, avec un point à regarder. */
+  var RAISONS = {
+    'posologie-absente': ['non', 'aucune posologie lue'], quantite: ['non', 'quantité non comprise'], unite: ['non', 'unité inconnue'], rythme: ['non', 'moments ou horaires non compris'], suite: ['non', 'fin de la phrase non comprise'], 'sans-titre': ['non', 'nom de la prescription introuvable'],
+    composants: ['non', 'mélange de plusieurs produits'], perfusion: ['non', 'administration sur une durée'], 'quantite-variable': ['non', 'quantité variable'],
+    'sans-horaire': ['relire', 'ni heure ni moment dans le DPI'], relatif: ['relire', 'heure comptée depuis la prescription (H0)'], condition: ['relire', 'moment fixe et condition à la fois'], consigne: ['relire', 'consigne avec un nombre, une étape ou une exception'],
+    dosage: ['relire', 'dosage non compris'], forme: ['relire', 'forme non reconnue'], 'forme-unite': ['relire', 'forme et unité de prise différentes'], 'mise-en-page': ['relire', 'mise en page inattendue'], coupee: ['relire', 'coupée par un changement de page'], evenement: ['relire', 'mention datée inconnue']
+  };
+  function sansAccent(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  /** Apostrophe perdue par le document (« d¿intensité »), retours à la ligne du DPI, espaces. */
+  function propre(s) { return String(s).replace(/<br\s*\/?>/gi, ' ').replace(/(\p{L})¿(?=\p{L})/gu, '$1’').replace(/\s+/g, ' ').trim(); }
+  function unite(u) { var n = sansAccent(u).replace(/\(s\)$/, '').trim(); return UNITES[n] || UNITES[n.replace(/s$/, '')] || UNITES[n.replace(/s\b/g, '')] || ''; }
+  function nombre(t) { var f = /^(\d+)\/(\d+)$/.exec(t); return f ? (+f[2] ? +f[1] / +f[2] : NaN) : parseFloat(String(t).replace(',', '.')); }
+  function heure(h, m) { return +h < 24 && +(m || 0) < 60 ? String(+h).padStart(2, '0') + ':' + String(+(m || 0)).padStart(2, '0') : ''; }
+
+  // ---- Posologie écrite en phrase
+  /** « Voie orale : 1 cpr, à 8h, 2 cpr, à 20h, à partir du 23/12/2026 20h, si douleur » → ce qui en est compris, et `raisons`. */
+  function lirePosologie(texte) {
+    var s = propre(texte), r = { voie: '', prises: [], jours: '', semaine: [], duree: '', debut: null, fin: null, prevu: false, intervalle: 0, max: null, parJour: 0, toutes: 0, relatifs: [], siBesoin: false, consigne: '', raisons: [] }, m, prise = null, bloque = false;
+    function dire(x) { if (r.raisons.indexOf(x) < 0) r.raisons.push(x); }
+    function prendre(re) { m = re.exec(s); if (m) s = s.slice(m[0].length); return m; }
+    function borne(d, x) { return { date: d, a: x ? x.toLowerCase() : '' }; }
+    function quand(x) { if (!prise) { dire('rythme'); return; } prise.quand.push(x); }
+    function suiteHeures() { return !!prise && prise.quand.length > 0 && !!prise.quand[prise.quand.length - 1].h; }
+    if (!s) { dire('posologie-absente'); return r; }
+    if (prendre(/^Voies? ([^:]{2,40}?) ?: ?/i)) r.voie = m[1].toLowerCase();
+    var FIN = '(?=\\s*(?:[,;.]|$))', INSTANT = '(?: (?:à )?(' + MOMENT.slice(1, -1) + '|\\d{1,2}h(?:\\d{2})?|\\d{1,2}:\\d{2}))?(?![\\p{L}\\d])';
+    var reDuree = new RegExp('^(?:pendant )?(\\d+) ?(jours?|j|mois|semaines?|ans?)' + FIN, 'iu'), reMoment = new RegExp('^(?:(?:et|le|au) )?' + MOMENT + '(?=\\s*(?:[,;.]|$)| et )', 'iu'), reHeure = /^(?:et )?(à )?(\d{1,2}) ?h ?(\d{2})?(?=\s*(?:[,;.]|$)| et )/iu;
+    var reEntre = new RegExp('^du ' + DATE + INSTANT + ' au ' + DATE + INSTANT, 'iu'), reDepuis = new RegExp('^(prévu )?à partir du ' + DATE + INSTANT, 'iu'), reLe = new RegExp('^le ' + DATE + INSTANT, 'iu'), dates = false;
+    while (s && !dates && !bloque) {
+      if (prendre(/^[\s,;]+/)) continue;
+      if (prendre(reEntre)) { r.debut = borne(m[1], m[2]); r.fin = borne(m[3], m[4]); dates = true; }
+      else if (prendre(reDepuis)) { r.prevu = !!m[1]; r.debut = borne(m[2], m[3]); dates = true; }
+      else if (prendre(reLe)) { r.debut = borne(m[1], m[2]); r.fin = borne(m[1], m[2]); dates = true; }
+      else if (prendre(/^intervalle entre (?:2|deux) prises ?: ?(\d+(?:[.,]\d+)?) ?h(?:eures?)?(?: ?\(mini\))?(?![\p{L}\d])/iu)) { r.intervalle = nombre(m[1]); r.siBesoin = true; }
+      else if (prendre(/^dose max(?:\.|imale)?(?: cumulée)? ?: ?(\d+(?:[.,]\d+)?) ?([^\/,;\d]+?) ?\/ ?(\d+) ?h(?:eures?)?(?![\p{L}\d])/iu)) { r.max = { q: nombre(m[1]), unite: unite(m[2]), dit: m[2].trim(), heures: +m[3] }; if (!r.max.unite) dire('unite'); }
+      else if (prendre(/^(\d+) ?j ?\/ ?(\d+)(?!\d)/i)) r.jours = m[1] + ' jour' + (+m[1] > 1 ? 's' : '') + ' sur ' + m[2];
+      else if (prendre(/^(?:1|un) jour sur (\d+|deux|trois)(?![\p{L}\d])/iu)) r.jours = '1 jour sur ' + ({ deux: 2, trois: 3 }[m[1].toLowerCase()] || m[1]);
+      else if (prendre(/^tous les (\d+) ?(?:jours|j)(?![\p{L}\d])/iu)) r.jours = '1 jour sur ' + m[1];
+      else if (prendre(/^toutes les (\d+) ?h(?:eures)?(?![\p{L}\d])/iu)) r.toutes = +m[1];
+      else if (prendre(/^(?:(\d+) fois )?par jour(?![\p{L}\d])/iu)) r.parJour = +(m[1] || 1);
+      else if (prendre(/^(?:les? )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?![\p{L}\d])/iu)) r.semaine.push(m[1].toLowerCase());
+      else if (prendre(/^(?:à )?H ?\+? ?(\d+)(?=\s*(?:[,;.]|$))/)) r.relatifs.push(+m[1]);
+      else if (prendre(reDuree)) r.duree = m[1] + ' ' + (/^j/i.test(m[2]) ? 'jour' + (+m[1] > 1 ? 's' : '') : m[2].toLowerCase());
+      else if (prendre(reMoment)) quand({ m: MOMENTS[sansAccent(m[1])] });
+      // « à 8h, 20h » : une heure seule n'est lue qu'à la suite d'une autre ; ailleurs, « 20h » peut être une durée
+      else if ((/^(et )?à /i.test(s) || suiteHeures()) && prendre(reHeure)) { m[4] = heure(m[2], m[3]); if (m[4]) quand({ h: m[4] }); else { dire('rythme'); bloque = true; } }
+      else if (prendre(/^si besoin(?![\p{L}\d])/iu)) r.siBesoin = true;
+      else if (prendre(/^(\d+\/\d+|\d+(?:[.,]\d+)?)(?: ?(?:à|ou|-) ?(\d+(?:[.,]\d+)?))? ?(µ?[^\s,;:.()\d][^,;:()\d]*?)(?= sur \d|\s*(?:[,;(]|$))/u)) {
+        // Après une première prise, seule une unité connue ouvre une nouvelle quantité : « 2 heures avant » n'en est pas une
+        if (prise && !unite(m[3])) { s = m[0] + s; bloque = true; break; }
+        prise = { q: nombre(m[1]), unite: unite(m[3]), dit: m[3].trim(), quand: [] }; r.prises.push(prise);
+        if (m[2]) { prise.max = nombre(m[2]); dire('quantite-variable'); } if (!prise.unite) dire('unite'); if (!(prise.q > 0)) dire('quantite');
+        if (prendre(/^ sur (\d+(?:[.,]\d+)?) ?(h|min)(?: en ([\p{L} ]{3,40}?)(?=\s*(?:[,;]|$)))?/iu)) { r.sur = m[1] + ' ' + m[2] + (m[3] ? ', ' + m[3] : ''); dire('perfusion'); }
+      } else bloque = true;
+    }
+    r.consigne = s.replace(/^[\s,;.]+/, '');
+    if (!r.prises.length) dire('quantite');
+    var fixes = r.prises.some(function (p) { return p.quand.length; }), rythme = fixes || r.parJour || r.toutes || r.relatifs.length || r.siBesoin;
+    // Une quantité sans moment, à côté d'une autre qui en a : rien ne dit quand la donner
+    if (r.prises.length > 1 && r.prises.some(function (p) { return !p.quand.length; })) dire('rythme');
+    // Une phrase sans date, ou dont les mots avant la date ne sont pas compris, n'est pas comprise en entier
+    if (bloque && !dates && !(r.relatifs.length || /^(si|en cas)(?![\p{L}])/iu.test(r.consigne))) dire(rythme ? 'suite' : 'rythme');
+    if (/^(si|en cas|sur demande)(?!\p{L})/iu.test(r.consigne)) { if (fixes || r.parJour || r.relatifs.length) dire('condition'); else r.siBesoin = rythme = true; }
+    if (!rythme && r.prises.length) dire('rythme');
+    if (new RegExp('(?:à partir|\\bdu |\\bau )\\s*' + DATE).test(r.consigne)) dire('suite');
+    if (r.consigne && /\d|(?:^|[^\p{L}])(puis|sauf|ensuite|maxi?|maximum|arr[êe]t\p{L}*|augment\p{L}*|dimin\p{L}*|remplac\p{L}*|altern\p{L}*|relais|jusqu\p{L}*|ne pas)(?!\p{L})/iu.test(r.consigne)) dire('consigne');
+    if (r.parJour && !fixes) dire('sans-horaire'); if (r.relatifs.length) dire('relatif');
+    r.rythme = fixes ? (r.prises.some(function (p) { return p.quand.some(function (q) { return q.h; }); }) ? 'heures' : 'moments') : r.siBesoin ? 'besoin' : r.toutes ? 'toutes' : r.relatifs.length ? 'relatif' : r.parJour ? 'jour' : '';
+    return r;
+  }
+
+  // ---- Nom du produit : dosage, mesure et forme séparés
+  function lireProduit(titre) {
+    var t = propre(titre).toUpperCase(), marque = (/\(([^)]{2,40})\)/.exec(t) || [])[1] || '', nu = t.replace(/\([^)]*\)?/g, ' ').replace(/\s+/g, ' ').trim(), r = { nom: nu, marque: marque, dosages: [], forme: '', unites: [], raisons: [] }, m;
+    var re = /(^|[\s\/+])((?:\d{1,3}(?: \d{3})+(?= ?UI))|\d+(?:[.,]\d+)*) ?(MG|MCG|µG|G|UI|MMOL|MEQ|%)(?![A-ZÀ-Ÿ])(?: ?\/ ?(\d+(?:[.,]\d+)?)? ?(ML|H|G|DOSE)(?![A-ZÀ-Ÿ]))?/g, debut = -1, precedent = 0, douteux = false;
+    while ((m = re.exec(nu))) {
+      var v = m[2], avant = nu.slice(0, m.index + m[1].length);
+      if (debut < 0) debut = m.index;
+      // « 80.000 UI » : des milliers ; « 1.250 MG » peut se lire de deux façons ; « 80/400 MG », « 80.000 OU 100.000 » : non tranché
+      if (/^\d{1,3}([.,]\d{3})+$/.test(v) && v[0] !== '0') { if (m[3] === 'UI') v = v.replace(/[.,]/g, ''); else douteux = true; } else if (/[.,].*[.,]/.test(v)) douteux = true;
+      if (/\d ?\/ ?$/.test(avant) || /\bOU $/.test(avant) || /^ OU \d/.test(nu.slice(re.lastIndex)) || (/\d $/.test(avant) && /^\d{3}(?!\d)/.test(v) && !/^\d+ /.test(v))) douteux = true;
+      r.dosages.push({ s: nu.slice(precedent, m.index).replace(/[\s\/+]+$/, '').replace(/^[\s\/+]+/, ''), v: nombre(v.replace(/ /g, '')), mesure: MESURES[m[3]], par: m[5] ? (m[4] ? m[4].replace('.', ',') + ' ' : '') + ({ ML: 'ml', H: 'h', G: 'g', DOSE: 'dose' })[m[5]] : '' }); precedent = re.lastIndex;
+    }
+    if (debut > 0) { r.nom = nu.slice(0, debut).replace(/[\s\/+]+$/, ''); r.suite = nu.slice(debut).replace(re, ' ').replace(/\s+/g, ' ').trim(); }
+    if (r.dosages.length > 1) r.nom = r.dosages.map(function (d) { return d.s; }).filter(Boolean).join(' / ');   // association : une substance devant chaque dosage
+    if (douteux) { r.dosages = []; r.nom = nu; }
+    if (!r.dosages.length) r.raisons.push('dosage');
+    var f = FORMES.filter(function (x) { return x[2].test(nu); })[0]; if (f) { r.forme = f[0]; r.unites = f[1]; } else r.raisons.push('forme');
+    return r;
+  }
+
+  // ---- Document
+  var ENTETE = /^A (faire|administrer) le|^Valid[ée]e? par$/i, MENTION = /^(Dispensé par la pharmacie|Non dispensé|M[ée]dicament [ée]crasable|M[ée]dicament non [ée]crasable|Ne pas [ée]craser|Demandé le|Au plus tard le|\(Seringue\)|\(en cours\)|\(termin[ée]e\))/i;
+  var EVENEMENT = new RegExp('^((?:Prescription|Planification)(?: [\\p{L}’\']+){0,5}|(?:Arr[êe]t|Suspen|Annul|Repri|Modifi|Valid|Renouvel|Sign|Termin)\\p{L}*(?: [\\p{L}’\']+){0,3}|\\p{Lu}\\p{Ll}+) le ' + DATE + ' à (\\d{1,2})[h:](\\d{2}) par ?(.*)$', 'iu');
+  function debutPosologie(t) { return /^(Voies? [^:]{2,40}:|\d+(?:[.,\/]\d+)? ?\p{L}[\p{L}. ]{0,28}(,|;| sur \d|$))/iu.test(t); }
+  function texteBouts(l) { var r = '', f = null; l.forEach(function (b) { if (r && !/\s$/.test(r) && !/^\s/.test(b.t) && (b.x - f) / (b.corps || 9) > 0.14) r += ' '; r += b.t; f = b.fin; }); return r.replace(/\s+/g, ' ').trim(); }
+
+  /** Lignes du document : { page, gauche, gras, centre, droite }, la colonne de gauche séparée des colonnes de réalisation. */
+  function separer(pages) {
+    var limite = 0, r = [];
+    function bouts(l) { return [].concat.apply([], l.seg.map(function (s) { return s.bouts || [{ x: s.x, fin: s.x + s.t.length * s.corps * 0.5, t: s.t, corps: s.corps, gras: s.gras }]; })); }
+    pages.forEach(function (p) { p.lignes.forEach(function (l) { bouts(l).forEach(function (b) { if (/^\s*A (faire|administrer) le/i.test(b.t) && b.x > 40 * MM && (!limite || b.x < limite)) limite = b.x; }); }); });
+    limite = (limite || 69 * MM) - 4;
+    pages.forEach(function (p, ip) {
+      p.lignes.forEach(function (l) {
+        var g = [], d = [], b = bouts(l);
+        b.forEach(function (x) { var a = g[g.length - 1]; if (x.x < limite || (a && !d.length && a.gras && x.gras && x.x - a.fin < 0.75 * (x.corps || 9) && !ENTETE.test(x.t.trim()))) g.push(x); else d.push(x); });
+        if (!b.length) return;
+        var x0 = b[0].x, x1 = b[b.length - 1].fin;
+        r.push({ page: ip + 1, y: l.y / MM, x: x0 / MM, gauche: texteBouts(g), gras: g.length > 0 && g.every(function (x) { return x.gras || !x.t.trim(); }), droite: d.map(function (x) { return x.t.trim(); }).filter(Boolean),
+          centre: !g.length && b.every(function (x) { return x.gras; }) && x0 > 40 * MM && Math.abs((x0 + x1) / 2 - p.largeur / 2) < 20 * MM ? texteBouts(b) : '' });
+      });
+    });
+    return r;
+  }
+
+  /** Lit le document des prescriptions d'un patient. `doc` : résultat de `analyseDpi.pdf.lire`. */
+  function lireDocument(doc) {
+    var L = separer(doc.lues), r = { sejour: '', du: '', au: '', imprime: '', pages: doc.pages, complet: false, prescriptions: [], horsTexte: [], tableaux: 0, tronque: doc.lues.length < doc.pages }, cat = '', p = null, ouvert = false, commence = false, prete = false, pageEntete = 0, apresPied = false, i;
+    function nouvelle(l) { p = { categorie: cat, titre: '', lignes: [], page: l.page, pages: [l.page], entete: false }; r.prescriptions.push(p); ouvert = true; }
+    function entete(l) { return l.droite.some(function (x) { return ENTETE.test(x) || /A (faire|administrer) le/i.test(x); }); }
+    for (i = 0; i < L.length; i++) {
+      var l = L[i], tout = [l.gauche].concat(l.droite).join(' '), m;
+      if ((m = /Imprimé le (\d{2}\/\d{2}\/\d{4} \d{1,2}[:h]\d{2})/.exec(tout))) { r.imprime = r.imprime || m[1]; continue; }
+      if (/^Fin de l.historique/i.test(l.gauche || l.centre || l.droite.join(' '))) { r.complet = true; continue; }
+      if (/^La quantité administrée ne correspond pas/i.test(l.gauche)) { apresPied = true; continue; }
+      if (apresPied && /^prescrite$/i.test(l.gauche)) { apresPied = false; continue; }
+      if (/^\*?$/.test(l.gauche) && !l.centre && l.droite.every(function (x) { return x === '*'; })) continue;
+      if (/^Page \d+( ?\/ ?\d+)?$/i.test(tout.trim())) continue;
+      if (!commence) {
+        if ((m = /^Séjour ?: ?(\d+)/i.exec(l.gauche))) r.sejour = m[1];
+        if ((m = /du (\d{2}\/\d{2}\/\d{4}) (\d{1,2}[:h]\d{2}) au (\d{2}\/\d{2}\/\d{4}) (\d{1,2}[:h]\d{2})/.exec(tout)) && /historique/i.test(tout)) { r.du = m[1] + ' ' + m[2]; r.au = m[3] + ' ' + m[4]; }
+        // Premier tableau : un titre de voie, ou un nom en gras suivi de l'en-tête des réalisations
+        prete = l.gras && l.x < 14 && L.slice(i, i + 5).some(entete);
+        if (!l.centre && !prete) continue;
+        commence = true;
+      }
+      if (l.centre && !entete(l)) { cat = propre(l.centre); p = null; ouvert = false; continue; }
+      if (l.gauche && l.gras && !MENTION.test(l.gauche)) {
+        if (!ouvert || !p) nouvelle(l);
+        p.titre += (p.titre ? ' ' : '') + l.gauche;
+      } else if (l.gauche) {
+        // Texte avant tout nom : la suite d'une prescription coupée par la page est rattachée ; sinon il est montré à part
+        if (p) { ouvert = false; p.lignes.push({ t: l.gauche, page: l.page }); if (p.pages.indexOf(l.page) < 0) p.pages.push(l.page); } else r.horsTexte.push(l.gauche);
+      }
+      if (entete(l)) {
+        if (p && !p.entete && p.titre) { p.entete = true; r.tableaux++; } else if (l.page === pageEntete || !p) { nouvelle(l); p.entete = true; r.tableaux++; }
+        ouvert = false; pageEntete = l.page;
+      } else if (l.droite.length) ouvert = false;
+    }
+    // Même nom répété en haut de la page suivante, sans nouvelle posologie : la suite de la même prescription
+    var suite = []; r.prescriptions.forEach(function (x) { var a = suite[suite.length - 1]; if (a && x.titre === a.titre && x.categorie === a.categorie && x.page > a.page && x.pages[0] !== a.pages[a.pages.length - 1] && x.lignes.length && !debutPosologie(x.lignes[0].t) && !EVENEMENT.test(x.lignes.slice(0, 3).map(function (y) { return y.t; }).join(' '))) { a.lignes = a.lignes.concat(x.lignes); a.pages = a.pages.concat(x.pages); r.tableaux--; } else suite.push(x); });
+    var au = r.au || r.imprime; r.prescriptions = [].concat.apply([], suite.map(function (x) { return detailler(x, au); }));
+    r.ecart = r.tableaux !== suite.length;
+    return r;
+  }
+
+  /** Lignes d'une prescription → mentions, posologie, évènements datés. Deux posologies sous le même nom donnent deux prescriptions. */
+  function detailler(x, au) {
+    var blocs = [], b = null, etat = '', n = x.lignes.length, i;
+    function bloc() { b = { mentions: [], composants: [], pos: [], posPages: [], ev: [] }; blocs.push(b); etat = 'avant'; } bloc();
+    for (i = 0; i < n; i++) {
+      var t = propre(x.lignes[i].t), m = EVENEMENT.exec(propre(x.lignes.slice(i, i + 3).map(function (y) { return y.t; }).join(' ')));
+      // L'évènement doit commencer sur cette ligne, et la posologie avoir déjà été lue s'il n'est pas d'une sorte connue
+      if (m && (/^(Prescription|Planification|Arr|Suspen|Annul|Repri|Modifi|Valid|Renouvel|Sign|Termin)/i.test(m[1]) || b.pos.length) && sansAccent(t).indexOf(sansAccent(m[1].split(' ')[0])) === 0) {
+        var par = t.indexOf(' par ') >= 0 ? t.slice(t.indexOf(' par ') + 5) : '', dit = t; b.ev.push({ quoi: m[1], date: m[2], heure: heure(m[3], m[4]), par: par }); etat = 'evenement';
+        // Suite de la même mention sur les lignes suivantes, jusqu'au nom compris
+        while (i + 1 < n && !EVENEMENT.test(dit)) { dit = propre(dit + ' ' + x.lignes[++i].t); b.ev[b.ev.length - 1].par = (/ par ?(.*)$/.exec(dit) || [0, ''])[1]; }
+        continue;
+      }
+      if (etat !== 'posologie' && MENTION.test(t)) { b.mentions.push(t); continue; }
+      if (/^Composants ?:/i.test(t)) { etat = 'composants'; continue; }
+      if (debutPosologie(t) && etat !== 'posologie') { if (etat === 'evenement') bloc(); etat = 'posologie'; }
+      else if (etat === 'avant' && !b.pos.length && !/^[-•(]/.test(t)) etat = 'posologie';
+      if (etat === 'composants') { if (/^[-•]/.test(t) || !b.composants.length) b.composants.push(t.replace(/^[-•] ?/, '')); else b.composants[b.composants.length - 1] += ' ' + t; }
+      else if (etat === 'posologie') { b.pos.push(t); if (b.posPages.indexOf(x.lignes[i].page) < 0) b.posPages.push(x.lignes[i].page); }
+      else if (etat === 'evenement') b.ev[b.ev.length - 1].par += ' ' + t;
+      else b.mentions.push(t);
+    }
+    return blocs.map(function (y, k) {
+      var texte = y.pos.join(' '), pos = lirePosologie(texte), soin = /^\d+ (suivi|soin|examen)s?(?!\p{L})/iu.test(texte), traitement = !!pos.voie || (!soin && /voie|injection|perfusion|inhal|traitement|m[ée]dicament/i.test(x.categorie)), prod = traitement && !y.composants.length ? lireProduit(x.titre) : null;
+      var raisons = pos.raisons.slice(); function dire(z) { if (raisons.indexOf(z) < 0) raisons.push(z); }
+      if (!x.titre) dire('sans-titre'); if (y.composants.length) dire('composants'); if (!x.entete) dire('mise-en-page'); if (y.posPages.length > 1) dire('coupee');
+      if (y.ev.some(function (e) { return !/^(Prescription|Planification|Arr|Suspen|Annul|Repri|Modifi|Valid|Renouvel|Sign|Termin)/i.test(e.quoi); })) dire('evenement');
+      if (prod) { prod.raisons.forEach(dire); if (prod.forme && pos.prises.some(function (q) { return q.unite && prod.unites.indexOf(q.unite) < 0; })) dire('forme-unite'); }
+      return { categorie: x.categorie, traitement: traitement, titre: propre(x.titre), produit: prod, mentions: y.mentions, composants: y.composants, texte: texte, posologie: pos, evenements: y.ev, page: x.page, rang: k, etat: etatDe(pos, y.ev, au), signee: y.ev.some(function (e) { return /sign/i.test(e.quoi); }), raisons: raisons, niveau: raisons.some(function (z) { return RAISONS[z][0] === 'non'; }) ? 'non' : raisons.length ? 'relire' : 'oui' };
+    });
+  }
+  // Heure la plus tardive d'un moment : une prescription n'est dite terminée qu'une fois le moment passé
+  var TARD = { matin: '11:59', midi: '14:59', goûter: '17:59', gouter: '17:59', soir: '21:59', coucher: '23:59', nuit: '23:59' };
+  function instant(b, tard) { if (!b) return ''; var h = /^(\d{1,2})[h:](\d{2})?$/.exec(b.a), d = b.date.split('/'); return d[2] + '-' + d[1] + '-' + d[0] + ' ' + (h ? heure(h[1], h[2]) : tard ? TARD[b.a] || '23:59' : '00:00'); }
+  /** État à la date de la sauvegarde : 'arretee', 'terminee', 'avenir', 'encours', ou '' si le document ne permet pas de le dire. */
+  function etatDe(pos, ev, au) {
+    var dernier = ev[ev.length - 1]; if (dernier && /arr[êe]t|annul|suspen/i.test(dernier.quoi)) return 'arretee';
+    var m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{1,2})[:h](\d{2})/.exec(au || ''); if (!m || !pos.debut) return '';
+    var a = m[3] + '-' + m[2] + '-' + m[1] + ' ' + heure(m[4], m[5]);
+    return pos.fin && instant(pos.fin, true) < a ? 'terminee' : instant(pos.debut) > a ? 'avenir' : 'encours';
+  }
+  /** Le document est-il celui des prescriptions ? (nom donné par le logiciel, avec ou sans accent) */
+  function estPrescriptions(chemin) { return /(^|\/)prescriptionsR[ée]alisation[^\/]*\.pdf$/i.test(String(chemin).normalize('NFC')); }
+  return { lireDocument: lireDocument, lirePosologie: lirePosologie, lireProduit: lireProduit, estPrescriptions: estPrescriptions, unite: unite, RAISONS: RAISONS, UNITES: UNITES, FORMES: FORMES };
+});

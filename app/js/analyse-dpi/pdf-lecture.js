@@ -249,7 +249,7 @@
       var a = point(t.x, t.y); return { x: a[0], y: a[1], fin: point(t.fin, t.finY)[0], t: t.t, corps: t.corps, gras: t.gras };
     }) };
   }
-  /** Textes placés → lignes de haut en bas : { y, seg: [{ x, t, corps, gras }] } ; un grand blanc sépare deux cellules. */
+  /** Textes placés → lignes de haut en bas : { y, seg: [{ x, t, corps, gras, bouts }] } ; un grand blanc sépare deux cellules. `bouts` : textes d'origine, pour séparer deux colonnes qui se touchent. */
   function enLignes(textes, hauteur) {
     var lignes = [];
     textes.slice().sort(function (a, b) { return b.y - a.y || a.x - b.x; }).forEach(function (t) {
@@ -259,10 +259,11 @@
       var seg = [], s = null;
       l.t.sort(function (a, b) { return a.x - b.x; }).forEach(function (t) {
         var e = s ? (t.x - s.fin) / (t.corps || 1) : 0;
-        if (!s || e > 0.75) { s = { x: t.x, t: t.t, fin: t.fin, corps: t.corps, gras: t.gras }; seg.push(s); }
+        if (!s || e > 0.75) { s = { x: t.x, t: t.t, fin: t.fin, corps: t.corps, gras: t.gras, bouts: [] }; seg.push(s); }
         else { s.t += (e > 0.14 && !/\s$/.test(s.t) && !/^\s/.test(t.t) ? ' ' : '') + t.t; s.fin = Math.max(s.fin, t.fin); }
+        s.bouts.push({ x: t.x, fin: t.fin, t: t.t, corps: t.corps, gras: t.gras });
       });
-      return { y: hauteur - l.y, seg: seg.map(function (x) { return { x: x.x, t: x.t.replace(/\s+/g, ' ').trim(), corps: x.corps, gras: x.gras }; }) };
+      return { y: hauteur - l.y, seg: seg.map(function (x) { return { x: x.x, t: x.t.replace(/\s+/g, ' ').trim(), corps: x.corps, gras: x.gras, bouts: x.bouts }; }) };
     });
   }
   return { lire: lire };
