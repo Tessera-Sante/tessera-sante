@@ -24,9 +24,10 @@
 #     des autres services, listées sans aucun contenu dans tri-copies\<copie>.txt du dossier principal par Tessera
 #     ouvert, ne sont pas copiées ; celles qui étaient dans la copie en sont retirées, seulement si le même fichier
 #     existe à l'identique dans le dossier principal. Une saisie pas encore classée est copiée.
-#   - copie chiffrée de la sauvegarde du dossier patient informatisé (sauvegarde-dpi, écrite par le gardien) : copiée comme
-#     le reste ; une copie retirée du dossier principal n'est retirée d'ici que si elle est plus vieille de quelques jours
-#     (7 par défaut) que la plus récente du dossier principal. Dossier principal vidé : rien n'est retiré.
+#   - copie chiffrée de la sauvegarde du dossier patient informatisé (sauvegarde-dpi, écrite par le gardien) : jamais
+#     remplacée par une version différente, comme une saisie ; une différence est notée au journal, sans suspendre la copie
+#     (le gardien peut refaire une copie, chiffrée autrement, sous le même nom). Une copie retirée du
+#     dossier principal n'est retirée d'ici que si elle est plus vieille de quelques jours (7 par défaut) que la plus récente du dossier principal. Dossier principal vidé : rien n'est retiré.
 # Le retour après une panne (saisies faites sur le dossier de secours) se fait dans l'outil :
 # Administration → Sauvegardes et exports → Synchroniser maintenant (jamais par ce script en sens inverse).
 #
@@ -148,14 +149,16 @@ function Memes-Octets([string]$a, [string]$b) {
 $immuables = @('evenements', 'pieces', 'socle\evenements', 'socle\pieces')
 $modules = Join-Path $Principal 'modules'
 if (Test-Path -LiteralPath $modules) { foreach ($m in Get-ChildItem -LiteralPath $modules -Directory) { $immuables += @(('modules\' + $m.Name + '\evenements'), ('modules\' + $m.Name + '\pieces')) } }
+# Copies de la sauvegarde du DPI : jamais remplacées non plus, mais comptées à part (elles ne suspendent pas la copie)
+$immuables += 'sauvegarde-dpi'; $dpiDifferentes = 0
 $changees = New-Object 'System.Collections.Generic.List[string]'; $incomplets = New-Object 'System.Collections.Generic.List[object]'
 foreach ($d in $immuables) {
-  $source = Join-Path $Principal $d; $cible = Join-Path $Secours $d
+  $source = Join-Path $Principal $d; $cible = Join-Path $Secours $d; $motif = $(if ($d -eq 'sauvegarde-dpi') { '*.tdpi' } else { '*.enc' })
   if (-not (Test-Path -LiteralPath $source) -or -not (Test-Path -LiteralPath $cible)) { continue }
   $copies = @{}; $racine = (Get-Item -LiteralPath $cible).FullName
-  foreach ($f in (New-Object System.IO.DirectoryInfo $racine).EnumerateFiles('*.enc', [System.IO.SearchOption]::AllDirectories)) { $copies[$f.FullName.Substring($racine.Length).TrimStart('\')] = $f }
+  foreach ($f in (New-Object System.IO.DirectoryInfo $racine).EnumerateFiles($motif, [System.IO.SearchOption]::AllDirectories)) { $copies[$f.FullName.Substring($racine.Length).TrimStart('\')] = $f }
   $racine = (Get-Item -LiteralPath $source).FullName
-  foreach ($f in (New-Object System.IO.DirectoryInfo $racine).EnumerateFiles('*.enc', [System.IO.SearchOption]::AllDirectories)) {
+  foreach ($f in (New-Object System.IO.DirectoryInfo $racine).EnumerateFiles($motif, [System.IO.SearchOption]::AllDirectories)) {
     $relatif = $f.FullName.Substring($racine.Length).TrimStart('\'); $copie = $copies[$relatif]
     if ($null -eq $copie) { continue }
     if ($f.Length -gt 0 -and ($copie.Length -eq 0 -or $copie.LastWriteTimeUtc.Year -le 1980)) { $incomplets.Add(@($f.FullName, $copie.FullName)); continue }   # copie interrompue
@@ -164,10 +167,12 @@ foreach ($d in $immuables) {
     try {
       # Même contenu, autre date (copie faite par Tessera) : date alignée, pour ne pas relire le fichier à chaque passage
       if (Memes-Octets $f.FullName $copie.FullName) { [System.IO.File]::SetLastWriteTimeUtc($copie.FullName, $f.LastWriteTimeUtc) }
+      elseif ($d -eq 'sauvegarde-dpi') { $dpiDifferentes++ }
       else { $changees.Add(($d + '\' + $relatif).Replace('\', '/')) }
     } catch { Ecrire-Journal ('Saisie non comparée : ' + $relatif + ' (' + $_.Exception.Message + ')') }
   }
 }
+if ($dpiDifferentes) { Ecrire-Journal ($dpiDifferentes.ToString() + ' copie(s) de la sauvegarde du DPI différente(s) de celle(s) du dossier de secours : non recopiée(s)') }
 $changees.Sort([System.StringComparer]::Ordinal)
 # Saisies déjà vérifiées par le service informatique (-Accepter) : chemin et empreinte de la version changée
 $fichierChangees = Join-Path $Secours 'saisies-changees.txt'; $fichierAcceptees = Join-Path $Secours 'saisies-changees-verifiees.txt'
@@ -235,8 +240,9 @@ Ecrire-Journal ('Copie de ' + $Principal + ' vers ' + $Secours)
 # Premier passage : fichiers nouveaux seulement (/XC /XN /XO : aucun fichier existant remplacé)
 & $Robocopy $Principal $Secours /E /XC /XN /XO @options | Out-Null
 $code = $LASTEXITCODE
-# Second passage : fichiers qui changent normalement (coffre, repères, préférences…), sans les saisies ni les fichiers joints
-if ($code -lt 8) { & $Robocopy $Principal $Secours /E /XO @options evenements pieces | Out-Null; $code = $code -bor $LASTEXITCODE }
+# Second passage : fichiers qui changent normalement (coffre, repères, préférences…), sans les saisies, les fichiers joints ni les
+# copies de la sauvegarde du DPI
+if ($code -lt 8) { & $Robocopy $Principal $Secours /E /XO @options evenements pieces /XF *.tdpi | Out-Null; $code = $code -bor $LASTEXITCODE }
 # robocopy : 0 à 7 = réussite (avec ou sans fichiers copiés) ; 8 et plus = échec d'au moins un fichier
 if ($code -ge 8) { Ecrire-Journal ('ÉCHEC de robocopy (code ' + $code + ') : voir ' + $Detail); exit 2 }
 
