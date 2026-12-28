@@ -7,7 +7,7 @@
  */
 (function () {
   'use strict';
-  var SIC = self.SIC, U = SIC.ui, h = U.h, P = SIC.prescriptions, PS = SIC.planSoins, L = SIC.listesSoins, PA = SIC.pancarte, AC = SIC.accesClinique, C = SIC.crypto;
+  var SIC = self.SIC, U = SIC.ui, h = U.h, P = SIC.prescriptions, PS = SIC.planSoins, L = SIC.listesSoins, PA = SIC.pancarte, PO = SIC.posologie, AC = SIC.accesClinique, C = SIC.crypto;
   /** Remplace le contenu d'une zone, sans les éléments absents (null). */
   function poser(zone) { zone.replaceChildren.apply(zone, Array.prototype.slice.call(arguments, 1).filter(Boolean)); }
   var choix = { patient: null, tri: 'chambre', toutes: false };
@@ -58,20 +58,68 @@
     return { el: h('div', { role: 'group', 'aria-label': libelle }, h('b', { text: libelle }), h('div', { class: 'en-ligne rx-quand' }, d, t, maintenant ? h('button', { class: 'btn petit', type: 'button', onclick: function () { var m = P.local(Date.now()); d.value = m.slice(0, 10); t.value = m.slice(11); } }, 'Maintenant') : null)),
       lire: function () { return d.value ? d.value + 'T' + (t.value || (maintenant ? '00:00' : '23:59')) : ''; } };
   }
-  function champRythme(v, continu) {
+  /**
+   * Liste avec « Autre » ; `groupes` : [[titre, choix]] ou choix simples ; `o` : { vide, long, change }. Une valeur absente de la
+   * liste reste écrite telle quelle dans « Autre ».
+   */
+  function champListe(libelle, choixL, v, o) {
+    o = o || {}; v = v || '';
+    var max = o.max || 300, sel = h('select', { 'aria-label': libelle }), autre = o.long ? h('textarea', { rows: 2, maxlength: max }) : h('input', { type: 'text', maxlength: max });
+    autre.setAttribute('aria-label', libelle + ', autre');
+    function plats(l) { return l.reduce(function (r, x) { return r.concat(Array.isArray(x) ? x[1] : [x]); }, []); }
+    function opt(x) { return h('option', { value: x, text: x }); }
+    function poserChoix(l, val) {
+      var connu = !val || plats(l).indexOf(val) >= 0;
+      sel.replaceChildren.apply(sel, [h('option', { value: '', text: o.vide || 'À choisir' })].concat(l.map(function (x) { return Array.isArray(x) ? h('optgroup', { label: x[0] }, x[1].map(opt)) : opt(x); }), [h('option', { value: '*', text: 'Autre…' })]));
+      sel.value = connu ? val : '*'; autre.value = connu ? '' : val; autre.hidden = connu;
+    }
+    function lire() { return sel.value === '*' ? autre.value.trim() : sel.value; }
+    sel.addEventListener('change', function () { autre.hidden = sel.value !== '*'; if (!autre.hidden) autre.focus(); if (o.change) o.change(); });
+    autre.addEventListener('input', function () { if (o.change) o.change(); });
+    poserChoix(choixL, v);
+    return { el: h('label', {}, libelle, sel, autre), lire: lire, poser: poserChoix };
+  }
+  /** Dosage : un nombre et sa mesure, par substance ; `change` : appelé à chaque modification. */
+  function champDosages(v, change) {
+    var zone = h('div', { class: 'pile serre' }), l = [];
+    function ligne(d) {
+      var x = { s: h('input', { type: 'text', maxlength: 80, value: d.s || '', placeholder: 'substance', 'aria-label': 'Substance' }), v: h('input', { type: 'text', inputmode: 'decimal', maxlength: 12, class: 'champ-court', value: String(d.v || '').replace('.', ','), 'aria-label': 'Dosage' }),
+        u: h('select', { 'aria-label': 'Mesure du dosage' }, [h('option', { value: '', text: 'Mesure' })].concat(PO.MESURES.map(function (m) { return h('option', { value: m, text: m, selected: m === d.u }); }))),
+        pu: h('select', { 'aria-label': 'Dosage rapporté à' }, PO.PARS.map(function (p) { return h('option', { value: p.code, text: p.libelle, selected: p.code === (d.pu || '') }); })), pv: h('input', { type: 'text', inputmode: 'decimal', maxlength: 8, class: 'champ-court', value: String(d.pv || '').replace('.', ',') }) };
+      x.pv.setAttribute('aria-label', 'Dosage : nombre de ml, d’heures, de g ou de doses');
+      x.pu.addEventListener('change', function () { x.pv.value = x.pu.value === 'h' ? '24' : x.pu.value ? '1' : ''; dessiner(); change(); });
+      [x.s, x.v, x.pv].forEach(function (i) { i.addEventListener('input', change); }); x.u.addEventListener('change', change);
+      return x;
+    }
+    function dessiner() {
+      poser(zone, h('b', { text: 'Dosage' }));
+      l.forEach(function (x, i) {
+        zone.append(h('div', { class: 'en-ligne rx-dosage' }, l.length > 1 ? x.s : '', x.v, x.u, x.pu.value ? [h('span', { text: 'pour' }), x.pv] : '', x.pu, l.length > 1 ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Retirer cette substance', onclick: function () { l.splice(i, 1); dessiner(); change(); } }, '✕') : ''));
+      });
+      if (l.length < 6) zone.append(h('div', {}, h('button', { class: 'btn petit', type: 'button', onclick: function () { l.push(ligne({})); dessiner(); } }, 'Ajouter une substance')));
+    }
+    l = (v && v.length ? v : [{}]).map(ligne); dessiner();
+    return { el: zone, lire: function () { return l.filter(function (x) { return x.v.value.trim() || x.s.value.trim(); }).map(function (x) {
+      if (!(PO.nombre(x.v.value) > 0)) throw new Error('Le dosage est un nombre.');
+      return { s: l.length > 1 ? x.s.value : '', v: x.v.value, u: x.u.value, pu: x.pu.value, pv: x.pu.value ? x.pv.value : '' };
+    }); } };
+  }
+  /** `change` : appelé quand le rythme ou les heures changent. */
+  function champRythme(v, continu, change) {
+    change = change || function () {};
     var r = Object.assign({ type: continu ? 'continu' : 'heures', heures: [] }, v), zone = h('div', { class: 'pile serre' }), lire = null;
     var types = P.RYTHMES.filter(function (x) { return x.code !== 'continu' || continu; });
-    var sel = h('select', { 'aria-label': 'Rythme', onchange: function () { r = Object.assign({}, r, lire(), { type: sel.value }); dessiner(); } }, types.map(function (x) { return h('option', { value: x.code, text: x.libelle, selected: x.code === r.type }); }));
+    var sel = h('select', { 'aria-label': 'Rythme', onchange: function () { r = Object.assign({}, r, lire(), { type: sel.value }); dessiner(); change(); } }, types.map(function (x) { return h('option', { value: x.code, text: x.libelle, selected: x.code === r.type }); }));
     function heures() {
       var l = {}, puces = h('div', { class: 'rx-heures' }); (r.heures || []).forEach(function (x) { l[x] = 1; });
       function maj() {
         U.vider(puces);
-        P.MOMENTS.forEach(function (m) { puces.appendChild(h('button', { type: 'button', class: 'rx-puce' + (l[m.heure] ? ' actif' : ''), 'aria-pressed': l[m.heure] ? 'true' : 'false', onclick: function () { if (l[m.heure]) delete l[m.heure]; else l[m.heure] = 1; maj(); } }, m.libelle + ' ' + m.heure)); });
-        Object.keys(l).filter(function (x) { return !P.MOMENTS.some(function (m) { return m.heure === x; }); }).sort().forEach(function (x) { puces.appendChild(h('button', { type: 'button', class: 'rx-puce actif', 'aria-label': 'Retirer ' + x, onclick: function () { delete l[x]; maj(); } }, x + ' ✕')); });
+        P.MOMENTS.forEach(function (m) { puces.appendChild(h('button', { type: 'button', class: 'rx-puce' + (l[m.heure] ? ' actif' : ''), 'aria-pressed': l[m.heure] ? 'true' : 'false', onclick: function () { if (l[m.heure]) delete l[m.heure]; else l[m.heure] = 1; maj(); change(); } }, m.libelle + ' ' + m.heure)); });
+        Object.keys(l).filter(function (x) { return !P.MOMENTS.some(function (m) { return m.heure === x; }); }).sort().forEach(function (x) { puces.appendChild(h('button', { type: 'button', class: 'rx-puce actif', 'aria-label': 'Retirer ' + x, onclick: function () { delete l[x]; maj(); change(); } }, x + ' ✕')); });
       }
       maj();
       var autre = h('input', { class: 'rx-heure', type: 'time', 'aria-label': 'Autre heure' });
-      return { el: h('div', { class: 'pile serre' }, puces, h('div', { class: 'en-ligne' }, autre, h('button', { class: 'btn petit', type: 'button', onclick: function () { if (autre.value) { l[autre.value] = 1; autre.value = ''; maj(); } } }, 'Ajouter cette heure'))),
+      return { el: h('div', { class: 'pile serre' }, puces, h('div', { class: 'en-ligne' }, autre, h('button', { class: 'btn petit', type: 'button', onclick: function () { if (autre.value) { l[autre.value] = 1; autre.value = ''; maj(); change(); } } }, 'Ajouter cette heure'))),
         // Heure tapée sans « Ajouter » : prise en compte, pour ne pas la perdre
         lire: function () { return Object.keys(l).concat(autre.value ? [autre.value] : []).sort(); } };
     }
@@ -83,9 +131,9 @@
       else if (t === 'toutes') { n = num('Nombre d’heures', r.intervalle); zone.append(h('div', { class: 'en-ligne' }, 'Toutes les', n, 'heures, à partir du début')); lire = function () { return { type: t, intervalle: n.value }; }; }
       else if (t === 'jours') { n = num('Nombre de jours', r.intervalle); H = heures(); zone.append(h('div', { class: 'en-ligne' }, 'Tous les', n, 'jours, à'), H.el); lire = function () { return { type: t, intervalle: n.value, heures: H.lire() }; }; }
       else if (t === 'besoin') {
-        a = h('input', { type: 'text', maxlength: 300, value: r.indication || '', placeholder: 'dans quel cas, à quel seuil' }); b = num('Heures entre deux prises', r.minimum); c = num('Prises au plus sur 24 heures', r.maximum);
-        zone.append(h('label', {}, 'Indication' + (P.options(cfg()).obligatoires.indication ? ' (obligatoire)' : ''), a), h('div', { class: 'en-ligne' }, 'Au moins', b, 'heures entre deux prises ;', c, 'prises au plus sur 24 h'));
-        lire = function () { return { type: t, indication: a.value, minimum: b.value, maximum: c.value }; };
+        a = champListe('Indication' + (P.options(cfg()).obligatoires.indication ? ' (obligatoire)' : ''), P.options(cfg()).indications, r.indication); b = num('Heures entre deux prises', r.minimum); c = num('Prises au plus sur 24 heures', r.maximum);
+        zone.append(a.el, h('div', { class: 'en-ligne' }, 'Au moins', b, 'heures entre deux prises ;', c, 'prises au plus sur 24 h'));
+        lire = function () { return { type: t, indication: a.lire(), minimum: b.value, maximum: c.value }; };
       } else lire = function () { return { type: t }; };
     }
     dessiner();
@@ -107,34 +155,76 @@
   function formulaire(cat, el, v, service) {
     var parts = [], lecteurs = [], zone = h('div', { class: 'pile' });
     function ajouter(noeud, lire) { parts.push(noeud); if (lire) lecteurs.push(lire); }
-    var rythmeVu = null, zoneRythme = h('div');
-    function poserRythme(continu) { rythmeVu = champRythme(rythmeVu ? (continu || rythmeVu.lire().type !== 'continu' ? rythmeVu.lire() : null) : v.rythme || (cat === 'examen' ? { type: 'une' } : null), continu); zoneRythme.replaceChildren(rythmeVu.el); }
+    var majQuantites = function () {}, rythmeVu = null, zoneRythme = h('div');
+    function poserRythme(continu) { rythmeVu = champRythme(rythmeVu ? (continu || rythmeVu.lire().type !== 'continu' ? rythmeVu.lire() : null) : v.rythme || (cat === 'examen' ? { type: 'une' } : null), continu, majQuantites); majQuantites(); zoneRythme.replaceChildren(rythmeVu.el); }
     if (cat === 'traitement') {
-      var dosage = h('input', { type: 'text', maxlength: 160, value: v.dosage !== undefined ? v.dosage : (el && el.dosage) || '' });
+      // Prescription ancienne ou liste en texte libre : le texte est réparti dans les champs, et reste affiché pour être vérifié
+      var ecrit = v.dosage !== undefined ? v.dosage : (el && el.dosage) || '', prod = (v.dosages && v.dosages.length) || v.forme ? v : PO.deviner(ecrit);
+      var dosage = champDosages(prod.dosages, function () { majUnites(); }), forme = champListe('Forme', PO.FORMES.map(function (x) { return x.libelle; }), prod.forme, { max: 80, change: function () { majUnites(); } });
       var codes = el && el.voies.length ? el.voies : L.VOIES.map(function (x) { return x.code; });
       var voie = h('select', {}, (codes.length > 1 ? [h('option', { value: '', text: 'À choisir' })] : []).concat(codes.map(function (c) { return h('option', { value: c, text: L.voie(c).libelle, selected: v.voie === c }); })));
       var perf = h('input', { type: 'checkbox', checked: !!v.perfusion }), lignePerf = h('label', { class: 'case' }, perf, h('span', { text: 'Perfusion (poche et débit)' })), zoneDose = h('div'), pf = null;
-      var qte = h('input', { type: 'text', inputmode: 'decimal', maxlength: 12, value: v.quantite !== undefined ? v.quantite : (el && el.quantite) || '' }), idU = 'rx-unites', unite = h('input', { type: 'text', maxlength: 30, list: idU, value: v.unite !== undefined ? v.unite : (el && el.unite) || '' });
+      var qte = h('input', { type: 'text', inputmode: 'decimal', maxlength: 12, value: v.quantite !== undefined ? v.quantite : (el && el.quantite) || '' }), unite = champListe('Unité', [], v.unite !== undefined ? v.unite : (el && el.unite) || '', { max: 30, change: function () { majQuantites(); } });
+      var differentes = h('input', { type: 'checkbox', checked: !!v.quantites }), ligneDiff = h('label', { class: 'case' }, differentes, h('span', { text: 'Quantité différente selon l’heure' })), zoneQ = h('div', { class: 'pile serre' }), conv = h('p', { class: 'info rx-conversion', 'aria-live': 'polite' }), parHeure = Object.assign({}, v.quantites), champQ = h('label', {}, 'Quantité par prise', qte);
+      qte.addEventListener('input', function () { majConversion(); }); differentes.addEventListener('change', function () { majQuantites(); });
       var ecr = h('input', { type: 'checkbox', checked: !!v.ecraser, disabled: !!(el && el.entier) });
+      /** Ce qui est saisi, sans refus : sert aux unités proposées et à la conversion affichée. */
+      var provisoire = function () { var d = []; try { d = PO.lireDosages(dosage.lire()); } catch (e) { d = []; } return { dosages: d, forme: forme.lire(), unite: unite.lire(), quantite: qte.value }; };
+      var majUnites = function () {
+        var t = provisoire(), f = PO.formeDe(t.forme), l = f ? f.unites.slice() : [], m = t.dosages.length === 1 && t.dosages[0].u !== '%' ? [t.dosages[0].u] : [];
+        l = l.concat(m).filter(Boolean);
+        unite.poser((l.length ? [['Pour cette forme', l]] : []).concat([['Autres unités', L.UNITES.filter(function (u) { return l.indexOf(u) < 0; })]]), t.unite || (f && !qte.value ? f.unites[0] : ''));
+        majQuantites();
+      };
+      var majConversion = function () {
+        var t = provisoire(), hs = differentes.checked && !differentes.disabled ? Object.keys(champsH) : [];
+        if (hs.length) { t.rythme = { heures: hs }; t.quantites = {}; hs.forEach(function (x) { t.quantites[x] = champsH[x].value; }); }
+        var l = perf.checked ? [] : PO.conversions(t);
+        conv.hidden = !l.length; conv.textContent = l.map(function (c) { return c.texte; }).join(' ; ') + '.'; conv.className = (l.some(function (c) { return !c.exact; }) ? 'alerte' : 'info') + ' rx-conversion';
+      };
+      var champsH = {};
+      majQuantites = function () {
+        if (!rythmeVu) return;
+        Object.keys(champsH).forEach(function (x) { parHeure[x] = champsH[x].value; });
+        var r = rythmeVu.lire(), hs = !perf.checked && (r.type === 'heures' || r.type === 'jours') ? r.heures : [];
+        differentes.disabled = hs.length < 2; ligneDiff.hidden = hs.length < 2; champsH = {};
+        var oui = differentes.checked && hs.length > 1;
+        champQ.hidden = oui; zoneQ.hidden = !oui; U.vider(zoneQ);
+        if (oui) hs.forEach(function (x) {
+          var i = champsH[x] = h('input', { type: 'text', inputmode: 'decimal', maxlength: 12, class: 'champ-court', value: parHeure[x] !== undefined ? parHeure[x] : qte.value, 'aria-label': 'Quantité de ' + x, oninput: majConversion });
+          zoneQ.append(h('div', { class: 'en-ligne' }, h('span', { text: 'À ' + x + ' :' }), i, h('span', { text: unite.lire() })));
+        });
+        majConversion();
+      };
+      /** Quantités lues : la première heure sert de quantité commune quand elles diffèrent. */
+      var lireQ = function () {
+        var hs = differentes.checked && !differentes.disabled ? Object.keys(champsH).sort() : [], q = {};
+        if (!hs.length) return { quantite: qte.value };
+        hs.forEach(function (x) { q[x] = champsH[x].value.trim(); });
+        return hs.every(function (x) { return PO.nombre(q[x]) === PO.nombre(q[hs[0]]); }) ? { quantite: q[hs[0]] } : { quantite: q[hs[0]], quantites: q };
+      };
       var majDose = function () {
         var fam = voie.value ? L.voie(voie.value).famille : '';
         lignePerf.hidden = fam !== 'perfusion'; if (fam !== 'perfusion') perf.checked = false;
-        if (perf.checked) { pf = pf || champPerfusion(v.perfusion, dosage.value); zoneDose.replaceChildren(pf.el); }
-        else zoneDose.replaceChildren(h('div', { class: 'grille-2' }, h('label', {}, 'Quantité par prise', qte), h('label', {}, 'Unité', unite, h('datalist', { id: idU }, L.UNITES.map(function (u) { return h('option', { value: u }); })))));
+        if (perf.checked) { pf = pf || champPerfusion(v.perfusion, ecrit); zoneDose.replaceChildren(pf.el); }
+        else zoneDose.replaceChildren(h('div', { class: 'grille-2' }, champQ, unite.el), ligneDiff, zoneQ, conv);
         poserRythme(perf.checked || voie.value === 'O2');
       };
       voie.addEventListener('change', majDose); perf.addEventListener('change', function () { if (perf.checked) rythmeVu = null; majDose(); });
-      ajouter(h('div', { class: 'grille-2' }, h('label', {}, 'Dosage et forme', dosage), h('label', {}, 'Voie d’administration', voie)));
-      ajouter(lignePerf); ajouter(zoneDose);
+      ajouter(h('div', { class: 'grille-2 rx-produit' }, dosage.el, forme.el));
+      if (ecrit && !(v.dosages && v.dosages.length) && !v.forme) ajouter(h('small', { class: 'muted', text: (v.dosage !== undefined ? 'Écrit avant : « ' : 'Écrit dans la liste : « ') + ecrit + ' ». Vérifiez le dosage, la mesure et la forme.' }));
+      ajouter(h('label', {}, 'Voie d’administration', voie)); ajouter(lignePerf);
       ajouter(h('div', {}, h('label', { class: 'case' }, ecr, h('span', { text: 'À écraser ou à ouvrir' })), el && el.entier ? h('small', { class: 'muted', text: 'Selon le livret, ce traitement ne doit être ni écrasé ni ouvert.' }) : null));
-      lecteurs.push(function () { return { dosage: dosage.value, voie: voie.value, quantite: perf.checked ? '' : qte.value, unite: perf.checked ? '' : unite.value, ecraser: ecr.checked, stupefiant: !!(el && el.stupefiant), perfusion: perf.checked ? pf.lire() : undefined }; });
-      majDose();
+      lecteurs.push(function () { var ds = dosage.lire(), fo = forme.lire(); return Object.assign({ dosages: ds, forme: fo, dosage: PO.libProduit({ dosages: PO.lireDosages(ds), forme: fo }), voie: voie.value, unite: perf.checked ? '' : unite.lire() }, perf.checked ? { quantite: '' } : lireQ(), { ecraser: ecr.checked, stupefiant: !!(el && el.stupefiant), perfusion: perf.checked ? pf.lire() : undefined }); });
+      majUnites(); majDose();
     } else poserRythme(false);
     if (cat === 'examen') {
       var prec = h('input', { type: 'text', maxlength: 300, value: v.precision || '' }), jeun = h('input', { type: 'checkbox', checked: !!v.jeun });
       ajouter(h('label', {}, 'Précisions (facultatif)', prec)); ajouter(h('label', { class: 'case' }, jeun, h('span', { text: 'Patient à jeun' })), function () { return { precision: prec.value, jeun: jeun.checked }; });
     }
+    // La quantité vient après les heures : elle peut être propre à chacune
     ajouter(zoneRythme, function () { return { rythme: rythmeVu.lire() }; });
+    if (cat === 'traitement') ajouter(zoneDose);
     if (cat === 'soin') {
       var dms = L.elements(st().listes, 'dm', service), dejaDm = (v.dm || []).filter(function (x) { return !dms.some(function (y) { return y.code === x.code; }); }), pris = {}; (v.dm || []).forEach(function (x) { pris[x.code] = 1; });
       if ((el && el.dm) || (v.dm || []).length) {
@@ -159,8 +249,13 @@
     }
     var debut = champDate('Début', v.debut || P.local(Date.now()), true), fin = champDate('Fin (facultative)', v.fin, false);
     ajouter(h('div', { class: 'grille-2' }, debut.el, fin.el), function () { return { debut: debut.lire(), fin: fin.lire() }; });
-    var consigne = h('textarea', { rows: 2, maxlength: 1000 }); consigne.value = v.consigne || '';
-    ajouter(h('label', {}, 'Consigne (facultative)', consigne), function () { return { consigne: consigne.value }; });
+    if (cat === 'traitement') {
+      var consT = champListe('Consigne (facultative)', P.options(cfg()).consignes, v.consigne, { vide: 'Aucune', long: true, max: 1000 });
+      ajouter(consT.el, function () { return { consigne: consT.lire() }; });
+    } else {
+      var consigne = h('textarea', { rows: 2, maxlength: 1000 }); consigne.value = v.consigne || '';
+      ajouter(h('label', {}, 'Consigne (facultative)', consigne), function () { return { consigne: consigne.value }; });
+    }
     zone.append.apply(zone, parts);
     return { el: zone, lire: function () { return Object.assign.apply(null, [{}].concat(lecteurs.map(function (l) { return l(); }))); } };
   }
@@ -227,25 +322,69 @@
       try { await suite.valider(id); U.toast('Prescrit, et validé comme fait.'); } catch (x) { setTimeout(function () { U.alerte('Le soin est au plan, mais il n’a pas pu être validé comme fait : ' + (x.message || x) + ' Validez-le depuis le plan de soins.'); }, 200); }
     } }], { large: true });
   }
+  /** Ligne reprise du DPI : le changement d'un médecin vaut signature ; celui de l'IDE la laisse à signer. */
+  function signe(p) { return p.origine === 'reprise' && P.peutMedecin(rolesDans(p.service), cfg()) ? { signe: true } : null; }
   function modaleModifier(f, p) {
     var el = p.element ? L.trouver(st().listes, p.liste, p.service, p.element) : null, F = formulaire(p.categorie, el, p, p.service), proto = p.origine === 'protocole' ? champProtocole(p.service, p.protocole) : null;
-    return U.modale('Modifier — ' + p.libelle, h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Prescription actuelle : ' + [p.dosage, resume(p)].filter(Boolean).join(' · ') + '. Elle reste dans l’historique.' }), proto ? proto.el : null, F.el), [{ texte: 'Annuler' }, { texte: 'Modifier et signer', classe: 'primaire', action: async function () {
-      await s().enregistrer('PRESCRIPTION_MODIFICATION', Object.assign({ id: p.id, saisie: p.saisie, patientId: p.patientId, sejour: p.sejour, service: p.service, nom: moi(), protocole: proto ? proto.lire() : '' }, F.lire()));
+    return U.modale('Modifier — ' + p.libelle, h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Prescription actuelle : ' + [p.dosage, resume(p)].filter(Boolean).join(' · ') + '. Elle reste dans l’historique.' }), proto ? proto.el : null, F.el), [{ texte: 'Annuler' }, { texte: p.origine === 'reprise' && !signe(p) ? 'Modifier sans signer' : 'Modifier et signer', classe: 'primaire', action: async function () {
+      await s().enregistrer('PRESCRIPTION_MODIFICATION', Object.assign({ id: p.id, saisie: p.saisie, patientId: p.patientId, sejour: p.sejour, service: p.service, nom: moi(), protocole: proto ? proto.lire() : '' }, signe(p), F.lire()));
       U.toast('Prescription modifiée.');
     } }], { large: true });
   }
   function modaleEtat(p, etat) {
     var oblig = P.options(cfg()).obligatoires.motifArret, motif = h('input', { type: 'text', maxlength: 300 }), verbe = etat === 'arretee' ? 'Arrêter' : 'Suspendre';
     return U.modale(verbe + ' — ' + p.libelle, h('div', { class: 'pile' }, h('p', { text: etat === 'arretee' ? 'L’arrêt est définitif : pour reprendre, il faudra une nouvelle prescription.' : 'La prescription est mise en attente jusqu’à sa reprise.' }), h('label', {}, 'Motif' + (oblig ? ' (obligatoire)' : ' (facultatif)'), motif)),
-      [{ texte: 'Annuler' }, { texte: verbe + ' et signer', classe: 'primaire', action: async function () { await s().enregistrer('PRESCRIPTION_ETAT', { id: p.id, saisie: p.saisie, patientId: p.patientId, sejour: p.sejour, service: p.service, etat: etat, motif: motif.value, nom: moi() }); } }]);
+      [{ texte: 'Annuler' }, { texte: verbe + ' et signer', classe: 'primaire', action: async function () { await s().enregistrer('PRESCRIPTION_ETAT', Object.assign({ id: p.id, saisie: p.saisie, patientId: p.patientId, sejour: p.sejour, service: p.service, etat: etat, motif: motif.value, nom: moi() }, signe(p))); } }]);
   }
   function modaleHistorique(p) {
     var LIB = { suspendue: 'Suspendue', reprise: 'Reprise', arretee: 'Arrêtée' };
     var l = p.versions.map(function (v, i) { return { le: v.le, t: (i ? 'Modifiée : ' : 'Prescrite : ') + [v.dosage, v.voie && L.voie(v.voie) ? L.voie(v.voie).libelle : '', resumeV(v, p)].filter(Boolean).join(' · ') + (v.consigne ? ' · consigne : ' + v.consigne : ''), par: auteur(v.par, v.nom) }; });
     l.push({ le: p.modifieLe || p.le, t: (p.versions.length ? 'Modifiée : ' : 'Prescrite : ') + [p.dosage, p.voie && L.voie(p.voie) ? L.voie(p.voie).libelle : '', resume(p)].filter(Boolean).join(' · ') + (p.consigne ? ' · consigne : ' + p.consigne : ''), par: auteur(p.modifiePar || p.par, p.modifieNom || p.nom) });
+    if (p.signature) l.push({ le: p.signature.le, t: 'Signée par le médecin', par: auteur(p.signature.par, p.signature.nom) });
     p.etats.forEach(function (e) { l.push({ le: e.le, t: LIB[e.etat] + (e.motif ? ' : ' + e.motif : ''), par: auteur(e.par, e.nom) }); });
     l.sort(function (a, b) { return String(b.le).localeCompare(String(a.le)); });
     return U.modale('Historique — ' + p.libelle, h('ul', { class: 'rx-historique' }, l.map(function (x) { return h('li', {}, h('b', { text: quand(x.le) }), h('span', { text: x.t }), h('small', { class: 'muted', text: x.par })); })), [{ texte: 'Fermer' }]);
+  }
+
+  // ------------------------------------------------------------ Lignes reprises du DPI, à signer (0.179.0)
+  async function signer(l) {
+    var p = l[0];
+    try {
+      await s().enregistrer(P.SIGNATURE, { patientId: p.patientId, sejour: p.sejour, service: p.service, nom: moi(), lignes: l.map(function (x) { return { id: x.id, saisie: x.saisie, jusqua: x.modifieLe || x.le }; }) });
+      U.toast(l.length > 1 ? l.length + ' prescriptions signées.' : 'Prescription signée.');
+    } catch (e) { U.alerte(e.message); }
+  }
+  /** Ce que la comparaison avec le DPI permet de dire d'une ligne : { texte, ecart }. */
+  function constat(p) {
+    var l = P.ecartsDpi(p);
+    if (!l) return { texte: 'Texte du DPI non compris : comparez vous-même les deux textes.', ecart: true };
+    if (l.length) return { texte: (l.length > 1 ? l.length + ' écarts' : 'Un écart') + ' avec le DPI', ecart: true, l: l };
+    return p.source.lu.sansHoraire ? { texte: 'Le DPI ne donne ni heure ni moment : les heures sont à vérifier.', ecart: true } : { texte: 'Correspond au texte du DPI.' };
+  }
+  function valeur(x, v) { return x.quoi === 'Voie' && L.voie(v) ? L.voie(v).libelle.toLowerCase() : v; }
+  /** Face à face DPI / Tessera, le même pour l'IDE et pour le médecin ; les lignes qui bloquent une prise sont en tête. */
+  function panneauSigner(f, l, roles, ecrit) {
+    l = l.filter(P.aSigner);
+    if (!l.length) return null;
+    var medecin = ecrit && P.peutMedecin(roles, cfg()), bloquees = l.filter(function (p) { return P.attenteSignature(p, cfg()); });
+    l = bloquees.concat(l.filter(function (p) { return bloquees.indexOf(p) < 0; }));
+    async function tout() {
+      var par = {}, n = l.filter(function (p) { return constat(p).ecart; }).length;
+      if (!await U.confirmer('Signer les ' + l.length + ' prescriptions reprises du DPI pour ' + nomP(f) + ' ?' + (n ? ' Pour ' + n + ' d’entre elles, un écart ou un point à vérifier est signalé : votre signature vaut pour ce qui est écrit dans Tessera.' : ''))) return;
+      // Fiche fusionnée : une signature par ancienne fiche
+      l.forEach(function (p) { (par[p.patientId] = par[p.patientId] || []).push(p); });
+      for (var k in par) await signer(par[k]);
+    }
+    return h('section', { class: 'rx-signer', 'aria-label': 'Prescriptions reprises du DPI, à signer' }, h('div', { class: 'rx-tete' }, h('h2', { text: 'Reprises du DPI, non signées (' + l.length + ')' }), medecin && l.length > 1 ? h('button', { class: 'btn primaire', type: 'button', onclick: tout }, 'Tout signer') : null),
+      h('p', { class: 'muted', text: (medecin ? 'Comparez chaque ligne avec le texte du DPI, puis signez.' : 'Le médecin doit signer ces lignes.') + (bloquees.length ? ' ' + (bloquees.length > 1 ? bloquees.length + ' lignes attendent' : 'Une ligne attend') + ' sa signature avant toute prise.' : '') }),
+      h('ul', { class: 'rx-lignes' }, l.map(function (p) {
+        var k = constat(p), at = P.attenteSignature(p, cfg()), agir = ecrit && P.peutAgir(p, roles, cfg());
+        return h('li', { class: 'rx-ligne rx-face' + (at ? ' rx-suspendue' : ''), 'data-signer': p.id }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), at ? h('span', { class: 'badge warn', text: 'Signature d’abord' }) : h('span', { class: 'badge', text: 'Non signée' })),
+          h('div', { class: 'grille-2' }, h('div', {}, h('small', { class: 'muted', text: 'Écrit dans le DPI' + (p.source && p.source.date ? ', sauvegarde du ' + P.libDate(p.source.date) : '') }), h('div', { text: (p.source && p.source.texte) || '' })),
+            h('div', {}, h('small', { class: 'muted', text: 'Dans Tessera' }), h('div', { text: [p.dosage, p.voie ? L.voie(p.voie).libelle : '', resume(p)].filter(Boolean).join(' · ') }), p.consigne ? h('div', { text: 'Consigne : ' + p.consigne }) : null)),
+          h('div', { class: k.ecart ? 'rx-attention' : 'rx-conforme', text: k.texte }), k.l ? h('ul', { class: 'rx-ecarts' }, k.l.map(function (x) { return h('li', { text: x.quoi + ' : ' + valeur(x, x.dpi) + ' dans le DPI, ' + valeur(x, x.tessera) + ' dans Tessera' }); })) : null,
+          agir ? h('div', { class: 'rx-actions' }, medecin ? h('button', { class: 'btn primaire petit', type: 'button', 'aria-label': 'Signer ' + p.libelle, onclick: function () { signer([p]); } }, 'Signer') : null, h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Modifier ' + p.libelle, onclick: function () { modaleModifier(f, p); } }, 'Modifier'), h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Arrêter ' + p.libelle, onclick: function () { modaleEtat(p, 'arretee'); } }, 'Arrêter')) : null);
+      })));
   }
 
   // ------------------------------------------------------------ Ordonnance
@@ -254,13 +393,13 @@
     var bouton = function (t, fn, aria) { return h('button', { class: 'btn petit', type: 'button', 'aria-label': aria + ' ' + p.libelle, onclick: fn }, t); };
     return h('li', { class: 'rx-ligne rx-' + stt, 'data-rx': p.id },
       h('div', { class: 'rx-tete' }, h('b', { class: 'rx-nom', text: p.libelle }), p.dosage ? h('span', { text: p.dosage }) : null, p.voie ? U.listesSoins.etiquetteVoie(p.voie) : null,
-        h('span', { class: 'badge ' + BADGES[stt], text: P.STATUTS[stt] }), p.stupefiant ? h('span', { class: 'badge bad', text: 'Stupéfiant' }) : null, !p.element ? h('span', { class: 'badge', text: 'Hors liste' }) : null),
+        h('span', { class: 'badge ' + BADGES[stt], text: P.STATUTS[stt] }), P.aSigner(p) ? h('span', { class: 'badge warn', text: 'Non signée' }) : null, p.stupefiant ? h('span', { class: 'badge bad', text: 'Stupéfiant' }) : null, !p.element ? h('span', { class: 'badge', text: 'Hors liste' }) : null),
       h('div', { text: resume(p) }), p.consigne ? h('div', {}, h('b', { text: 'Consigne : ' }), p.consigne) : null,
       p.suspension && stt === 'suspendue' ? h('div', { class: 'rx-attention', text: 'Suspendue le ' + quand(p.suspension.le) + (p.suspension.motif ? ' : ' + p.suspension.motif : '') }) : null,
       p.arret ? h('div', { text: 'Arrêtée le ' + quand(p.arret.le) + ' par ' + auteur(p.arret.par, p.arret.nom) + (p.arret.motif ? ' : ' + p.arret.motif : '') }) : null,
-      h('small', { class: 'muted', text: 'Du ' + P.libDate(p.debut) + (p.fin ? ' au ' + P.libDate(p.fin) : ', sans date de fin') + ' · ' + P.ORIGINES[p.origine] + (p.protocole ? ' (' + p.protocole + ')' : '') + ' · ' + auteur(p.modifiePar || p.par, p.modifieNom || p.nom) + ', ' + quand(p.modifieLe || p.le) }),
+      h('small', { class: 'muted', text: 'Du ' + P.libDate(p.debut) + (p.fin ? ' au ' + P.libDate(p.fin) : ', sans date de fin') + ' · ' + P.ORIGINES[p.origine] + (p.protocole ? ' (' + p.protocole + ')' : '') + ' · ' + auteur(p.modifiePar || p.par, p.modifieNom || p.nom) + ', ' + quand(p.modifieLe || p.le) + (p.signature ? ' · signée par ' + auteur(p.signature.par, p.signature.nom) + ', ' + quand(p.signature.le) : '') }),
       h('div', { class: 'rx-actions' }, agir ? [bouton('Modifier', function () { modaleModifier(f, p); }, 'Modifier'),
-        p.suspension ? bouton('Reprendre', async function () { try { await s().enregistrer('PRESCRIPTION_ETAT', { id: p.id, saisie: p.saisie, patientId: p.patientId, sejour: p.sejour, service: p.service, etat: 'reprise', nom: moi() }); } catch (e) { U.alerte(e.message); } }, 'Reprendre') : bouton('Suspendre', function () { modaleEtat(p, 'suspendue'); }, 'Suspendre'),
+        P.aSigner(p) && !P.peutMedecin(roles, cfg()) ? null : p.suspension ? bouton('Reprendre', async function () { try { await s().enregistrer('PRESCRIPTION_ETAT', Object.assign({ id: p.id, saisie: p.saisie, patientId: p.patientId, sejour: p.sejour, service: p.service, etat: 'reprise', nom: moi() }, signe(p))); } catch (e) { U.alerte(e.message); } }, 'Reprendre') : bouton('Suspendre', function () { modaleEtat(p, 'suspendue'); }, 'Suspendre'),
         bouton('Arrêter', function () { modaleEtat(p, 'arretee'); }, 'Arrêter')] : null, p.versions.length || p.etats.length ? bouton('Historique', function () { modaleHistorique(p); }, 'Historique de') : null, U.transmissionsCiblees.boutonLien(f, { type: 'rx', element: p.id, rx: p.id, libelle: 'Prescription : ' + [p.libelle, p.dosage].filter(Boolean).join(' ') }, true)),
       U.transmissionsCiblees.reperes(f, function (l) { return l.lien.rx === p.id || l.id === p.transmission; }, p.transmission));
   }
@@ -292,7 +431,7 @@
   function lignesOrdonnance(c0) {
     var f = c0.f, roles = c0.roles, ecrit = c0.ecrit, l = P.dePatient(st(), idsDe(f), c0.sj.id), t = Date.now();
     var actives = l.filter(function (p) { var x = P.statut(p, t); return x !== 'arretee' && x !== 'terminee'; }), passees = l.filter(function (p) { return actives.indexOf(p) < 0; });
-    return h('div', { class: 'pile' },
+    return h('div', { class: 'pile' }, panneauSigner(f, l, roles, ecrit),
       P.CATEGORIES.map(function (c) {
         var x = actives.filter(function (p) { return p.categorie === c.code; });
         return h('section', { class: 'rx-categorie', 'data-categorie': c.code }, h('h2', { text: c.libelle + ' (' + x.length + ')' }), x.length ? h('ul', { class: 'rx-lignes' }, x.map(function (p) { return ligne(f, p, roles, ecrit); })) : h('p', { class: 'muted', text: 'Aucune prescription en cours.' }));
@@ -345,7 +484,14 @@
   }
   function vueListes() { return h('div', { class: 'pile' }, h('div', { class: 'barre' }, h('h1', { text: 'Listes des prescriptions' })), U.listesSoins.ecran()); }
 
-  var LIB = { PRESCRIPTION: 'Prescription', PRESCRIPTION_MODIFICATION: 'Prescription modifiée', PRESCRIPTION_ETAT: 'Prescription suspendue, reprise ou arrêtée', PRESCRIPTIONS_LISTE: 'Liste des prescriptions', PRESCRIPTIONS_IMPRESSION: 'Plan de soins imprimé',
+  /** Rappel au médecin : lignes reprises du DPI encore à signer, pour les patients affichés. */
+  function aSignerInfo() {
+    if (!P.fonctionActive(cfg()) || s().apercu) return [];
+    var l = patients().map(function (f) { return { f: f, n: acces(f).ok && ouverture(f.service) === 'ouvert' && P.peutMedecin(rolesDans(f.service), cfg()) ? P.dePatient(st(), idsDe(f), sejourEnCours(f).id).filter(P.aSigner).length : 0 }; }).filter(function (x) { return x.n; }), n = l.reduce(function (t, x) { return t + x.n; }, 0);
+    return n ? [{ id: 'rx-signer-' + l.map(function (x) { return x.f.id + x.n; }).join(','), niveau: 'warn', titre: 'Prescriptions reprises du DPI, à signer : ' + n, detail: l.slice(0, 6).map(function (x) { return nomP(x.f) + ' (' + x.n + ')'; }).join(' ; '), ouvrir: function () { choix.patient = l[0].f.id; U.ouvrirFenetre('prescriptions', 'ordonnance'); } }] : [];
+  }
+
+  var LIB = { PRESCRIPTION: 'Prescription', PRESCRIPTION_MODIFICATION: 'Prescription modifiée', PRESCRIPTION_ETAT: 'Prescription suspendue, reprise ou arrêtée', PRESCRIPTION_SIGNATURE: 'Prescriptions reprises du DPI signées', PRESCRIPTIONS_LISTE: 'Liste des prescriptions', PRESCRIPTIONS_IMPRESSION: 'Plan de soins imprimé',
     ADMINISTRATION: 'Administration', ADMINISTRATION_CORRECTION: 'Administration corrigée', ADMINISTRATION_SIGNALEMENT: 'Problème signalé après une prise', ADMINISTRATION_DEPLACEMENT: 'Prise déplacée', PRESCRIPTION_LECTURE: 'Changements de traitement lus',
     MESURE: 'Mesure', MESURE_CORRECTION: 'Mesure corrigée ou retirée' };
   SIC.modules.completerInterface('prescriptions', {
@@ -353,8 +499,8 @@
     // Plan de soins et tour du service : ui-plan-soins.js, chargé ensuite
     vues: { plan: function () { return U.planSoins.vuePlan(); }, tour: function () { return U.planSoins.vueTour(); }, ordonnance: vueOrdonnance, listes: vueListes },
     pastille: function () { return U.planSoins ? U.planSoins.enRetard().length : 0; },
-    informations: function () { return U.planSoins ? U.planSoins.informations() : []; },
-    admin: { onglets: function () { return [['prescriptions-listes', 'Listes', [U.listesSoins.panneauListes()]], ['prescriptions-plan', 'Plan de soins', [U.planSoins.panneauReglages()]], ['prescriptions-pancarte', 'Pancarte', [U.pancarte.panneauReglages()]], ['prescriptions-reglages', 'Champs obligatoires', [U.listesSoins.panneauObligatoires()]]]; }, cadre: function () { return [U.listesSoins.panneauListes(), U.planSoins.panneauReglages(), U.pancarte.panneauReglages()]; } },
+    informations: function () { return aSignerInfo().concat(U.planSoins ? U.planSoins.informations() : []); },
+    admin: { onglets: function () { return [['prescriptions-listes', 'Listes', [U.listesSoins.panneauListes()]], ['prescriptions-plan', 'Plan de soins', [U.planSoins.panneauReglages()]], ['prescriptions-pancarte', 'Pancarte', [U.pancarte.panneauReglages()]], ['prescriptions-reglages', 'Champs et signature', [U.listesSoins.panneauObligatoires()]]]; }, cadre: function () { return [U.listesSoins.panneauListes(), U.planSoins.panneauReglages(), U.pancarte.panneauReglages()]; } },
     // Actions croisées (0.136.0) : soin décidé dans une transmission ciblée ; l'agent le choisit dans la liste, le règle et le signe
     formulaires: { 'prescriptions.soin': function (v) {
       var f = fiches()[v.patient], sj = f && sejourEnCours(f), a = f && acces(f);
@@ -374,6 +520,7 @@
         var d = e.data || {};
         if (e.type === 'PRESCRIPTIONS_LISTE') { var l = L.liste(d.liste); return (l ? l.libelle : d.liste) + ' (' + (d.service === '*' ? 'établissement' : U.libService(d.service)) + ') : ' + (d.mode === 'retrait' ? (d.codes || []).length + ' élément(s) retiré(s) (' + (d.codes || []).slice(0, 5).join(', ') + ')' : (d.elements || []).length + ' élément(s)' + (d.mode === 'remplacer' ? ', liste remplacée' : ' ajoutés ou modifiés') + (d.fichier ? ' (« ' + d.fichier + ' »)' : '')); }
         if (e.type === P.IMPRESSION) return (d.patients || []).map(function (id) { return fiches()[id] ? nomP(fiches()[id]) : id; }).join(', ') + ' : 24 heures à partir du ' + PS.lib(String(d.de));
+        if (e.type === P.SIGNATURE) return (fiches()[d.patientId] ? nomP(fiches()[d.patientId]) : d.patientId) + ' — ' + (d.lignes || []).map(function (x) { return (st().prescriptions[x.id] || {}).libelle || x.id; }).join(', ');
         if (P.TYPES_MESURE.indexOf(e.type) >= 0) return U.pancarte.resumeJournal(e);
         if (P.TYPES_PLAN.indexOf(e.type) >= 0 || e.type === 'PRESCRIPTION_LECTURE') return U.planSoins.resumeJournal(e);
         var f = fiches()[d.patientId], p = st().prescriptions[d.id];

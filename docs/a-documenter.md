@@ -64,3 +64,20 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Limites** : mise en page déduite d'un relevé masqué, à confirmer sur de vrais documents ; administrations (colonnes de droite) non lues ; mélanges et perfusions reconnus mais non détaillés.
 - **Tests** : `tests/prescriptions-dpi.test.js`, parcours des écrans partie 11.
 - À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/06`, `kit/14`.
+
+## 0.179.0 — posologie en champs séparés, quantité par prise, signature du médecin (28 décembre 2026)
+
+- **Demande du porteur** (28 décembre 2026) : étape 2 de la reprise des prescriptions du DPI. Aucun import à cette étape : les lignes « reprises du DPI » n'existent que dans la démonstration, tant que la fonction `reprise-prescriptions-dpi` (étape 3) n'est pas livrée.
+- **Dosage, mesure et forme séparés** : nombre, mesure (mg, g, µg…), rapporté à (unité, ml, heures, g, dose), plusieurs substances possibles, forme en liste avec « Autre ». Une ancienne prescription ou une ligne du livret en texte libre est répartie dans les champs, le texte d'origine restant affiché ; ce qui n'est pas reconnu reste écrit tel quel dans la forme.
+- **Quantité propre à chaque prise** (1 cp à 8 h, 2 cp à 20 h) : reprise par le plan de soins, la validation, l'impression et l'historique. Une prise passée est comparée à la version de la prescription en vigueur à son heure (avant : toujours à la version actuelle).
+- **Conversion** unités / dose affichée avec sa formule, jamais arrondie ; signalée si la forme ne se partage pas ainsi ; n'empêche pas d'enregistrer. Aucune dose jugée ni calculée d'après le patient.
+- **Listes** : indications « si besoin » et consignes, réglables par l'établissement, « Autre » toujours ajouté.
+- **Lignes reprises du DPI** (origine `reprise`) : préparées par l'IDE, « Non signées », face à face texte du DPI / Tessera avec les écarts écrits ; signature du médecin ligne par ligne ou pour tout le patient ; modifier par le médecin vaut signature ; après la signature, l'IDE ne change plus la ligne. Une ligne changée sur un autre poste avant la signature reste à signer.
+- **Avant la signature** : administrable seulement si la ligne est conforme au DPI et si le DPI donne l'heure ou le moment ; « matin, midi, soir » : heures du service, dans la tranche du moment. Réglable (administrateur) : conforme (défaut), conforme même sans heure, aucune prise avant signature. Une ligne qui diffère du DPI, ou dont le texte n'est pas compris, attend toujours le médecin. La prise peut être notée « non administrée » ou déplacée.
+- **Fichiers** : `app/js/posologie.js` (nouveau), `module-prescriptions.js`, `plan-soins.js`, `ui-prescriptions.js`, `ui-plan-soins.js`, `ui-listes-soins.js`, `demo-prescriptions.js`.
+- **Saisies** : `PRESCRIPTION` et `PRESCRIPTION_MODIFICATION` : `dosages`, `forme`, `quantites` (par heure), `source` { texte, date, lu }, `signe` ; nouvelle saisie `PRESCRIPTION_SIGNATURE` { lignes: [{ id, saisie, jusqua }] }, réservée aux médecins, contrôlée aussi à la lecture du journal. **Réglages** : `prescriptions` : `avantSignature`, `indications`, `consignes`.
+- **Mise en place** : tous les postes doivent être à jour ; une version plus ancienne n'affiche que la quantité de la première heure.
+- **Choix de Claude, à confirmer** : tranches des moments (matin 5 h à 11 h, midi 11 h à 15 h, goûter 15 h à 17 h 30, soir 17 h à 21 h, coucher à partir de 20 h 30) ; l'IDE peut arrêter une ligne reprise non signée ; les écarts d'indication, de consigne et de dates ne sont pas comparés.
+- **À valider** : direction juridique et pharmacien (administrer d'après une ligne reportée par l'IDE et pas encore signée) ; direction des soins et commission médicale (règle avant signature, listes).
+- **Tests** : `tests/posologie.test.js`, parcours des écrans partie 9.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/06`, `kit/17`, `kit/18`, `CLAUDE.md` § 7.

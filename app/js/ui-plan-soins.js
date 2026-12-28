@@ -7,7 +7,7 @@
  */
 (function () {
   'use strict';
-  var SIC = self.SIC, U = SIC.ui, h = U.h, P = SIC.prescriptions, PS = SIC.planSoins, PA = SIC.pancarte, C = SIC.crypto, RX = U.prescriptions;
+  var SIC = self.SIC, U = SIC.ui, h = U.h, P = SIC.prescriptions, PS = SIC.planSoins, PA = SIC.pancarte, PO = SIC.posologie, C = SIC.crypto, RX = U.prescriptions;
   var COLONNES = 12, vue = { pas: 2, decalage: 0, replies: {}, toutLire: false };
   var SIGNES = { fait: '✓', partiel: '◐', nonfait: '✕', retard: '!', afaire: '○', avenir: '·' };
 
@@ -24,10 +24,14 @@
   function pluriel(n, un, des) { return n + ' ' + (n > 1 ? des : un); }
   /** Dose prescrite, en quelques mots : « 1 cp », « poche de 500 ml ». */
   function dose(p) { return p.categorie !== 'traitement' ? '' : P.resume(Object.assign({}, p, { rythme: null, ecraser: p.ecraser })); }
+  /** Dose d'une prise précise : celle de son heure, dans la version qui s'y applique. */
+  function doseDe(x) { var p = x.p; if (p.categorie !== 'traitement' || p.perfusion) return dose(p); return dose(Object.assign({}, p, PS.doseA(p, x.prevu || x.place), { quantites: null })); }
+  /** Pourquoi la ligne attend la signature du médecin avant toute prise ; '' si elle est administrable. */
+  function attente(p) { return P.attenteSignature(p, cfg()); }
   function nomLigne(p) { return [p.libelle, p.dosage, dose(p)].filter(Boolean).join(' · '); }
   function base(f, sj) { return { patientId: f.id, sejour: sj.id, service: f.service, nom: RX.moi() }; }
   function nouvelId() { return 'AD-' + C.hex(C.aleatoire(8)); }
-  function lignePrise(x, o) { return Object.assign({ id: nouvelId(), rx: x.p.id, saisie: x.p.saisie, prevu: x.prevu || '', quantite: x.p.quantite || '' }, o); }
+  function lignePrise(x, o) { return Object.assign({ id: nouvelId(), rx: x.p.id, saisie: x.p.saisie, prevu: x.prevu || '', quantite: x.p.perfusion ? '' : PS.doseA(x.p, x.prevu || '').quantite }, o); }
   /** Une fiche fusionnée garde ses prescriptions sous son ancien identifiant : la saisie porte celui de la prescription. */
   function baseDe(x, f, sj) { return Object.assign(base(f, sj), { patientId: x.p.patientId }); }
 
@@ -47,15 +51,16 @@
     return { el: h('div', { class: 'ps-choix', role: 'radiogroup' }, l.map(function (x) { return h('label', { class: 'case' }, x.r, h('span', { text: x.c[1] })); })), lire: function () { var x = l.filter(function (y) { return y.r.checked; })[0]; return x ? x.c[0] : ''; } };
   }
   /** Champs d'une administration ; `v` : valeurs de départ. */
-  function champsPrise(p, sv, v) {
+  function champsPrise(p, sv, v, prevu) {
+    var D = PS.doseA(p, prevu || '');
     var quand = RX.champDate('Heure de l’administration', v.heure || P.local(Date.now()), true);
-    var qte = h('input', { type: 'text', inputmode: 'decimal', maxlength: 12, value: v.quantite !== undefined ? v.quantite : p.quantite || '' }), justif = h('input', { type: 'text', maxlength: 300, value: v.justification || '' });
+    var qte = h('input', { type: 'text', inputmode: 'decimal', maxlength: 12, value: v.quantite !== undefined ? v.quantite : D.quantite }), justif = h('input', { type: 'text', maxlength: 300, value: v.justification || '' });
     var ligneJ = h('label', {}, 'Pourquoi cette quantité ?' + (obligatoire('justificationDose') ? ' (obligatoire)' : ''), justif), avecQte = p.categorie === 'traitement' && !p.perfusion;
     var note = h('textarea', { rows: 2, maxlength: 500 }); note.value = v.note || '';
     var motif = champMotif(sv, v.motif), zoneFait = h('div', { class: 'pile serre' }), zoneNon = h('div', { class: 'pile serre' }, h('b', { text: 'Motif' }), motif.el);
-    function majQ() { ligneJ.hidden = !avecQte || String(qte.value).trim().replace(',', '.') === String(p.quantite).replace(',', '.'); }
+    function majQ() { ligneJ.hidden = !avecQte || String(qte.value).trim().replace(',', '.') === String(D.quantite).replace(',', '.'); }
     qte.addEventListener('input', majQ); majQ();
-    if (avecQte) zoneFait.append(h('div', { class: 'en-ligne' }, h('label', { class: 'en-ligne' }, 'Quantité donnée', h('span', { class: 'ps-quantite' }, qte)), h('span', { text: p.unite })), ligneJ);
+    if (avecQte) zoneFait.append(h('div', { class: 'en-ligne' }, h('label', { class: 'en-ligne' }, 'Quantité donnée', h('span', { class: 'ps-quantite' }, qte)), h('span', { text: D.unite })), prevu && p.quantites ? h('small', { class: 'muted', text: 'Prescrit à ' + prevu.slice(11) + ' : ' + D.quantite + ' ' + PO.accorder(D.quantite, D.unite) }) : null, ligneJ);
     return { el: h('div', { class: 'pile serre' }, zoneFait, zoneNon, quand.el, h('label', {}, 'Note (facultative)', note)),
       montrer: function (etat) { zoneFait.hidden = etat === 'nonfait'; zoneNon.hidden = etat !== 'nonfait'; },
       lire: function (etat) { return { etat: etat, heure: quand.lire(), motif: etat === 'nonfait' ? motif.lire() : '', quantite: etat === 'nonfait' ? '' : qte.value.trim(), justification: ligneJ.hidden || etat === 'nonfait' ? '' : justif.value, note: note.value }; } };
@@ -72,16 +77,17 @@
     if (x.prise) return modaleDetail(c, x);
     var p = x.p, traitement = p.categorie === 'traitement', sansPrevu = !x.prevu, o = options(c.f.service);
     if (!c.ecrit || !peutAdm(p, c.roles)) { var bp = c.ecrit && droitAdm(p, c.roles) && U.postes && U.postes.blocage(p); return U.modale(p.libelle, h('div', { class: 'pile' }, entetePrise(x), bp ? h('p', { class: 'info', text: bp.texte }) : null), [{ texte: 'Fermer' }]); }
-    var F = champsPrise(p, c.f.service, { heure: x.heureProposee }), vers = RX.champDate('Nouvelle heure', x.attendu, false), motifD = h('input', { type: 'text', maxlength: 300 });
+    var at = attente(p), F = champsPrise(p, c.f.service, { heure: x.heureProposee }, x.prevu), vers = RX.champDate('Nouvelle heure', x.attendu, false), motifD = h('input', { type: 'text', maxlength: 300 });
     var zoneD = h('div', { class: 'pile serre' }, vers.el, h('label', {}, 'Motif du déplacement' + (obligatoire('motifDeplacement') ? ' (obligatoire)' : ''), motifD));
     var codes = PA.mesuresDe(p), G = codes.length && U.pancarte.peut(c) ? U.pancarte.champsMesures(c, codes) : null;
-    var choix = sansPrevu ? null : radios('ps-etat', [['fait', traitement ? 'Administré' : 'Fait'], ['partiel', traitement ? 'Pris en partie' : 'Fait en partie'], ['nonfait', traitement ? 'Non administré' : 'Non fait'], ['deplacer', 'Déplacer']], 'fait', maj);
+    if (at && sansPrevu) return U.modale(p.libelle, h('div', { class: 'pile' }, entetePrise(x), h('p', { class: 'alerte', text: at })), [{ texte: 'Fermer' }]);
+    var choix = sansPrevu ? null : radios('ps-etat', [['fait', traitement ? 'Administré' : 'Fait'], ['partiel', traitement ? 'Pris en partie' : 'Fait en partie'], ['nonfait', traitement ? 'Non administré' : 'Non fait'], ['deplacer', 'Déplacer']].filter(function (y) { return !at || (y[0] !== 'fait' && y[0] !== 'partiel'); }), at ? 'nonfait' : 'fait', maj);
     function etat() { return choix ? choix.lire() : 'fait'; }
     function maj() { var d = etat() === 'deplacer'; if (G) G.el.hidden = d || etat() === 'nonfait'; F.el.hidden = d; zoneD.hidden = !d; if (!d) F.montrer(etat()); }
     maj();
     var tot = x.prevu ? P.local(PS.ms(x.attendu) - o.avance * PS.MIN) : '', trop = tot && P.local(Date.now()) < tot;
     return U.modale((sansPrevu ? (p.perfusion ? 'Poser une poche' : 'Donner si besoin') : traitement ? 'Administration' : 'Valider') + ' — ' + RX.nomP(c.f), h('div', { class: 'pile' }, entetePrise(x),
-      trop ? h('p', { class: 'info', text: 'Validation possible à partir du ' + PS.lib(tot) + '. Pour donner plus tôt, déplacez la prise.' }) : null, choix ? choix.el : null, G ? G.el : null, F.el, zoneD),
+      trop ? h('p', { class: 'info', text: 'Validation possible à partir du ' + PS.lib(tot) + '. Pour donner plus tôt, déplacez la prise.' }) : null, at ? h('p', { class: 'alerte', text: 'Administration impossible : ' + at }) : null, choix ? choix.el : null, G ? G.el : null, F.el, zoneD),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
         verifierPoste(p);
         var b = baseDe(x, c.f, c.sj);
@@ -141,7 +147,7 @@
       .then(function () { if (suite) suite(); });
   }
   function modaleCorriger(c, x, a) {
-    var p = x.p, F = champsPrise(p, c.f.service, a), raison = h('input', { type: 'text', maxlength: 300 }), choix = radios('ps-etat', Object.keys(PS.ETATS).map(function (k) { return [k, PS.ETATS[k]]; }), a.etat, function () { F.montrer(choix.lire()); });
+    var p = x.p, F = champsPrise(p, c.f.service, a, a.prevu || a.heure), raison = h('input', { type: 'text', maxlength: 300 }), choix = radios('ps-etat', Object.keys(PS.ETATS).map(function (k) { return [k, PS.ETATS[k]]; }), a.etat, function () { F.montrer(choix.lire()); });
     F.montrer(a.etat);
     return U.modale('Corriger — ' + p.libelle, h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'La première saisie reste visible. Vous seul pouvez corriger cette prise.' }), choix.el, F.el, h('label', {}, 'Raison de la correction (obligatoire)', raison)), [{ texte: 'Annuler' }, { texte: 'Corriger et signer', classe: 'primaire', action: async function () {
       await s().enregistrer('ADMINISTRATION_CORRECTION', Object.assign(baseDe(x, c.f, c.sj), { id: a.id, rx: p.id, saisie: p.saisie, raison: raison.value }, F.lire(choix.lire()))); U.toast('Prise corrigée.');
@@ -163,7 +169,7 @@
     var L2 = lignes.map(function (l) {
       var cb = h('input', { type: 'checkbox', checked: true }), motif = champMotif(l.c.f.service, '', 'Motif, ' + l.x.p.libelle), codes = PA.mesuresDe(l.x.p), G = codes.length && U.pancarte.peut(l.c) ? U.pancarte.champsMesures(l.c, codes) : null;
       motif.el.hidden = true; cb.addEventListener('change', function () { motif.el.hidden = cb.checked; if (G) G.el.hidden = !cb.checked; ligne.classList.toggle('ps-non', !cb.checked); });
-      var ligne = h('li', { class: 'ps-groupe-ligne' }, h('label', { class: 'case' }, cb, h('span', {}, h('b', { text: l.x.p.libelle }), ' ' + [l.x.p.dosage, dose(l.x.p)].filter(Boolean).join(' · ') + ' ', l.x.p.voie ? U.listesSoins.etiquetteVoie(l.x.p.voie) : null, h('small', { class: 'muted', text: ' prévu ' + PS.lib(l.x.attendu, P.local(Date.now()).slice(0, 10)) }), l.x.p.consigne ? h('small', { class: 'ps-consigne', text: l.x.p.consigne }) : null)), G ? G.el : null, motif.el);
+      var ligne = h('li', { class: 'ps-groupe-ligne' }, h('label', { class: 'case' }, cb, h('span', {}, h('b', { text: l.x.p.libelle }), ' ' + [l.x.p.dosage, doseDe(l.x)].filter(Boolean).join(' · ') + ' ', l.x.p.voie ? U.listesSoins.etiquetteVoie(l.x.p.voie) : null, h('small', { class: 'muted', text: ' prévu ' + PS.lib(l.x.attendu, P.local(Date.now()).slice(0, 10)) }), l.x.p.consigne ? h('small', { class: 'ps-consigne', text: l.x.p.consigne }) : null)), G ? G.el : null, motif.el);
       return { l: l, cb: cb, G: G, motif: motif, el: ligne };
     });
     var groupes = []; L2.forEach(function (y) { var g = groupes[groupes.length - 1]; if (!g || g.c.f.id !== y.l.c.f.id) groupes.push(g = { c: y.l.c, l: [] }); g.l.push(y); });
@@ -192,6 +198,8 @@
   /** Boutons « Valider 08:00 (3) » : prises attendues, rangées par heure. */
   function boutonsHoraires(lignes, titre) {
     var par = {}, jour = P.local(Date.now()).slice(0, 10);
+    // Une ligne qui attend la signature du médecin ne se valide pas en groupe
+    lignes = lignes.filter(function (l) { return !attente(l.x.p); });
     lignes.forEach(function (l) { (par[l.x.place] = par[l.x.place] || []).push(l); });
     return Object.keys(par).sort().map(function (t) {
       var retard = par[t].some(function (l) { return l.x.statut === 'retard'; });
@@ -226,7 +234,7 @@
     return l;
   }
   function libelleItem(x) {
-    return x.p.libelle + (dose(x.p) ? ', ' + dose(x.p) : '') + ', ' + (x.prevu ? 'prévu ' + PS.lib(x.prevu) : 'donné') + (x.deplacement ? ', déplacé au ' + PS.lib(x.deplacement.vers) : '') + ' : ' + PS.STATUTS[x.statut] + (x.prise ? ' le ' + PS.lib(x.prise.heure) + ' par ' + RX.auteur(x.prise.par, x.prise.nom) + (x.prise.motif ? ', ' + x.prise.motif : '') + (x.prise.note ? ', note : ' + x.prise.note : '') : '') + (x.doubles.length ? ', validé plusieurs fois' : '');
+    return x.p.libelle + (doseDe(x) ? ', ' + doseDe(x) : '') + ', ' + (x.prevu ? 'prévu ' + PS.lib(x.prevu) : 'donné') + (x.deplacement ? ', déplacé au ' + PS.lib(x.deplacement.vers) : '') + ' : ' + PS.STATUTS[x.statut] + (x.prise ? ' le ' + PS.lib(x.prise.heure) + ' par ' + RX.auteur(x.prise.par, x.prise.nom) + (x.prise.motif ? ', ' + x.prise.motif : '') + (x.prise.note ? ', note : ' + x.prise.note : '') : '') + (x.doubles.length ? ', validé plusieurs fois' : '');
   }
   function boutonItem(c, x) {
     var t = libelleItem(x);
@@ -249,7 +257,7 @@
   }
   function ligne(c, p, items, ds, t) {
     var stt = P.statut(p, t), type = p.rythme.type, libre = c.ecrit && peutAdm(p, c.roles) && (type === 'besoin' || (type === 'continu' && p.perfusion));
-    return h('tr', { 'data-rx': p.id, class: stt === 'arretee' || stt === 'terminee' ? 'ps-finie' : null }, h('th', { scope: 'row' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.voie ? U.listesSoins.etiquetteVoie(p.voie, true) : null, stt !== 'cours' ? h('span', { class: 'badge ' + (stt === 'suspendue' ? 'warn' : ''), text: P.STATUTS[stt] }) : null, U.transmissionsCiblees.repere(c.f, function (y) { return y.lien.rx === p.id || y.id === p.transmission; }, p.transmission)), h('small', { text: [p.dosage, RX.resume(p)].filter(Boolean).join(' · ') })),
+    return h('tr', { 'data-rx': p.id, class: stt === 'arretee' || stt === 'terminee' ? 'ps-finie' : null }, h('th', { scope: 'row' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.voie ? U.listesSoins.etiquetteVoie(p.voie, true) : null, stt !== 'cours' ? h('span', { class: 'badge ' + (stt === 'suspendue' ? 'warn' : ''), text: P.STATUTS[stt] }) : null, P.aSigner(p) ? h('span', { class: 'badge warn', title: attente(p), text: attente(p) ? 'Signature d’abord' : 'Non signée' }) : null, U.transmissionsCiblees.repere(c.f, function (y) { return y.lien.rx === p.id || y.id === p.transmission; }, p.transmission)), h('small', { text: [p.dosage, RX.resume(p)].filter(Boolean).join(' · ') })),
       ds.slice(0, COLONNES).map(function (d, i) {
         var a = P.local(d), b = P.local(ds[i + 1]), l = items.filter(function (x) { return x.place >= a && x.place < b; }), ici = t >= d && t < ds[i + 1];
         // Si besoin : toute heure passée ou actuelle ; perfusion : poche posée hors de l'heure prévue, maintenant seulement
@@ -262,9 +270,9 @@
     return h('div', { class: 'ps-legende', 'aria-label': 'Légende' }, Object.keys(SIGNES).map(function (k) { return h('span', {}, h('span', { class: 'ps-prise ps-' + k, 'aria-hidden': 'true', text: SIGNES[k] }), PS.STATUTS[k]); }), h('span', { text: 'carré : traitement ; rond : soin, surveillance ou examen ; point : note, problème ou déplacement' }));
   }
   function corpsPlan(c) {
-    var ps = P.dePatient(st(), RX.idsDe(c.f), c.sj.id), att = PS.attendues(st().plan, ps, Date.now(), options(c.f.service)).filter(function (x) { return c.ecrit && peutAdm(x.p, c.roles); }).map(function (x) { return { c: c, x: x }; });
+    var ps = P.dePatient(st(), RX.idsDe(c.f), c.sj.id), signer = ps.filter(P.aSigner), avant = signer.filter(attente), att = PS.attendues(st().plan, ps, Date.now(), options(c.f.service)).filter(function (x) { return c.ecrit && peutAdm(x.p, c.roles); }).map(function (x) { return { c: c, x: x }; });
     function aller(n) { return function () { vue.decalage = n === 0 ? 0 : vue.decalage + n; U.rendreContenu(); }; }
-    return h('div', { class: 'pile' }, U.postes ? U.postes.rappel(c.f) : null, panneauLecture(c, ps),
+    return h('div', { class: 'pile' }, U.postes ? U.postes.rappel(c.f) : null, signer.length ? h('div', { class: 'info rx-tete', 'data-a-signer': signer.length }, h('span', { text: 'Reprises du DPI, non signées : ' + signer.length + '.' + (avant.length ? ' Signature du médecin attendue avant toute prise : ' + avant.map(function (p) { return p.libelle; }).join(', ') + '.' : '') }), h('button', { class: 'btn petit', type: 'button', onclick: function () { U.ouvrirFenetre('prescriptions', 'ordonnance'); } }, 'Voir le texte du DPI')) : null, panneauLecture(c, ps),
       att.length ? h('div', { class: 'ps-attendues' }, h('b', { text: 'À valider : ' }), boutonsHoraires(att, 'Valider les prises de')) : c.ecrit && ps.length ? h('p', { class: 'muted', text: 'Rien à valider pour le moment.' }) : null,
       h('div', { class: 'ps-outils' }, h('div', { class: 'en-ligne' }, h('button', { class: 'btn', type: 'button', onclick: aller(-6) }, '‹ Avant'), h('button', { class: 'btn', type: 'button', disabled: !vue.decalage, onclick: aller(0) }, 'Maintenant'), h('button', { class: 'btn', type: 'button', onclick: aller(6) }, 'Après ›')),
         h('div', { class: 'segment', role: 'group', 'aria-label': 'Durée d’une colonne' }, [1, 2, 4].map(function (n) { return h('button', { type: 'button', class: 'segment-choix' + (vue.pas === n ? ' actif' : ''), 'aria-pressed': vue.pas === n ? 'true' : 'false', onclick: function () { vue.pas = n; vue.decalage = 0; U.rendreContenu(); } }, n + ' h'); }))),
@@ -294,7 +302,7 @@
       l.length ? h('div', { class: 'ps-attendues' }, h('b', { text: 'Valider un horaire : ' }), boutonsHoraires(l, 'Tour de')) : h('p', { class: 'info', text: s().apercu ? 'Aperçu : aucune validation possible.' : 'Rien à valider pour le moment.' }),
       groupes.map(function (g) {
         return h('section', { class: 'rx-categorie' }, h('div', { class: 'rx-tete' }, h('h2', { text: (g.c.sj.chambre ? 'Ch. ' + g.c.sj.chambre + ' · ' : '') + RX.nomP(g.c.f) }), h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Ouvrir le plan de ' + RX.nomP(g.c.f), onclick: function () { RX.choix.patient = g.c.f.id; U.ouvrirFenetre('prescriptions', 'plan'); } }, 'Ouvrir le plan')),
-          h('ul', { class: 'rx-lignes ps-tour' }, g.l.map(function (y) { var x = y.x; return h('li', {}, h('span', { class: 'badge ' + (x.statut === 'retard' ? 'bad' : 'iso'), text: PS.lib(x.place, P.local(Date.now()).slice(0, 10)) + (x.statut === 'retard' ? ' en retard' : '') }), h('span', { class: 'ps-tour-nom' }, h('b', { text: x.p.libelle }), ' ' + [x.p.dosage, dose(x.p)].filter(Boolean).join(' · ') + ' ', x.p.voie ? U.listesSoins.etiquetteVoie(x.p.voie) : null), h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Ouvrir ' + nomLigne(x.p) + ', ' + RX.nomP(g.c.f), onclick: function () { modalePrise(y.c, x); } }, 'Ouvrir')); })));
+          h('ul', { class: 'rx-lignes ps-tour' }, g.l.map(function (y) { var x = y.x; return h('li', {}, h('span', { class: 'badge ' + (x.statut === 'retard' ? 'bad' : 'iso'), text: PS.lib(x.place, P.local(Date.now()).slice(0, 10)) + (x.statut === 'retard' ? ' en retard' : '') }), h('span', { class: 'ps-tour-nom' }, h('b', { text: x.p.libelle }), ' ' + [x.p.dosage, doseDe(x)].filter(Boolean).join(' · ') + ' ', x.p.voie ? U.listesSoins.etiquetteVoie(x.p.voie) : null), h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Ouvrir ' + nomLigne(x.p) + ', ' + RX.nomP(g.c.f), onclick: function () { modalePrise(y.c, x); } }, 'Ouvrir')); })));
       }));
   }
   // Compteur de la barre : recalculé quand les saisies changent, au plus une fois par minute sinon

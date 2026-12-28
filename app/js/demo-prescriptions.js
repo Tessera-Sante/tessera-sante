@@ -10,7 +10,7 @@
   'use strict';
   var SIC = root.SIC = root.SIC || {};
   (SIC.demoParties = SIC.demoParties || []).push({ id: 'prescriptions', module: 'prescriptions', rang: 130, generer: function (c) {
-    var L = SIC.listesSoins, P = SIC.prescriptions, PS = SIC.planSoins, t = c.t, U1 = c.U1, U2 = c.U2;
+    var L = SIC.listesSoins, P = SIC.prescriptions, PS = SIC.planSoins, PO = SIC.posologie, t = c.t, U1 = c.U1, U2 = c.U2;
     if (!L || !P) return;
     // Les saisies sont aussi relues au fur et à mesure, pour valider les prises aux heures réellement prévues
     var evts = [], ajouter = function (at, type, data, by) { evts.push({ id: 'demo-rx-' + evts.length, at: new Date(at).toISOString(), by: by || 'demo', type: type, data: data }); c.ajouter(at, type, data, by); };
@@ -35,11 +35,11 @@
       ajouter(t(h), 'PRESCRIPTION', Object.assign({ origine: 'medicale', nom: nom || 'Dr Arnaud (fictif)', debut: dh(h) }, k, d), nom ? 'demo-a' : 'demo');
       return k;
     };
-    var trait = function (code, d) { var x = TRT[code]; return Object.assign({ categorie: 'traitement', liste: 'traitements', element: code, libelle: x.dci, dosage: x.dosage, voie: x.voies.split(',')[0], quantite: x.quantite, unite: x.unite, stupefiant: x.stupefiant }, d); };
+    var trait = function (code, d) { var x = TRT[code]; return Object.assign({ categorie: 'traitement', liste: 'traitements', element: code, libelle: x.dci, dosage: x.dosage, dosages: PO.deviner(x.dosage).dosages, forme: PO.deviner(x.dosage).forme, voie: x.voies.split(',')[0], quantite: x.quantite, unite: x.unite, stupefiant: x.stupefiant }, d); };
     var acte = function (categorie, l, code, d) { var x = L.DEPART[l].filter(function (y) { return y.code === code; })[0]; return Object.assign({ categorie: categorie, liste: l, element: code, libelle: x.libelle, qui: x.qui, mesures: x.mesures || [] }, d); };
     var IDE = 'Agent A (fictif)';
     var lor = rx('P01', -72, trait('T02', { rythme: { type: 'heures', heures: ['08:00', '12:00', '20:00'] } }));
-    ajouter(t(-20), 'PRESCRIPTION_MODIFICATION', Object.assign({}, lor, trait('T02', { rythme: { type: 'heures', heures: ['08:00', '20:00'] }, debut: dh(-20), consigne: 'Vérifier la prise (fictif).', nom: 'Dr Arnaud (fictif)' })));
+    ajouter(t(-20), 'PRESCRIPTION_MODIFICATION', Object.assign({}, lor, trait('T02', { rythme: { type: 'heures', heures: ['08:00', '20:00'] }, quantite: '0,5', quantites: { '08:00': '0,5', '20:00': '1' }, debut: dh(-20), consigne: 'Vérifier la prise (fictif).', nom: 'Dr Arnaud (fictif)' })));
     var cya = rx('P01', -70, trait('T03', { rythme: { type: 'besoin', indication: 'anxiété, après entretien (fictif)', minimum: 6, maximum: 3 } }));
     rx('P01', -48, trait('T01', { origine: 'liste', rythme: { type: 'besoin', indication: 'douleur (fictif)', minimum: 6, maximum: 3 } }), U1, IDE);
     var que = rx('P01', -60, trait('T05', { rythme: { type: 'heures', heures: ['22:00'] } }));
@@ -54,6 +54,16 @@
     rx('P02', -30, acte('soin', 'surveillances', 'SUR-HYD', { origine: 'propre', transmission: 'TC-DEMO6', rythme: { type: 'heures', heures: ['08:00', '12:00', '18:00'] } }), U1, IDE);
     rx('P02', -4, acte('examen', 'examens', 'EXA-ION', { origine: 'protocole', protocole: 'PRO-HYP-01 · Hypoglycémie : resucrage (fictif)', rythme: { type: 'une' }, jeun: true, debut: dh(16) }), U1, IDE);
     rx('P04', -50, trait('T07', { origine: 'liste', rythme: { type: 'heures', heures: ['08:00'] } }), U2, IDE);
+
+    // Lignes reprises du DPI par l'IDE, à signer (0.179.0) : conforme au DPI, différente du DPI, sans heure dans le DPI
+    var reprise = function (code, texte, lu, d) {
+      var x = trait(code, d);
+      return rx('P02', -2, Object.assign(x, { origine: 'reprise', source: { texte: texte, date: dh(-5), lu: Object.assign({ dosages: x.dosages, forme: x.forme, voie: x.voie, unite: x.unite, quantite: x.quantite, rythme: x.rythme }, lu) } }), U1, IDE);
+    };
+    var MS = { type: 'heures', heures: ['08:00', '18:00'] };
+    reprise('T06', 'Voie orale : 1 sachet, matin, soir, à partir du ' + P.libDate(dh(-48)).slice(0, 10) + ' (fictif)', { prises: [{ mot: 'matin', q: '1' }, { mot: 'soir', q: '1' }] }, { rythme: MS });
+    reprise('T01', 'Voie orale : 1 cpr, à 8h, 1 cpr, à 14h, 1 cpr, à 20h (fictif)', { prises: [{ h: '08:00', q: '1' }, { h: '14:00', q: '1' }, { h: '20:00', q: '1' }] }, { rythme: { type: 'heures', heures: ['08:00', '20:00'] } });
+    reprise('T02', 'Voie orale : 1 cpr, par jour (fictif)', { prises: [{ q: '1' }], sansHoraire: true }, { rythme: { type: 'heures', heures: ['22:00'] }, consigne: 'Au moment du coucher' });
 
     // ---- Plan de soins : tout est validé jusqu'à il y a douze heures, puis il reste des prises en retard et à faire
     var a = 0, now = P.local(c.now || Date.now()), limite = P.local(t(-12));
@@ -71,9 +81,9 @@
     var st = P.reduire(evts.slice().sort(function (x, y) { return x.at < y.at ? -1 : x.at > y.at ? 1 : 0; }));
     Object.keys(st.prescriptions).forEach(function (id) {
       var p = st.prescriptions[id], k = { id: p.id, element: p.element, patientId: p.patientId, sejour: p.sejour, service: p.service };
-      if (['heures', 'jours'].indexOf(p.rythme.type) < 0) return;
+      if (['heures', 'jours'].indexOf(p.rythme.type) < 0 || p.origine === 'reprise') return;
       PS.horaires(p, [], p.versions.length ? p.versions[0].debut : p.debut, limite).forEach(function (h, i) {
-        var q = p.categorie === 'traitement' ? { quantite: p.quantite } : {}, heure = P.local(PS.ms(h) + ((i * 7) % 25) * 6e4);
+        var q = p.categorie === 'traitement' ? { quantite: PS.doseA(p, h).quantite } : {}, heure = P.local(PS.ms(h) + ((i * 7) % 25) * 6e4);
         if (p.id === lor.id && i === 1) q = { etat: 'nonfait', motif: PS.options({}, U1).motifs[0], note: 'Dit ne pas en avoir besoin (fictif).' };
         if (p.id === lor.id && i === 2) q.note = 'Pris après explication (fictif).';
         var x = valider(k, h, heure, q);
