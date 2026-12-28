@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.180.0', date: '2026-12-28', lignes: [
+      { module: 'secours', onglet: 'sauvegarde', fonction: 'copie-sauvegarde-dpi', texte: 'Comparer deux sauvegardes du DPI : les changements importants (patients absents ou nouveaux, identités, nombre de documents) sont signalés en tête. C’est une alerte, rien n’est bloqué.' },
+      { roles: ['ADMIN'], module: 'secours', fonction: 'copie-sauvegarde-dpi', texte: 'Paramètres de Secours du DPI, « Lecture de la sauvegarde du DPI » : les seuils de l’alerte entre deux sauvegardes se règlent ici.' }
+    ] },
     { version: '0.179.0', date: '2026-12-28', lignes: [
       { roles: ['MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE', 'IDE'], module: 'prescriptions', onglet: 'ordonnance', fonction: 'prescriptions', texte: 'Prescrire un traitement : dosage, mesure et forme ont chacun leur case ; la quantité peut changer selon l’heure (1 cp à 8 h, 2 à 20 h) ; la conversion en dose est affichée avec son calcul.' },
       { roles: ['CADRE', 'ADMIN'], module: 'prescriptions', fonction: 'prescriptions', texte: 'Paramètres de Prescriptions et surveillance, « Champs et signature » : les indications et les consignes proposées à la prescription se règlent par l’établissement.' }
