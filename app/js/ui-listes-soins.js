@@ -163,12 +163,17 @@
     return racine;
   }
   function panneauObligatoires() {
-    var o = P.options(cfg()).obligatoires, cases = P.CHAMPS_OBLIGATOIRES.map(function (c) { return { c: c, cb: h('input', { type: 'checkbox', checked: o[c.code], disabled: !admin() }) }; });
+    var op = P.options(cfg()), o = op.obligatoires, indic = h('textarea', { rows: 8, disabled: !admin() }), cons = h('textarea', { rows: 8, disabled: !admin() }), avant = h('select', { disabled: !admin() }, P.AVANT_SIGNATURE.map(function (x) { return h('option', { value: x.code, text: x.libelle, selected: x.code === op.avantSignature }); }));
+    indic.value = op.indications.join('\n'); cons.value = op.consignes.join('\n');
+    function lignesDe(t) { return t.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+    var cases = P.CHAMPS_OBLIGATOIRES.map(function (c) { return { c: c, cb: h('input', { type: 'checkbox', checked: o[c.code], disabled: !admin() }) }; });
     return h('section', { class: 'panneau' }, h('h2', { text: 'Champs obligatoires des prescriptions' }), h('p', { class: 'muted', text: 'Champs qu’aucun texte n’impose : cochés, ils sont demandés avant d’enregistrer.' }),
       cases.map(function (x) { return h('label', { class: 'case' }, x.cb, h('span', { text: x.c.libelle })); }),
+      h('h2', { text: 'Listes proposées à la prescription' }), h('p', { class: 'muted', text: 'Un choix par ligne ; « Autre » est toujours ajouté.' }), h('div', { class: 'grille-2' }, h('label', {}, 'Indications d’un traitement « si besoin »', indic), h('label', {}, 'Consignes d’un traitement', cons)),
+      h('h2', { text: 'Lignes reprises du DPI, avant la signature du médecin' }), h('p', { class: 'muted', text: 'À régler après l’avis du pharmacien. Une ligne qui diffère du texte du DPI n’est jamais administrable avant la signature.' }), h('label', {}, 'Administration', avant),
       admin() ? h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: async function () {
         var r = {}; cases.forEach(function (x) { r[x.c.code] = x.cb.checked; });
-        try { await U.enregistrerConfig([['prescriptions', { obligatoires: r }]]); } catch (e) { U.alerte(e.message); }
+        try { await U.enregistrerConfig([['prescriptions', { obligatoires: r, avantSignature: avant.value, indications: lignesDe(indic), consignes: lignesDe(cons) }]]); } catch (e) { U.alerte(e.message); }
       } }, 'Enregistrer')) : null);
   }
   function panneauListes() { return h('section', { class: 'panneau' }, h('h2', { text: 'Listes des prescriptions' }), ecran()); }

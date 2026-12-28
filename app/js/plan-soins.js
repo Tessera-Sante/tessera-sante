@@ -15,9 +15,9 @@
  * Heures locales à la minute (« 2026-12-22T19:40 »), comparables comme du texte.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else (root.SIC = root.SIC || {}).planSoins = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./posologie.js'));
+  else (root.SIC = root.SIC || {}).planSoins = factory(root.SIC.posologie);
+})(typeof self !== 'undefined' ? self : this, function (PO) {
   'use strict';
 
   var MIN = 60000, H = 60 * MIN, JOUR = 24 * H;
@@ -72,7 +72,7 @@
   /** Versions successives d'une prescription, chacune avec sa période d'application [de, a[. */
   function periodes(p) {
     var l = (p.versions || []).map(function (v) { return v; }).concat([Object.assign({}, p, { le: p.modifieLe || p.le })]).filter(function (v) { return v.rythme; });
-    var r = l.map(function (v, i) { var le = local(ms(v.le)); return { de: i && le > v.debut ? le : v.debut, a: v.fin || '', debut: v.debut, rythme: v.rythme, perfusion: v.perfusion, derniere: i === l.length - 1 }; });
+    var r = l.map(function (v, i) { var le = local(ms(v.le)); return { de: i && le > v.debut ? le : v.debut, a: v.fin || '', debut: v.debut, rythme: v.rythme, perfusion: v.perfusion, quantite: v.quantite, unite: v.unite, quantites: v.quantites, derniere: i === l.length - 1 }; });
     var stop = p.arret ? local(ms(p.arret.le)) : '';
     r.forEach(function (x, i) {
       var s = r[i + 1] && r[i + 1].de; if (s && (!x.a || s < x.a)) x.a = s;
@@ -92,6 +92,11 @@
   function suspendueA(p, t) { return suspensions(p).filter(function (s) { return t >= s.de && (!s.a || t < s.a); })[0] || null; }
   /** La prescription s'applique-t-elle à cette heure ? Rend la version en vigueur, ou null. */
   function versionA(p, t) { return suspendueA(p, t) ? null : periodes(p).filter(function (x) { return t >= x.de && (!x.a || t < x.a); })[0] || null; }
+  /** Quantité prescrite pour la prise de cette heure, dans la version qui s'y applique : { quantite, unite } (0.179.0). */
+  function doseA(p, t) {
+    var v = (t && periodes(p).filter(function (x) { return t >= x.de && (!x.a || t < x.a); })[0]) || p;
+    return { quantite: PO.quantiteA(v, String(t || '').slice(11)), unite: v.unite || '' };
+  }
   function dureePoche(f) { return !f || !(f.valeur > 0) || !(f.poche > 0) ? 0 : (f.mode === 'duree' ? f.valeur : f.mode === '24h' ? f.poche * 24 / f.valeur : f.poche / f.valeur) * H; }
 
   /** Heures prévues d'une prescription dans [de, a[ ; `prises` : ses administrations. */
@@ -157,7 +162,7 @@
         if (!a.id || !a.heure || !a.etat || st.prises[a.id] || !p || p.patientId !== d.patientId || (y.saisie && y.saisie !== p.saisie)) return;
         // Même prise validée sur deux postes à la fois : les deux restent, la seconde est signalée
         a.double = !!a.prevu && (st.parRx[a.rx] || []).some(function (z) { return z.prevu === a.prevu; });
-        st.prises[a.id] = Object.assign(a, { evt: e.id, patientId: d.patientId, unite: p.unite || '', le: e.at, par: e.by, nom: nom, corrections: [], signalements: [] });
+        st.prises[a.id] = Object.assign(a, { evt: e.id, patientId: d.patientId, unite: doseA(p, a.prevu || a.heure).unite, le: e.at, par: e.by, nom: nom, corrections: [], signalements: [] });
         (st.parRx[a.rx] = st.parRx[a.rx] || []).push(a);
         majFaite(p, st);
       });
@@ -263,7 +268,8 @@
 
   // ------------------------------------------------------------ Contrôles à l'enregistrement
   /**
-   * `c` : { st, prescriptions, agent, maintenant, o (réglages du service), obligatoires, peut(p) }. Lève une erreur
+   * `c` : { st, prescriptions, agent, maintenant, o (réglages du service), obligatoires, peut(p), attente(p) : motif si la
+   * signature du médecin est attendue avant toute prise }. Lève une erreur
    * explicite ; rien n'est enregistré si une seule prise est refusée.
    */
   function controler(type, d, c) {
@@ -279,10 +285,12 @@
       if (!x.heure) throw new Error('« ' + p.libelle + ' » : indiquez l’heure.');
       if (x.heure > now) throw new Error('« ' + p.libelle + ' » : une administration se trace à l’heure où elle est faite, jamais à l’avance.');
       if (x.etat === 'nonfait') { if (c.obligatoires.motifNonAdm && !x.motif) throw new Error('« ' + p.libelle + ' » : indiquez le motif de non-administration.'); return; }
+      var at = c.attente ? c.attente(p) : '';
+      if (at) throw new Error('« ' + p.libelle + ' » : ' + at);
       if (p.categorie === 'traitement' && !p.perfusion) {
         var q = String(x.quantite).replace(',', '.');
         if (!/^\d+(\.\d+)?$/.test(q) || !(+q > 0)) throw new Error('« ' + p.libelle + ' » : indiquez la quantité donnée (un nombre).');
-        if (+q !== +String(p.quantite).replace(',', '.') && c.obligatoires.justificationDose && !x.justification) throw new Error('« ' + p.libelle + ' » : la quantité donnée diffère de la prescription, indiquez pourquoi.');
+        if (+q !== +String(doseA(p, x.prevu || x.heure).quantite).replace(',', '.') && c.obligatoires.justificationDose && !x.justification) throw new Error('« ' + p.libelle + ' » : la quantité donnée diffère de la prescription, indiquez pourquoi.');
       }
       var b = blocage(st, p, tous, x.heure, sauf, enPlus);
       if (b) throw new Error(b);
@@ -350,5 +358,5 @@
   }
 
   return { MIN: MIN, H: H, JOUR: JOUR, ETATS: ETATS, STATUTS: STATUTS, MOTIFS: MOTIFS, PROBLEMES: PROBLEMES, LECTURES: LECTURES, CHANGEMENTS: CHANGEMENTS, DEFAUT: DEFAUT, local: local, ms: ms, dateHeure: dateHeure, lib: lib, options: options, lireReglage: lireReglage, controlerReglage: controlerReglage,
-    periodes: periodes, versionA: versionA, suspendueA: suspendueA, dureePoche: dureePoche, horaires: horaires, prevuPour: prevuPour, etatInitial: etatInitial, etatDe: etatDe, appliquer: appliquer, plan: plan, attendues: attendues, blocage: blocage, dernierChangement: dernierChangement, aLire: aLire, controler: controler };
+    periodes: periodes, versionA: versionA, suspendueA: suspendueA, doseA: doseA, dureePoche: dureePoche, horaires: horaires, prevuPour: prevuPour, etatInitial: etatInitial, etatDe: etatDe, appliquer: appliquer, plan: plan, attendues: attendues, blocage: blocage, dernierChangement: dernierChangement, aLire: aLire, controler: controler };
 });

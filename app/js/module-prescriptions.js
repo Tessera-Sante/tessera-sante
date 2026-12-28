@@ -13,6 +13,8 @@
  *   - IDE : soins, surveillances et examens que la liste lui ouvre, traitements marqués « liste IDE », et prescriptions
  *     en application d'un protocole (référence citée) ;
  *   - AS : soins et surveillances que la liste leur ouvre.
+ *   - ligne reprise de la sauvegarde du DPI (0.179.0) : préparée par l'IDE, marquée « Non signée », signée par le médecin ;
+ *     avant sa signature, elle n'est administrable que si elle est conforme au texte du DPI (réglable).
  * Une prescription n'est jamais effacée : modification (versions gardées), suspension, reprise, arrêt.
  *
  * Aucun contrôle de dose, aucune alerte d'interaction, aucune dose proposée selon le patient : ce serait un dispositif
@@ -21,28 +23,34 @@
  * (DPI) reste la référence. Limites d'accès communes : patients présents, bris de glace (acces-clinique.js).
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./listes-soins.js'), require('./plan-soins.js'), require('./pancarte.js'));
-  else (root.SIC = root.SIC || {}).prescriptions = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.listesSoins, root.SIC.planSoins, root.SIC.pancarte);
-})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, L, PS, PA) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./listes-soins.js'), require('./plan-soins.js'), require('./pancarte.js'), require('./posologie.js'));
+  else (root.SIC = root.SIC || {}).prescriptions = factory(root.SIC.noyauJournal, root.SIC.droits, root.SIC.model, root.SIC.modules, root.SIC.listesSoins, root.SIC.planSoins, root.SIC.pancarte, root.SIC.posologie);
+})(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, L, PS, PA, PO) {
   'use strict';
 
   var TYPES_PATIENT = ['PRESCRIPTION', 'PRESCRIPTION_MODIFICATION', 'PRESCRIPTION_ETAT'];
+  // Signature par le médecin des lignes reprises du DPI (0.179.0)
+  var SIGNATURE = 'PRESCRIPTION_SIGNATURE';
   // Plan de soins (0.133.0)
   var TYPES_PLAN = ['ADMINISTRATION', 'ADMINISTRATION_CORRECTION', 'ADMINISTRATION_SIGNALEMENT', 'ADMINISTRATION_DEPLACEMENT'], TYPE_LECTURE = 'PRESCRIPTION_LECTURE';
   // Pancarte (0.134.0) : une mesure peut valider en même temps le soin prévu (`prises`, comme une administration)
   var TYPES_MESURE = ['MESURE', 'MESURE_CORRECTION'];
   // Plan imprimé (0.135.0) : trace de l'impression, sans contenu
   var IMPRESSION = 'PRESCRIPTIONS_IMPRESSION';
-  var TYPES = TYPES_PATIENT.concat(TYPES_PLAN, TYPES_MESURE, [TYPE_LECTURE, 'PRESCRIPTIONS_LISTE', IMPRESSION]);
+  var TYPES = TYPES_PATIENT.concat([SIGNATURE], TYPES_PLAN, TYPES_MESURE, [TYPE_LECTURE, 'PRESCRIPTIONS_LISTE', IMPRESSION]);
   // Repères de droits (jamais écrits) : accès réglés rôle par rôle
   var LECTURE = 'PRESCRIPTIONS_LECTURE', MEDECIN = 'PRESCRIPTIONS_MEDECIN', IDE = 'PRESCRIPTIONS_IDE', AS = 'PRESCRIPTIONS_AS', ADMINISTRER = 'PRESCRIPTIONS_ADMINISTRER';
   var ROLES_MEDECIN = ['MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'];
   var FONCTION = 'prescriptions';
+  /** Fonction de la reprise des prescriptions du DPI ; tant qu'elle n'existe pas ou n'est pas activée, aucune ligne n'est reprise. */
+  var FONCTION_REPRISE = 'reprise-prescriptions-dpi';
 
   var CATEGORIES = [{ code: 'traitement', libelle: 'Traitements', un: 'Traitement', listes: ['traitements'] },
     { code: 'soin', libelle: 'Soins et surveillances', un: 'Soin ou surveillance', listes: ['soins', 'surveillances'] },
     { code: 'examen', libelle: 'Examens', un: 'Examen', listes: ['examens'] }];
-  var ORIGINES = { medicale: 'Prescription médicale', propre: 'Rôle propre', liste: 'Produit de la liste IDE', protocole: 'Application d’un protocole' };
+  var ORIGINES = { medicale: 'Prescription médicale', propre: 'Rôle propre', liste: 'Produit de la liste IDE', protocole: 'Application d’un protocole', reprise: 'Reprise du DPI' };
+  /** Lignes reprises du DPI et pas encore signées : ce qui attend la signature du médecin avant toute prise. */
+  var AVANT_SIGNATURE = [{ code: 'conforme', libelle: 'Administrable si la ligne est conforme au DPI et que le DPI donne l’heure ou le moment' }, { code: 'sansHeure', libelle: 'Administrable si la ligne est conforme au DPI, même quand le DPI ne donne ni heure ni moment' }, { code: 'aucune', libelle: 'Aucune prise avant la signature du médecin' }];
   var STATUTS = { cours: 'En cours', avenir: 'À venir', suspendue: 'Suspendue', terminee: 'Terminée', arretee: 'Arrêtée' };
   var RYTHMES = [{ code: 'heures', libelle: 'À heures fixes, chaque jour' }, { code: 'toutes', libelle: 'Toutes les X heures' }, { code: 'jours', libelle: 'Tous les X jours' }, { code: 'une', libelle: 'Une seule fois' }, { code: 'besoin', libelle: 'Si besoin' }, { code: 'continu', libelle: 'En continu' }];
   var MOMENTS = [{ libelle: 'Matin', heure: '08:00' }, { libelle: 'Midi', heure: '12:00' }, { libelle: 'Soir', heure: '18:00' }, { libelle: 'Coucher', heure: '22:00' }];
@@ -70,11 +78,13 @@
     { code: 'lieuPa', libelle: 'Lieu de prise de la pression artérielle', defaut: false },
     { code: 'lieuTemp', libelle: 'Lieu de prise de la température', defaut: false }
   ];
-  /** Réglages lus et validés (`config.prescriptions` = { obligatoires: { code: vrai ou faux } }). */
+  /** Réglages lus et validés (`config.prescriptions` = { obligatoires: { code: vrai ou faux }, avantSignature, indications, consignes }). */
   function options(config) {
     var v = config && config.prescriptions, o = v && typeof v === 'object' && v.obligatoires && typeof v.obligatoires === 'object' ? v.obligatoires : {}, r = {};
     CHAMPS_OBLIGATOIRES.forEach(function (c) { r[c.code] = typeof o[c.code] === 'boolean' ? o[c.code] : c.defaut; });
-    return { obligatoires: r };
+    function liste(l, defaut) { l = Array.isArray(l) ? l.map(function (x) { return texte(x, 200); }).filter(function (x, i, t) { return x && t.indexOf(x) === i; }).slice(0, 40) : []; return l.length ? l : defaut; }
+    v = v && typeof v === 'object' ? v : {};
+    return { obligatoires: r, avantSignature: AVANT_SIGNATURE.some(function (x) { return x.code === v.avantSignature; }) ? v.avantSignature : 'conforme', indications: liste(v.indications, PO.INDICATIONS), consignes: liste(v.consignes, PO.CONSIGNES) };
   }
 
   // ------------------------------------------------------------ Contenu d'une prescription
@@ -97,7 +107,12 @@
     var cat = CATEGORIES.some(function (c) { return c.code === d.categorie; }) ? d.categorie : '', perf = cat === 'traitement' ? lirePerfusion(d.perfusion) : null;
     var x = { categorie: cat, liste: L.liste(d.liste) ? d.liste : '', element: L.cleCode(d.element), libelle: texte(d.libelle, 200), origine: ORIGINES[d.origine] ? d.origine : 'medicale', protocole: texte(d.protocole, 160),
       rythme: lireRythme(d.rythme), debut: dateHeure(d.debut), fin: dateHeure(d.fin), consigne: long(d.consigne, 1000) };
-    if (cat === 'traitement') { x.dosage = texte(d.dosage, 160); x.voie = L.voie(d.voie) ? d.voie : ''; x.quantite = texte(d.quantite, 12); x.unite = texte(d.unite, 30); x.ecraser = d.ecraser === true; x.stupefiant = d.stupefiant === true; if (perf) x.perfusion = perf; }
+    if (cat === 'traitement') {
+      // Dosage, mesure et forme séparés (0.179.0) ; `dosage` en garde le texte, seul présent dans les prescriptions plus anciennes
+      x.dosages = PO.lireDosages(d.dosages); x.forme = texte(d.forme, 80); x.dosage = x.dosages.length || x.forme ? texte(PO.libProduit(x), 160) : texte(d.dosage, 160);
+      x.quantites = perf ? null : PO.lireQuantites(d.quantites, x.rythme.heures);
+      x.voie = L.voie(d.voie) ? d.voie : ''; x.quantite = texte(d.quantite, 12); x.unite = texte(d.unite, 30); x.ecraser = d.ecraser === true; x.stupefiant = d.stupefiant === true; if (perf) x.perfusion = perf;
+    }
     if (cat === 'soin') { x.mesures = PA.codes(d.mesures); x.seuils = PA.lireSeuils(d.seuils, x.mesures); x.appel = texte(d.appel, 300); x.dm = (Array.isArray(d.dm) ? d.dm : []).map(function (y) { return y && L.cleCode(y.code) ? { code: L.cleCode(y.code), libelle: texte(y.libelle, 200) } : null; }).filter(Boolean).slice(0, 30); }
     if (cat === 'examen') { x.precision = texte(d.precision, 300); x.jeun = d.jeun === true; }
     return x;
@@ -118,12 +133,7 @@
   function duree(h) { var m = Math.round(h * 60); return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''); }
 
   // ------------------------------------------------------------ Libellés
-  /** Unité au pluriel à partir de 2 (« 25 gouttes », « 1,5 sachet ») ; les abréviations ne changent pas. */
-  function accorder(q, u) {
-    if (!(nombre(q) >= 2)) return u;
-    if (['gélule', 'goutte', 'sachet', 'patch', 'bouffée', 'ampoule', 'injection', 'unidose', 'suppositoire'].indexOf(u) >= 0) return u + 's';
-    return u.replace(/^cuillère (?=à )/, 'cuillères ');
-  }
+  var accorder = PO.accorder;
   function libRythme(r) {
     if (!r) return '';
     if (r.type === 'heures') return 'chaque jour à ' + (r.heures || []).join(', ');
@@ -139,11 +149,12 @@
     var l = [];
     if (p.categorie === 'traitement') {
       if (p.perfusion) { var d = debit(p.perfusion); l.push('poche de ' + fr(p.perfusion.poche) + ' ml', d ? fr(d.mlh, 1) + ' ml/h' + (d.gouttes === null ? '' : ' (' + d.gouttes + ' gouttes/min)') : ''); if (p.perfusion.ajouts) l.push('ajouts : ' + p.perfusion.ajouts); }
-      else l.push(p.quantite + ' ' + accorder(p.quantite, p.unite));
+      else l.push(PO.libQuantites(p));
       if (p.ecraser) l.push('à écraser ou à ouvrir');
     }
     if (p.categorie === 'examen') { if (p.precision) l.push(p.precision); if (p.jeun) l.push('à jeun'); }
-    l.push(libRythme(p.rythme));
+    // Quantités propres à chaque heure : les heures sont déjà écrites avec elles
+    l.push(p.quantites && p.rythme ? libRythme(Object.assign({}, p.rythme, { heures: null })).replace(/ à $/, '') : libRythme(p.rythme));
     if (p.categorie === 'soin' && p.dm && p.dm.length) l.push('dispositifs : ' + p.dm.map(function (x) { return x.libelle; }).join(', '));
     var appel = [PA.libSeuils(p.seuils, u), p.appel].filter(Boolean).join(' ; ');
     if (appel) l.push('appeler le médecin si ' + appel);
@@ -168,21 +179,33 @@
       if (e.type === 'MESURE' && Array.isArray(d.prises) && st.mesures[d.id] && st.mesures[d.id].evt === e.id) PS.appliquer(st.plan, st.prescriptions, Object.assign({}, e, { type: 'ADMINISTRATION' }));
       return;
     }
+    if (e.type === SIGNATURE) {
+      (Array.isArray(d.lignes) ? d.lignes : []).forEach(function (y) {
+        p = y && st.prescriptions[y.id];
+        // La signature vaut pour ce que le médecin a lu : ligne changée entre-temps sur un autre poste, elle reste à signer
+        if (p && p.origine === 'reprise' && !p.signature && !p.arret && p.patientId === d.patientId && y.saisie === p.saisie && y.jusqua === (p.modifieLe || p.le)) p.signature = { le: e.at, par: e.by, nom: texte(d.nom, 80) };
+      });
+      return;
+    }
     if (e.type === 'PRESCRIPTIONS_LISTE') { L.appliquer(st.listes, d, e.at, e.by); return; }
     if (e.type === 'PRESCRIPTION') {
       if (!d.id || !d.patientId || !d.sejour || st.prescriptions[d.id]) return;
       st.prescriptions[d.id] = Object.assign(lire(d), { id: d.id, saisie: e.id, patientId: d.patientId, sejour: d.sejour, service: d.service || '', qui: texte(d.qui, 10), le: e.at, par: e.by, nom: texte(d.nom, 80), transmission: texte(d.transmission, 80), versions: [], etats: [], suspension: null, arret: null });
+      if (d.origine === 'reprise') { st.prescriptions[d.id].source = PO.lireSource(d.source); st.prescriptions[d.id].signature = null; }
       return;
     }
     p = st.prescriptions[d.id];
     if (!p || p.patientId !== d.patientId || (d.saisie && d.saisie !== p.saisie)) return;
+    // Ligne reprise du DPI et signée : seul un changement signé par un médecin (`signe`, contrôlé par droitSaisie) s'applique
+    if (p.origine === 'reprise' && p.signature && !d.signe) return;
     if (e.type === 'PRESCRIPTION_MODIFICATION' && !p.arret) {
       // L'élément, la catégorie et l'origine ne changent pas : un autre produit est une autre prescription
       var x = lire(Object.assign({}, d, { categorie: p.categorie, liste: p.liste, element: p.element, libelle: p.libelle, origine: p.origine, stupefiant: p.stupefiant }));
-      p.versions.push({ resume: resume(p), brut: p.seuils && p.seuils.gly ? { categorie: p.categorie, rythme: p.rythme, dm: p.dm, seuils: p.seuils, appel: p.appel } : undefined, rythme: p.rythme, perfusion: p.perfusion, dosage: p.dosage || '', voie: p.voie || '', consigne: p.consigne, debut: p.debut, fin: p.fin, le: p.modifieLe || p.le, par: p.modifiePar || p.par, nom: p.modifieNom || p.nom });
+      p.versions.push({ resume: resume(p), brut: p.seuils && p.seuils.gly ? { categorie: p.categorie, rythme: p.rythme, dm: p.dm, seuils: p.seuils, appel: p.appel } : undefined, rythme: p.rythme, perfusion: p.perfusion, quantite: p.quantite, unite: p.unite, quantites: p.quantites, dosage: p.dosage || '', voie: p.voie || '', consigne: p.consigne, debut: p.debut, fin: p.fin, le: p.modifieLe || p.le, par: p.modifiePar || p.par, nom: p.modifieNom || p.nom });
       Object.keys(x).forEach(function (k) { p[k] = x[k]; });
       if (!x.perfusion) delete p.perfusion;
       p.modifieLe = e.at; p.modifiePar = e.by; p.modifieNom = texte(d.nom, 80);
+      if (p.origine === 'reprise' && d.signe) p.signature = { le: e.at, par: e.by, nom: texte(d.nom, 80) };
     }
     if (e.type === 'PRESCRIPTION_ETAT') {
       var t = { etat: d.etat, motif: texte(d.motif, 300), le: e.at, par: e.by, nom: texte(d.nom, 80) };
@@ -203,7 +226,26 @@
       .sort(function (a, b) { return String(b.le).localeCompare(String(a.le)); });
   }
 
+  // ------------------------------------------------------------ Lignes reprises du DPI : signature du médecin (0.179.0)
+  function aSigner(p) { return p.origine === 'reprise' && !p.signature && !p.arret; }
+  /** Écarts entre la ligne et le texte du DPI ; null si ce texte n'a pas été compris. */
+  function ecartsDpi(p) { return p.source && p.source.lu ? PO.ecarts(p, p.source.lu) : null; }
+  /** Pourquoi la ligne attend la signature du médecin avant toute prise ; '' si elle est administrable. */
+  function attenteSignature(p, config) {
+    if (!aSigner(p)) return '';
+    var r = options(config).avantSignature, l = ecartsDpi(p), fin = ' : le médecin signe avant toute prise.';
+    if (r === 'aucune') return 'prescription non signée' + fin;
+    if (!l) return 'le texte du DPI n’a pas été compris' + fin;
+    if (l.length) return 'la ligne diffère du DPI (' + l.map(function (x) { return x.quoi.toLowerCase(); }).join(', ') + ')' + fin;
+    if (p.source.lu.sansHoraire && r !== 'sansHeure') return 'le DPI ne donne ni heure ni moment' + fin;
+    return '';
+  }
+
   // ------------------------------------------------------------ Droits
+  function repriseActive(config) {
+    var V = (typeof self !== 'undefined' && self.SIC && self.SIC.validations) || null;
+    return !V || (V.catalogue().some(function (f) { return f.code === FONCTION_REPRISE; }) && V.actif(config, FONCTION_REPRISE));
+  }
   function fonctionActive(config) { var V = (typeof self !== 'undefined' && self.SIC && self.SIC.validations) || null; return !V || !config || V.actif(config, FONCTION); }
   /** Rôles qui peuvent porter une prescription médicale : médecins, ou rôles créés par l'établissement. */
   function peutMedecin(roles, config) { return D.peut((roles || []).filter(function (r) { return ROLES_MEDECIN.indexOf(r) >= 0 || (r !== 'ADMIN' && M.ROLES_FOURNIS.indexOf(r) < 0); }), MEDECIN, config); }
@@ -229,6 +271,8 @@
   function peutAgir(p, roles, config) {
     if (peutMedecin(roles, config)) return true;
     if (p.origine === 'medicale') return false;
+    // Ligne reprise du DPI : l'IDE qui prépare la corrige ou la retire tant que le médecin n'a pas signé
+    if (p.origine === 'reprise') return !p.signature && D.peut(roles, IDE, config);
     return D.peut(roles, IDE, config) || (D.peut(roles, AS, config) && p.origine === 'propre' && p.qui === 'as');
   }
 
@@ -242,10 +286,12 @@
       var l = type === 'ADMINISTRATION' || type === 'MESURE' ? d.prises : [d];
       return Array.isArray(l) && l.every(function (x) { var e = x && trouver(x.saisie); return !!e && e.type === 'PRESCRIPTION' && !!e.data && e.data.id === x.rx && peutAdministrer(e.data, roles, config); });
     }
+    if (type === SIGNATURE) return peutMedecin(roles, config);
     if (TYPES_PATIENT.indexOf(type) < 0) return true;
     var p = d;
     if (type !== 'PRESCRIPTION') { var e = trouver(d.saisie); p = e && e.type === 'PRESCRIPTION' && e.data && e.data.id === d.id ? e.data : null; }
     if (!p) return false;
+    if (p.origine === 'reprise') return peutMedecin(roles, config) || (!d.signe && D.peut(roles, IDE, config));
     return (ORIGINES[p.origine] && p.origine !== 'medicale') ? peutPrescrire(roles, config) : peutMedecin(roles, config);
   }
 
@@ -253,6 +299,7 @@
   function controlerContenu(x, o) {
     var r = x.rythme;
     if (!x.debut) throw new Error('Indiquez la date et l’heure de début.');
+    if (x.categorie === 'traitement') { var rd = PO.refusDosages(x.dosages); if (rd) throw new Error(rd); }
     if (x.fin && x.fin <= x.debut) throw new Error('La fin est avant le début.');
     if (!r.type) throw new Error('Choisissez le rythme.');
     if (r.type === 'heures' && !r.heures.length) throw new Error('Indiquez au moins une heure.');
@@ -268,6 +315,7 @@
       if (!(x.perfusion.valeur > 0)) throw new Error('Indiquez le débit de la perfusion.');
     } else {
       if (!(nombre(x.quantite) > 0)) throw new Error('Indiquez la quantité par prise (un nombre).');
+      Object.keys(x.quantites || {}).forEach(function (k) { if (!(nombre(x.quantites[k]) > 0)) throw new Error('Indiquez la quantité de la prise de ' + k + ' (un nombre).'); });
       if (!x.unite) throw new Error('Indiquez l’unité.');
     }
   }
@@ -298,7 +346,18 @@
     if (TYPES_PLAN.indexOf(type) >= 0 || type === TYPE_LECTURE) {
       if (!d.patientId) throw new Error('Patient manquant.');
       if (type === TYPE_LECTURE && !doitLire(roles, cfg)) throw new Error('La lecture des changements est demandée aux agents qui administrent les traitements.');
-      PS.controler(type, d, { st: st.plan || PS.etatInitial(), prescriptions: st.prescriptions, agent: c && c.id, maintenant: (ctx && ctx.maintenant) || Date.now(), o: PS.options(cfg, d.service), obligatoires: o.obligatoires, peut: function (x) { return peutAdministrer(x, roles, cfg); } });
+      PS.controler(type, d, { st: st.plan || PS.etatInitial(), prescriptions: st.prescriptions, agent: c && c.id, maintenant: (ctx && ctx.maintenant) || Date.now(), o: PS.options(cfg, d.service), obligatoires: o.obligatoires, peut: function (x) { return peutAdministrer(x, roles, cfg); }, attente: function (x) { return attenteSignature(x, cfg); } });
+      return;
+    }
+    if (type === SIGNATURE) {
+      if (!peutMedecin(roles, cfg)) throw new Error('Seul un médecin signe les prescriptions reprises du DPI.');
+      if (!d.patientId || !Array.isArray(d.lignes) || !d.lignes.length || d.lignes.length > 200) throw new Error('Aucune prescription à signer.');
+      d.lignes.forEach(function (l) {
+        var q = l && st.prescriptions[l.id];
+        if (!q || q.patientId !== d.patientId || q.saisie !== l.saisie || q.origine !== 'reprise') throw new Error('Prescription introuvable.');
+        if (!aSigner(q)) throw new Error('« ' + q.libelle + ' » : déjà signée ou arrêtée.');
+        if (l.jusqua !== (q.modifieLe || q.le)) throw new Error('« ' + q.libelle + ' » vient de changer : relisez la ligne avant de la signer.');
+      });
       return;
     }
     if (!d.patientId || !d.sejour || !d.id) throw new Error('Patient ou séjour manquant.');
@@ -318,7 +377,12 @@
           if (x.ecraser && e.entier) throw new Error('Ce traitement ne doit être ni écrasé ni ouvert.');
         }
       }
-      if (origines(roles, cfg, x.liste, e).indexOf(x.origine) < 0) throw new Error(peutPrescrire(roles, cfg) ? 'Cette prescription est réservée au médecin.' : 'Votre rôle ne permet pas de prescrire.');
+      if (d.origine === 'reprise') {
+        if (!repriseActive(cfg)) throw new Error('Reprise des prescriptions du DPI : fonction désactivée par l’établissement.');
+        if (!peutMedecin(roles, cfg) && !D.peut(roles, IDE, cfg)) throw new Error('Votre rôle ne permet pas de reprendre une prescription du DPI.');
+        var src = PO.lireSource(d.source);
+        if (!src || !src.texte) throw new Error('Le texte du DPI manque : la ligne ne peut pas être reprise.');
+      } else if (origines(roles, cfg, x.liste, e).indexOf(x.origine) < 0) throw new Error(peutPrescrire(roles, cfg) ? 'Cette prescription est réservée au médecin.' : 'Votre rôle ne permet pas de prescrire.');
       if (x.origine === 'protocole' && o.obligatoires.protocole && !x.protocole) throw new Error('Indiquez la référence du protocole appliqué.');
       controlerContenu(x, o);
       return;
@@ -326,7 +390,11 @@
     if (!p || p.patientId !== d.patientId) throw new Error('Prescription introuvable.');
     if (d.saisie !== p.saisie) throw new Error('Prescription introuvable.');
     if (p.arret) throw new Error('Cette prescription est arrêtée : faites-en une nouvelle.');
-    if (!peutAgir(p, roles, cfg)) throw new Error(p.origine === 'medicale' ? 'Seul un médecin modifie, suspend ou arrête une prescription médicale.' : 'Votre rôle ne permet pas de modifier cette prescription.');
+    if (!peutAgir(p, roles, cfg)) throw new Error(p.origine === 'medicale' || p.origine === 'reprise' ? 'Seul un médecin modifie, suspend ou arrête une prescription médicale.' : 'Votre rôle ne permet pas de modifier cette prescription.');
+    if (p.origine === 'reprise') {
+      if (peutMedecin(roles, cfg) !== (d.signe === true)) throw new Error('Seul un médecin signe les prescriptions reprises du DPI.');
+      if (!d.signe && type === 'PRESCRIPTION_ETAT' && d.etat !== 'arretee') throw new Error('Seul un médecin suspend ou reprend une prescription.');
+    }
     if (type === 'PRESCRIPTION_MODIFICATION') {
       var y = lire(Object.assign({}, d, { categorie: p.categorie, liste: p.liste, element: p.element, libelle: p.libelle, origine: p.origine }));
       var el = p.element ? L.trouver(st.listes, p.liste, p.service, p.element) : null;
@@ -360,12 +428,13 @@
       r.push({ id: id + ':' + x.id + ':' + chg.length, patientId: x.patientId, qui: 'soin', type: type, groupe: true, libelle: libelle, detail: detail, heure: x.heure, le: x.le, par: x.par, nom: x.nom });
     }
     Object.keys(st.prescriptions || {}).forEach(function (k) {
-      var p = st.prescriptions[k], l = [{ le: p.le, t: 'nouvelle' }];
+      // Une ligne reprise du DPI y est déjà : seuls ses changements sont à y reporter
+      var p = st.prescriptions[k], l = p.origine === 'reprise' ? [] : [{ le: p.le, t: 'nouvelle' }];
       if (p.service !== o.service) return;
       p.versions.slice(1).concat(p.modifieLe ? [{ le: p.modifieLe }] : []).forEach(function (v) { l.push({ le: v.le, t: 'modifiée' }); });
       p.etats.forEach(function (e) { l.push({ le: e.le, t: { suspendue: 'suspendue', reprise: 'reprise', arretee: 'arrêtée' }[e.etat] + (e.motif ? ' (' + e.motif + ')' : '') }); });
       l = l.filter(function (x) { return dans(x.le); });
-      if (l.length) r.push({ id: 'rx:' + p.id + ':' + l[l.length - 1].le, patientId: p.patientId, qui: p.origine === 'medicale' ? 'med' : 'soin', type: 'Prescription', groupe: false, libelle: [p.libelle, p.dosage].filter(Boolean).join(' ') + ' : ' + l.map(function (x) { return x.t; }).join(', '),
+      if (l.length) r.push({ id: 'rx:' + p.id + ':' + l[l.length - 1].le, patientId: p.patientId, qui: p.origine === 'medicale' || p.origine === 'reprise' ? 'med' : 'soin', type: 'Prescription', groupe: false, libelle: [p.libelle, p.dosage].filter(Boolean).join(' ') + ' : ' + l.map(function (x) { return x.t; }).join(', '),
         detail: resume(p) + (p.consigne ? ' · consigne : ' + p.consigne : '') + (p.protocole ? ' · protocole : ' + p.protocole : ''), heure: local(PS.ms(l[l.length - 1].le)), le: l[l.length - 1].le, par: p.modifiePar || p.par, nom: p.modifieNom || p.nom });
       ((st.plan && st.plan.parRx[p.id]) || []).forEach(function (x) {
         soin(p, x, 'adm', 'Administrations et soins', [p.libelle, p.dosage].filter(Boolean).join(' '), PS.ETATS[x.etat].toLowerCase() + (x.quantite ? ', ' + x.quantite + ' ' + accorder(x.quantite, x.unite) : '') + (x.motif ? ' : ' + x.motif : '') +
@@ -399,12 +468,13 @@
    */
   function changements(st, o) {
     var r = [];
-    dePatient(st, (o && o.patients) || [], o && o.sejour).filter(function (p) { return p.origine === 'medicale'; }).forEach(function (p) {
+    dePatient(st, (o && o.patients) || [], o && o.sejour).filter(function (p) { return p.origine === 'medicale' || p.origine === 'reprise'; }).forEach(function (p) {
       var libelle = [p.libelle, p.dosage].filter(Boolean).join(' '), etats = { suspendue: 'suspendue', reprise: 'reprise', arretee: 'arrêtée' };
       function noter(x, quoi, detail) { r.push({ id: p.id, categorie: p.categorie, libelle: libelle, quoi: quoi, detail: detail, le: x.le, par: x.par, nom: x.nom }); }
       // Chaque version gardée est suivie de celle qui l'a remplacée ; la dernière est la prescription elle-même
       var v = p.versions.map(function (x) { return { le: x.le, par: x.par, nom: x.nom, resume: x.resume }; }).concat([{ le: p.modifieLe || p.le, par: p.modifiePar || p.par, nom: p.modifieNom || p.nom, resume: resume(p) }]);
-      v.forEach(function (x, i) { noter(x, i ? 'modifiée' : 'nouvelle', i ? 'avant : ' + v[i - 1].resume + ' ; après : ' + x.resume : x.resume); });
+      v.forEach(function (x, i) { noter(x, i ? 'modifiée' : p.origine === 'reprise' ? 'reprise du DPI' : 'nouvelle', i ? 'avant : ' + v[i - 1].resume + ' ; après : ' + x.resume : x.resume); });
+      if (p.signature) noter(p.signature, 'signée', '');
       p.etats.forEach(function (x) { noter(x, etats[x.etat], x.motif ? 'motif : ' + x.motif : ''); });
     });
     return r;
@@ -413,14 +483,14 @@
   // ------------------------------------------------------------ Contrat
   var ACCES = [
     { code: 'prescriptions.consulter', libelle: 'Consulter les prescriptions et les surveillances', types: [LECTURE, IMPRESSION] },
-    { code: 'prescriptions.medecin', libelle: 'Prescrire médicalement (médecins, ou rôle créé par l’établissement : sans effet pour les autres rôles)', types: [LECTURE, IMPRESSION, MEDECIN].concat(TYPES_PATIENT) },
+    { code: 'prescriptions.medecin', libelle: 'Prescrire médicalement (médecins, ou rôle créé par l’établissement : sans effet pour les autres rôles)', types: [LECTURE, IMPRESSION, MEDECIN, SIGNATURE].concat(TYPES_PATIENT) },
     { code: 'prescriptions.ide', libelle: 'Prescrire ce qui relève du rôle propre infirmier, de la liste IDE ou d’un protocole', types: [LECTURE, IMPRESSION, IDE].concat(TYPES_PATIENT) },
     { code: 'prescriptions.as', libelle: 'Ajouter et valider les soins et surveillances ouverts aux aides-soignants, saisir des mesures', types: [LECTURE, IMPRESSION, AS].concat(TYPES_PATIENT, TYPES_PLAN, TYPES_MESURE) },
     { code: 'prescriptions.administrer', libelle: 'Valider le plan de soins : administrations, soins, examens ; confirmer la lecture des changements de traitement', types: [LECTURE, IMPRESSION, ADMINISTRER, TYPE_LECTURE].concat(TYPES_PLAN, TYPES_MESURE) },
     { code: 'prescriptions.mesures', libelle: 'Saisir des mesures dans la pancarte', types: [LECTURE, IMPRESSION].concat(TYPES_MESURE) },
     { code: 'prescriptions.listes', libelle: 'Compléter les listes pour son service (traitements, dispositifs médicaux, soins, surveillances, examens, protocoles)', types: [LECTURE, IMPRESSION, 'PRESCRIPTIONS_LISTE'] }
   ];
-  var MED = [LECTURE, IMPRESSION, MEDECIN].concat(TYPES_PATIENT, TYPES_MESURE);
+  var MED = [LECTURE, IMPRESSION, MEDECIN, SIGNATURE].concat(TYPES_PATIENT, TYPES_MESURE);
   var DROITS = { IDE: [LECTURE, IMPRESSION, IDE, ADMINISTRER, TYPE_LECTURE].concat(TYPES_PATIENT, TYPES_PLAN, TYPES_MESURE), AS: [LECTURE, IMPRESSION, AS].concat(TYPES_PATIENT, TYPES_PLAN, TYPES_MESURE), CADRE: [LECTURE, IMPRESSION, 'PRESCRIPTIONS_LISTE'], MEDECIN: MED, MEDECIN_CHEF_SERVICE: MED, MEDECIN_CHEF_POLE: MED };
   var D = Droits.creer({
     roles: M.ROLES, rolesDeService: M.ROLES_DE_SERVICE, droits: DROITS, acces: ACCES, typesAdmin: ['PRESCRIPTIONS_LISTE'], rolesFournis: M.ROLES_FOURNIS,
@@ -441,7 +511,7 @@
     clesBrisDeGlace: true,   // clé remise aussi aux rôles qui peuvent recourir au bris de glace (acces-clinique.js)
     saisies: { types: TYPES, champ: function () { return null; }, cibles: cibles, reduire: reduire, controler: controler, services: cibles,
       // Une prescription s'arrête ou se modifie par ceux qui en ont le droit ; elle ne s'annule pas depuis le journal
-      sansAnnulation: TYPES_PATIENT.concat(TYPES_PLAN, TYPES_MESURE, [TYPE_LECTURE, IMPRESSION]), droitSaisie: droitSaisie },
+      sansAnnulation: TYPES_PATIENT.concat(TYPES_PLAN, TYPES_MESURE, [TYPE_LECTURE, IMPRESSION, SIGNATURE]), droitSaisie: droitSaisie },
     // Plan de soins : le cadre règle ses services, l'administrateur l'établissement
     reglages: { defaut: {}, groupes: [], exclus: [], cadre: { planSoins: PS.controlerReglage, pancarte: PS.controlerReglage } },
     vues: { onglets: [{ code: 'plan', libelle: 'Plan de soins' }, { code: 'tour', libelle: 'Tour du service' }, { code: 'ordonnance', libelle: 'Prescriptions' }, { code: 'listes', libelle: 'Listes' }] },
@@ -459,7 +529,7 @@
     besoins: []
   };
   registre.declarer(contrat);
-  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, TYPES_PATIENT: TYPES_PATIENT, TYPES_PLAN: TYPES_PLAN, TYPES_MESURE: TYPES_MESURE, LECTURE: LECTURE, IMPRESSION: IMPRESSION, aReprendre: aReprendre, FONCTION: FONCTION, CATEGORIES: CATEGORIES, ORIGINES: ORIGINES, STATUTS: STATUTS, RYTHMES: RYTHMES, MOMENTS: MOMENTS, MODES_DEBIT: MODES_DEBIT,
+  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, TYPES_PATIENT: TYPES_PATIENT, TYPES_PLAN: TYPES_PLAN, TYPES_MESURE: TYPES_MESURE, SIGNATURE: SIGNATURE, FONCTION_REPRISE: FONCTION_REPRISE, AVANT_SIGNATURE: AVANT_SIGNATURE, aSigner: aSigner, ecartsDpi: ecartsDpi, attenteSignature: attenteSignature, LECTURE: LECTURE, IMPRESSION: IMPRESSION, aReprendre: aReprendre, FONCTION: FONCTION, CATEGORIES: CATEGORIES, ORIGINES: ORIGINES, STATUTS: STATUTS, RYTHMES: RYTHMES, MOMENTS: MOMENTS, MODES_DEBIT: MODES_DEBIT,
     CHAMPS_OBLIGATOIRES: CHAMPS_OBLIGATOIRES, options: options, lire: lire, nombre: nombre, local: local, libDate: libDate, debit: debit, libRythme: libRythme, resume: resume, statut: statut, reduire: reduire, dePatient: dePatient, fonctionActive: fonctionActive,
     peutMedecin: peutMedecin, peutPrescrire: peutPrescrire, peutAgir: peutAgir, peutAdministrer: peutAdministrer, doitLire: doitLire, origines: origines, droitSaisie: droitSaisie, controler: controler };
 });
