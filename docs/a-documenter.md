@@ -29,6 +29,15 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Installation** : `mettre-a-jour-outil.ps1` et `kit/03` (§ 3 et § 3 bis) n'indiquent plus d'ouvrir `index.html` par le réseau, mais `installer-ce-poste.cmd` puis le raccourci.
 - À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/fiche-technique.md`, `kit/10`, `kit/15` (ouverture par le partage : copie sur le poste ou lettre de lecteur), PDF de `kit/03`.
 
+## 0.176.5 — copies de la sauvegarde du DPI protégées contre un remplacement (28 décembre 2026)
+
+- **Défaut** : `miroir-robocopy.ps1` protégeait les saisies et les fichiers joints, pas les copies chiffrées de la sauvegarde du DPI (`sauvegarde-dpi/*.tdpi`). Une copie abîmée dans le dossier principal, plus récente, remplaçait la bonne dans le dossier de secours, la copie d'un poste ou une clé USB branchée. La copie faite par Tessera n'était pas concernée.
+- **Correction** : une copie `.tdpi` existante n'est plus jamais remplacée ; une copie interrompue (fichier vide) est refaite ; `garde.json` (durée de garde) reste mis à jour.
+- **Choix de Claude, à confirmer** : la différence est notée au journal du script, sans compter dans les saisies changées ni suspendre la copie, car le gardien peut refaire une copie sous le même nom avec un autre chiffrement.
+- **Tests** : `tests/miroir-windows.ps1`, défaut reproduit avant la correction.
+- **Déjà à jour** : `kit/22` § 6 (PDF à régénérer). À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/fiche-technique.md`, `kit/09` § 1, `kit/14`.
+- **Mise en place** : relancer la mise à jour des outils ; une tâche planifiée installée par l'assistant garde l'ancien script jusqu'à sa réinstallation.
+
 ## 0.177.0 — choisir la sauvegarde du DPI en mode secours (28 décembre 2026)
 
 - **Demande du porteur** (28 décembre 2026) : pouvoir choisir parmi les sauvegardes en activant le mode secours, au cas où les dernières auraient été falsifiées directement sur le serveur.

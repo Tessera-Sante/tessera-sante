@@ -93,6 +93,21 @@ Verifier ((Copier-Serveur @()) -eq 0 -and (Etat).changees -eq 1) 'nouveau change
 Ecrire $copie ($jour + (Nom 's6')) ''
 Verifier ((Copier-Serveur @()) -eq 0 -and (Lire $copie ($jour + (Nom 's6'))) -eq 'bonne saisie 6') 'copie interrompue (fichier vide dans le secours) : refaite'
 
+# Copies chiffrées de la sauvegarde du DPI (0.176.5) : une copie abîmée ne remplace jamais la bonne
+$dpi1 = 'sauvegarde-dpi\U1\' + [datetime]::UtcNow.AddHours(-5).ToString('yyyyMMdd-HHmmss') + '-' + ('a' * 32) + '.lot.tdpi'
+$dpi2 = 'sauvegarde-dpi\U1\' + [datetime]::UtcNow.AddHours(-1).ToString('yyyyMMdd-HHmmss') + '-' + ('b' * 32) + '.lot.tdpi'
+$avantDpi = [string](Etat).changees
+Ecrire $principal $dpi1 'bonne copie 1'; Ecrire $principal 'sauvegarde-dpi\garde.json' '{"jours":7}'
+Verifier ((Copier-Serveur @()) -eq 0 -and (Lire $copie $dpi1) -eq 'bonne copie 1') 'sauvegarde du DPI : copie portée dans le secours'
+Ecrire $principal $dpi1 'copie abîmée par un tiers'; (Get-Item -LiteralPath (Join-Path $principal $dpi1)).LastWriteTimeUtc = [datetime]::UtcNow.AddMinutes(1)
+Ecrire $principal $dpi2 'bonne copie 2'; Ecrire $principal 'sauvegarde-dpi\garde.json' '{"jours":10}'
+(Get-Item -LiteralPath (Join-Path $principal 'sauvegarde-dpi\garde.json')).LastWriteTimeUtc = [datetime]::UtcNow.AddMinutes(1)
+Verifier ((Copier-Serveur @()) -eq 0 -and (Lire $copie $dpi1) -eq 'bonne copie 1') 'sauvegarde du DPI abîmée sur le réseau : bonne copie gardée dans le secours'
+Verifier ($script:sortie -match '1 copie\(s\) de la sauvegarde du DPI' -and [string](Etat).changees -eq $avantDpi) 'sauvegarde du DPI abîmée : notée au journal, sans compter comme une saisie'
+Verifier ((Lire $copie $dpi2) -eq 'bonne copie 2' -and (Lire $copie 'sauvegarde-dpi\garde.json') -match '10') 'sauvegarde du DPI : copie nouvelle et durée de garde toujours portées'
+Ecrire $copie $dpi2 ''
+Verifier ((Copier-Serveur @()) -eq 0 -and (Lire $copie $dpi2) -eq 'bonne copie 2') 'sauvegarde du DPI : copie interrompue (fichier vide) refaite'
+
 Remove-Item -LiteralPath $essai -Recurse -Force
 if ($script:echecs) { Write-Host ($script:echecs.ToString() + ' vérification(s) en échec'); exit 1 }
 Write-Host 'Copie robocopy (services, saisies changées) : toutes les vérifications sont passées.'
