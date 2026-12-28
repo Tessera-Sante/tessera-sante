@@ -92,14 +92,14 @@
   /**
    * Écarts entre deux sauvegardes lues par `lire`, séjour par séjour : { avant, apres (nombres de patients), partis, arrives,
    * identites: [{ patient, champs: [{ libelle, avant, apres }] }], lits: [{ patient, avant, apres }], documents: [{ patient, avant, apres,
-   * disparus }] }. Un écart peut être normal (sortie, entrée, changement de lit) : rien n'est conclu ici.
+   * disparus }], communs (documents des patients présents dans les deux, dans l'ancienne) }. Un écart peut être normal (sortie, entrée, changement de lit) : rien n'est conclu ici.
    */
   var IDENTITE = [['nom', 'nom'], ['prenom', 'prénom'], ['nomNaissance', 'nom de naissance'], ['naissance', 'date de naissance'], ['sexe', 'sexe'], ['ipp', 'IPP']];
   function ecarts(avant, apres) {
     function ranger(l) { var m = new Map(); l.forEach(function (u) { u.patients.forEach(function (p) { m.set(p.iep || 'ipp ' + p.ipp, p); }); }); return m; }
     function presents(p) { return p.documents.filter(function (d) { return d.fichier; }); }
     function sexe(v) { return v === '1' ? 'masculin' : v === '2' ? 'féminin' : v; }
-    var a = ranger(avant), b = ranger(apres), r = { avant: a.size, apres: b.size, partis: [], arrives: [], identites: [], lits: [], documents: [] };
+    var a = ranger(avant), b = ranger(apres), r = { avant: a.size, apres: b.size, partis: [], arrives: [], identites: [], lits: [], documents: [], communs: 0 };
     a.forEach(function (p, k) {
       var q = b.get(k); if (!q) { r.partis.push(p); return; }
       var champs = IDENTITE.filter(function (c) { return p[c[0]] !== q[c[0]]; }).map(function (c) { var s = c[0] === 'sexe'; return { libelle: c[1], avant: s ? sexe(p.sexe) : p[c[0]], apres: s ? sexe(q.sexe) : q[c[0]] }; });
@@ -107,11 +107,29 @@
       if (p.lit !== q.lit) r.lits.push({ patient: q, avant: p.lit, apres: q.lit });
       var da = presents(p), db = presents(q), la = {}; db.forEach(function (d) { la[chemin(d.url).toLowerCase()] = 1; });
       var disparus = da.filter(function (d) { return !la[chemin(d.url).toLowerCase()]; }).map(function (d) { return d.libelle || d.type || 'Document'; });
+      r.communs += da.length;
       if (disparus.length || da.length !== db.length) r.documents.push({ patient: q, avant: da.length, apres: db.length, disparus: disparus });
     });
     b.forEach(function (q, k) { if (!a.has(k)) r.arrives.push(q); });
     return r;
   }
 
-  return { ecarts: ecarts, LISTE: LISTE, FICHE: FICHE, COLONNES: COLONNES, depuisArchive: depuisArchive, depuisDossier: depuisDossier, depuisFichiers: depuisFichiers, lire: lire, texte: texte };
+  /**
+   * Changements trop importants entre deux sauvegardes (0.180.0) : `e`, écarts ci-dessus ; `seuils`, réglages de l'établissement
+   * (module-secours.js, `options().ecarts` ; 0 : jamais signalé). Rend [{ cle, n, sur, part, seuil }], `part` en %. Seule l'ampleur est regardée :
+   * une alerte peut être normale, et l'absence d'alerte ne garantit rien. Rien n'est bloqué.
+   */
+  function alertes(e, seuils) {
+    var r = [], plus = 0, moins = 0;
+    e.documents.forEach(function (d) { if (d.apres > d.avant) plus += d.apres - d.avant; else moins += d.avant - d.apres; });
+    function part(cle, n, sur, seuil) { var p = sur ? n * 100 / sur : n ? 100 : 0; if (seuil && n && p >= seuil) r.push({ cle: cle, n: n, sur: sur, part: Math.floor(p), seuil: seuil }); }
+    part('absents', e.partis.length, e.avant, seuils.absents);
+    part('nouveaux', e.arrives.length, e.apres, seuils.nouveaux);
+    if (seuils.identites && e.identites.length >= seuils.identites) r.push({ cle: 'identites', n: e.identites.length, seuil: seuils.identites });
+    part('documentsMoins', moins, e.communs, seuils.documents);
+    part('documentsPlus', plus, e.communs, seuils.documents);
+    return r;
+  }
+
+  return { ecarts: ecarts, alertes: alertes, LISTE: LISTE, FICHE: FICHE, COLONNES: COLONNES, depuisArchive: depuisArchive, depuisDossier: depuisDossier, depuisFichiers: depuisFichiers, lire: lire, texte: texte };
 });

@@ -36,6 +36,8 @@
   // Exercice de panne (0.157.0, accord du porteur du 24 décembre 2026) : rappel au cadre, en jours (0 : aucun), et bilan
   var RAPPELS = [0, 90, 180, 365], RAPPEL_DEFAUT = 180, BILAN_JOURS = 30;
   var DIFFICULTES = ['Équipe pas assez informée', 'Compte ou mot de passe', 'Poste ou réseau', 'Impression des plans', 'Prescription par le médecin', 'Reprise dans le DPI trop longue'];
+  // Sauvegardes du DPI comparées (0.180.0) : seuils au-delà desquels un changement est signalé (0 : jamais) ; parts en %, identités en nombre
+  var ECARTS = { absents: { defaut: 30, max: 100 }, nouveaux: { defaut: 30, max: 100 }, identites: { defaut: 1, max: 99 }, documents: { defaut: 30, max: 100 } };
   /** Modules qui peuvent n'être ouverts que pendant un incident, avec leur état par défaut (décision du 19 décembre 2026). */
   var MODULES = [{ id: 'prescriptions', libelle: 'Prescriptions et surveillance', defaut: 'incident' }, { id: 'transmissions', libelle: 'Transmissions', defaut: 'incident' }, { id: 'observations', libelle: 'Observations médicales', defaut: 'incident' }, { id: 'social', libelle: 'Suivi social', defaut: 'incident' }];
   var ETATS_MODULE = { toujours: 'Toujours ouvert', incident: 'Seulement pendant un incident' };
@@ -66,7 +68,13 @@
       MODULES.forEach(function (d) { if (ETATS_MODULE[objet(m[sv])[d.id]]) x[d.id] = m[sv][d.id]; });
       if (Object.keys(x).length) r[sv] = x;
     });
-    return { modules: r, textes: { pourquoi: lignesTexte(t.pourquoi, TEXTES.pourquoi), effets: lignesTexte(t.effets, TEXTES.effets) }, textesPropres: !!(t.pourquoi || t.effets), exercice: optionsExercice(v.exercice), sauvegarde: v.sauvegarde === 'toujours' ? 'toujours' : 'incident' };
+    return { modules: r, textes: { pourquoi: lignesTexte(t.pourquoi, TEXTES.pourquoi), effets: lignesTexte(t.effets, TEXTES.effets) }, textesPropres: !!(t.pourquoi || t.effets), exercice: optionsExercice(v.exercice), sauvegarde: v.sauvegarde === 'toujours' ? 'toujours' : 'incident', ecarts: optionsEcarts(v.ecarts) };
+  }
+  function seuilValide(k, x) { return typeof x === 'number' && x % 1 === 0 && x >= 0 && x <= ECARTS[k].max; }
+  function optionsEcarts(v) {
+    var r = {}; v = objet(v);
+    Object.keys(ECARTS).forEach(function (k) { r[k] = seuilValide(k, v[k]) ? v[k] : ECARTS[k].defaut; });
+    return r;
   }
   function optionsExercice(v) {
     v = objet(v); var r = v.rappel;
@@ -306,7 +314,7 @@
     besoins: [{ fourniture: 'prescriptions.aReprendre', version: 1, obligatoire: false }, { fourniture: 'transmissions.aReprendre', version: 1, obligatoire: false }, { fourniture: 'observations.aReprendre', version: 1, obligatoire: false }, { fourniture: 'social.aReprendre', version: 1, obligatoire: false }]
   };
   registre.declarer(contrat);
-  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, MOTIFS: MOTIFS, MOTIFS_RIEN: MOTIFS_RIEN, MOTIFS_COPIE: MOTIFS_COPIE, EXERCICE: EXERCICE, RAPPELS: RAPPELS, mesures: mesures, exercices: exercices, MODULES: MODULES, ETATS_MODULE: ETATS_MODULE, TEXTES: TEXTES,
+  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, MOTIFS: MOTIFS, MOTIFS_RIEN: MOTIFS_RIEN, ECARTS: ECARTS, seuilValide: seuilValide, MOTIFS_COPIE: MOTIFS_COPIE, EXERCICE: EXERCICE, RAPPELS: RAPPELS, mesures: mesures, exercices: exercices, MODULES: MODULES, ETATS_MODULE: ETATS_MODULE, TEXTES: TEXTES,
     local: local, options: options, fonctionActive: fonctionActive, reglageModule: reglageModule, reduire: reduire, incidents: incidents, enCours: enCours, reprise: reprise, aReprendre: aReprendre, acces: acces,
     peutMedecin: peutMedecin, peutMarquer: peutMarquer, peutLireSauvegarde: peutLireSauvegarde, droitSaisie: droitSaisie, controler: controler };
 });

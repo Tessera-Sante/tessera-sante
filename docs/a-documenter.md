@@ -81,3 +81,13 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **À valider** : direction juridique et pharmacien (administrer d'après une ligne reportée par l'IDE et pas encore signée) ; direction des soins et commission médicale (règle avant signature, listes).
 - **Tests** : `tests/posologie.test.js`, parcours des écrans partie 9.
 - À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/06`, `kit/17`, `kit/18`, `CLAUDE.md` § 7.
+
+## 0.180.0 — changements trop importants entre deux sauvegardes du DPI (28 décembre 2026)
+
+- **Demande du porteur** (28 décembre 2026) : vérifier les changements trop importants entre deux sauvegardes. Première partie : patients, identités et nombre de documents, dans « Comparer deux sauvegardes ». Les prescriptions viendront avec l'étape 3 (reprise), après l'essai sur de vrais PDF.
+- **Alerte, jamais un blocage** : en tête du résultat, avec le nombre, la part et le seuil atteint ; le temps entre les deux sauvegardes est rappelé à partir de 2 jours. L'écran dit que cela peut être normal, et, sans alerte, que quelques lignes falsifiées peuvent passer sous les seuils. Aucun jugement sur le contenu des documents ni sur une dose.
+- **Réglage** (administrateur, Secours du DPI, « Lecture de la sauvegarde du DPI ») : `secours.ecarts` { absents, nouveaux, documents (en %), identites (en nombre) } ; 0 : jamais signalé.
+- **Choix de Claude, à confirmer** : 30 % des patients absents ou nouveaux, une seule identité différente, 30 % de documents en plus ou en moins chez les patients présents dans les deux sauvegardes. Les changements de lit ne sont pas signalés.
+- **Limites** : la comparaison se fait à la demande, pas à l'arrivée de chaque sauvegarde ; un document remplacé par un autre ne change pas le nombre.
+- **Fichiers** : `app/js/lecture-dpi.js` (`alertes`), `module-secours.js` (`options().ecarts`), `ui-sauvegarde-dpi.js`. Tests : `tests/sauvegarde-dpi.test.js`, parcours des écrans partie 9.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `kit/06`, `kit/14`, `kit/17`.

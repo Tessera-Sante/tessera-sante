@@ -6,7 +6,8 @@
  * Sauvegarde entière en une archive (0.171.0) : liste des patients de l'unité, puis leurs documents. Alerte au cadre et à
  * l'administrateur quand aucune nouvelle sauvegarde n'arrive.
  * Choix de la sauvegarde à lire (0.177.0) : à l'activation du mode secours, puis à tout moment de l'incident ; les suivantes
- * sont mises de côté. Comparaison de deux sauvegardes : Tessera montre les écarts, l'agent conclut.
+ * sont mises de côté. Comparaison de deux sauvegardes : Tessera montre les écarts, signale ceux qui dépassent les seuils de
+ * l'établissement (0.180.0), l'agent conclut.
  */
 (function () {
   'use strict';
@@ -105,10 +106,26 @@
     for (var i = 0; i < l.length; i++) { var o = await lireCopie(sv, l[i]); await tracer(sv, l[i], 'lu'); r = r.concat(await SIC.lectureDpi.lire(SIC.lectureDpi.depuisArchive(o.octets))); }
     return r;
   }
-  function tableauEcarts(e) {
+  var ALERTES = {
+    absents: function (x) { return x.n + ' patient(s) sur ' + x.sur + ' (' + x.part + ' %) ne sont plus dans la récente'; },
+    nouveaux: function (x) { return x.n + ' patient(s) sur ' + x.sur + ' (' + x.part + ' %) n’étaient pas dans l’ancienne'; },
+    identites: function (x) { return x.n + ' patient(s) avec une identité différente pour un même séjour'; },
+    documentsMoins: function (x) { return x.n + ' document(s) en moins, pour ' + x.sur + ' dans l’ancienne (' + x.part + ' %), chez les patients présents dans les deux'; },
+    documentsPlus: function (x) { return x.n + ' document(s) en plus, pour ' + x.sur + ' dans l’ancienne (' + x.part + ' %), chez les patients présents dans les deux'; }
+  };
+  /** Changements au-dessus des seuils (0.180.0) : signalés, jamais bloquants, sans conclure. `jours` : temps entre les deux sauvegardes. */
+  function blocAlertes(e, jours) {
+    var seuils = S.options(cfg()).ecarts, l = SIC.lectureDpi.alertes(e, seuils);
+    if (!Object.keys(seuils).some(function (k) { return seuils[k]; })) return null;
+    if (!l.length) return h('p', { class: 'se-etat', 'data-dpi-alertes': '0', text: 'Aucun changement au-dessus des seuils de l’établissement. Ce n’est pas une garantie : quelques lignes falsifiées peuvent passer sous les seuils.' });
+    return h('div', { class: 'se-etat se-rouge', role: 'alert', 'data-dpi-alertes': l.length }, h('p', {}, h('b', { text: 'Changements importants entre ces deux sauvegardes' })),
+      h('ul', {}, l.map(function (x) { return h('li', { text: ALERTES[x.cle](x) + ' (signalé à partir de ' + x.seuil + (x.cle === 'identites' ? '' : ' %') + ').' }); })),
+      h('p', { text: (jours >= 2 ? jours + ' jours séparent ces sauvegardes : plus ce temps est long, plus des changements sont normaux. ' : '') + 'Cela peut s’expliquer (entrées, sorties, correction d’une identité) ou venir d’une sauvegarde incomplète ou falsifiée. Vérifiez avec l’équipe et le service informatique avant de vous fier à la récente. Rien n’est bloqué.' }));
+  }
+  function tableauEcarts(e, jours) {
     function p(x) { return (x.lit ? x.lit + ' · ' : '') + x.nomComplet; }
     function groupe(titre, l, dire) { return h('details', { open: l.length > 0 && l.length <= 15 }, h('summary', { text: titre + ' : ' + l.length }), l.length ? h('ul', {}, l.map(function (x) { return h('li', { text: dire(x) }); })) : null); }
-    return h('div', { class: 'pile', 'data-dpi-ecarts': '' }, h('p', { text: e.avant + ' patient(s) dans l’ancienne, ' + e.apres + ' dans la récente.' }),
+    return h('div', { class: 'pile', 'data-dpi-ecarts': '' }, h('p', { text: e.avant + ' patient(s) dans l’ancienne, ' + e.apres + ' dans la récente.' }), blocAlertes(e, jours),
       groupe('Identité différente pour un même séjour', e.identites, function (x) { return p(x.patient) + ' : ' + x.champs.map(function (c) { return c.libelle + ' « ' + (c.avant || 'vide') + ' » puis « ' + (c.apres || 'vide') + ' »'; }).join(', '); }),
       groupe('Patients absents de la récente', e.partis, p), groupe('Patients nouveaux dans la récente', e.arrives, p),
       groupe('Lit différent', e.lits, function (x) { return x.patient.nomComplet + ' : ' + (x.avant || 'sans lit') + ' puis ' + (x.apres || 'sans lit'); }),
@@ -124,7 +141,7 @@
       var i = +a.value, j = +b.value; U.vider(zone);
       if (i === j) { zone.appendChild(h('p', { class: 'texte-bad', role: 'alert', text: 'Choisissez deux sauvegardes différentes.' })); return; }
       zone.appendChild(h('p', { class: 'muted', text: 'Lecture des deux sauvegardes…' })); bt.disabled = true;
-      try { var e = SIC.lectureDpi.ecarts(await lireUnites(sv, l[Math.max(i, j)]), await lireUnites(sv, l[Math.min(i, j)])); U.vider(zone).appendChild(tableauEcarts(e)); }
+      try { var e = SIC.lectureDpi.ecarts(await lireUnites(sv, l[Math.max(i, j)]), await lireUnites(sv, l[Math.min(i, j)])); U.vider(zone).appendChild(tableauEcarts(e, Math.round(Math.abs(l[i].t - l[j].t) / 864e5))); }
       catch (x) { U.vider(zone).appendChild(h('p', { class: 'texte-bad', role: 'alert', text: x.message || String(x) })); }
       bt.disabled = false;
     } }, 'Comparer');
@@ -289,8 +306,17 @@
   /** Réglage du module : quand la sauvegarde se lit. */
   function panneauLecture() {
     var o = S.options(cfg()).sauvegarde, sel = h('select', {}, [['incident', 'Seulement quand le mode secours est activé dans le service'], ['toujours', 'À tout moment']].map(function (x) { return h('option', { value: x[0], text: x[1], selected: x[0] === o }); }));
+    var e = S.options(cfg()).ecarts, seuils = [['absents', 'Patients absents de la récente (% de l’ancienne)'], ['nouveaux', 'Patients nouveaux dans la récente (% de la récente)'], ['identites', 'Identités différentes (nombre de patients)'], ['documents', 'Documents en plus ou en moins (% de l’ancienne)']]
+      .map(function (x) { return { cle: x[0], libelle: x[1], el: h('input', { type: 'number', min: 0, max: S.ECARTS[x[0]].max, step: 1, value: String(e[x[0]]), 'data-seuil': x[0] }) }; });
+    function enregistrer() {
+      var v = {};
+      for (var i = 0; i < seuils.length; i++) { var x = seuils[i], n = x.el.value === '' ? NaN : Number(x.el.value); if (!S.seuilValide(x.cle, n)) { U.alerte('« ' + x.libelle + ' » : nombre entier de 0 à ' + S.ECARTS[x.cle].max + '.'); return; } v[x.cle] = n; }
+      return U.secours.ecrire({ sauvegarde: sel.value, ecarts: v });
+    }
     return h('section', { class: 'panneau pile' }, h('h2', { text: 'Lecture de la sauvegarde du DPI' }), h('p', { class: 'muted', text: 'Fonction « ' + (SIC.validations.fonction(D.FONCTION) || {}).libelle + ' » de l’onglet Validations' + (active() ? '.' : ', désactivée.') + ' Les rôles autorisés se règlent dans Rôles et accès ; les postes et les dossiers, dans Sauvegardes et exports → Gardien des postes.' }), h('label', {}, 'La sauvegarde se lit', sel),
-      h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () { U.secours.ecrire({ sauvegarde: sel.value }); } }, 'Enregistrer')));
+      h('h3', { text: 'Changements à signaler entre deux sauvegardes' }), h('p', { class: 'muted', text: 'Quand un agent compare deux sauvegardes, Tessera signale un changement à partir de ces valeurs (0 : jamais). C’est une alerte, jamais un blocage. Dans une petite unité, un seul départ pèse beaucoup : augmentez les pourcentages si l’alerte apparaît trop souvent.' }),
+      h('div', { class: 'grille-2' }, seuils.map(function (x) { return h('label', {}, x.libelle, x.el); })),
+      h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: enregistrer }, 'Enregistrer')));
   }
   /** Partie « sauvegarde du DPI » des réglages du gardien : { el, lire() }. `o` : réglages lus (gardien.js). */
   function reglagesPostes(o, frequence) {

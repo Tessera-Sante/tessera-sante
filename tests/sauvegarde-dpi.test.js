@@ -116,6 +116,7 @@ test('Écarts entre deux sauvegardes : patients, identité, lit, documents', asy
   assert.deepEqual([e.avant, e.apres], [4, 4]); assert.deepEqual(e.partis.map((x) => x.ipp), ['900101']); assert.deepEqual(e.arrives.map((x) => x.ipp), ['900199']);
   assert.deepEqual(e.lits.map((x) => [x.avant, x.apres]), [['HD16-F', 'HD1-P']]); assert.deepEqual(e.identites.map((x) => x.champs), [[{ libelle: 'date de naissance', avant: '19/09/2010', apres: '01/01/2001' }]]);
   assert.equal(e.documents.length, 1); assert.deepEqual([e.documents[0].avant, e.documents[0].apres, e.documents[0].disparus.length], [3, 2, 1]);
+  assert.equal(e.communs, a[0].patients.filter((x) => x.ipp !== '900101').reduce((n, x) => n + x.documents.filter((d) => d.fichier).length, 0));
   const rien = L.ecarts(a, a); assert.ok(['partis', 'arrives', 'identites', 'lits', 'documents'].every((k) => !rien[k].length));
 });
 
@@ -158,4 +159,19 @@ test('Incident en cours : anciennes copies gardées dans les autres dossiers, pu
   await ici.porterSauvegardesDpi(la, null); assert.deepEqual((await la.nomsSauvegardeDpi('U1')).sort(), [vieille, recente].sort());
   await ici.suspendreSauvegardeDpi('U1', ''); await ici.suspendreSauvegardeDpi('U1', ''); await ici.porterSauvegardesDpi(la, null);
   assert.deepEqual(await la.nomsSauvegardeDpi('U1'), [recente]);
+});
+
+test('Changements trop importants entre deux sauvegardes : seuils, sans rien conclure d’autre', () => {
+  const n = (k) => Array.from({ length: k }, () => ({})), S = require('../app/js/module-secours.js'), d = S.options({}).ecarts;
+  const e = (x) => Object.assign({ avant: 20, apres: 20, partis: [], arrives: [], identites: [], lits: [], documents: [], communs: 100 }, x), cles = (x, s) => L.alertes(e(x), s || d).map((y) => y.cle);
+  assert.deepEqual(cles({}), []); assert.deepEqual(cles({ partis: n(5), arrives: n(5), lits: n(20) }), [], '25 % : sous le seuil ; les lits ne comptent pas');
+  assert.deepEqual(L.alertes(e({ partis: n(6) }), d), [{ cle: 'absents', n: 6, sur: 20, part: 30, seuil: 30 }]);
+  assert.deepEqual(cles({ arrives: n(6) }), ['nouveaux']); assert.deepEqual(cles({ identites: n(1) }), ['identites']); assert.deepEqual(cles({ identites: n(1) }, Object.assign({}, d, { identites: 2 })), []);
+  assert.deepEqual(cles({ documents: [{ avant: 40, apres: 5 }, { avant: 5, apres: 10 }] }), ['documentsMoins'], 'un gain chez l’un ne cache pas une perte chez l’autre');
+  assert.deepEqual(cles({ documents: [{ avant: 5, apres: 40 }] }), ['documentsPlus']);
+  assert.deepEqual(cles({ documents: [{ avant: 9, apres: 9, disparus: ['Feuille de la semaine'] }] }), [], 'document remplacé par un autre : même nombre');
+  assert.deepEqual(cles({ avant: 20, apres: 0, partis: n(20) }), ['absents']); assert.deepEqual(cles({ avant: 0, apres: 3, arrives: n(3), communs: 0 }), ['nouveaux']);
+  assert.deepEqual(cles({ partis: n(20), arrives: n(20), identites: n(9), documents: [{ avant: 90, apres: 0 }] }, { absents: 0, nouveaux: 0, identites: 0, documents: 0 }), []);
+  assert.deepEqual(d, { absents: 30, nouveaux: 30, identites: 1, documents: 30 });
+  assert.deepEqual(S.options({ secours: { ecarts: { absents: 101, nouveaux: 0, identites: 1.5, documents: '40' } } }).ecarts, { absents: 30, nouveaux: 0, identites: 1, documents: 30 });
 });
