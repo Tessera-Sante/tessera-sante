@@ -87,7 +87,10 @@
   }
   async function ecrire(dossier, nom, o) { var f = await dossier.getFileHandle(nom, { create: true }), w = await f.createWritable(); await w.write(o); await w.close(); return f; }
   async function lire(dossier, nom) { return new Uint8Array(await (await (await dossier.getFileHandle(nom)).getFile()).arrayBuffer()); }
-  /** Page ouverte depuis un fichier : le navigateur n'y donne pas de stockage de dossiers (0.176.4), rien à essayer. */
+  /**
+   * Page ouverte depuis un fichier : le navigateur n'y donne pas de stockage de dossiers (0.176.4). Les essais D sont sans
+   * objet ; le parcours (F, hors dossier des données) et le jeu fictif (G) se font dans un dossier en mémoire.
+   */
   function sansStockage(ctx) { return !ctx.racineNavigateur && root.location && root.location.protocol === 'file:' ? 'non prévu quand Tessera est ouvert depuis un fichier' : ''; }
   /** Retire les dossiers d'essai laissés par un essai interrompu (plus d'une heure), et eux seuls. */
   async function menage(parent) {
@@ -98,7 +101,7 @@
   }
   function nouveauNom() { return PREFIXE + Date.now().toString(36) + '-' + SIC.crypto.hex(SIC.crypto.aleatoire(3)); }
   async function creerZone(ctx, lieu) {
-    var parent = lieu === 'donnees' ? await ctx.dossier.handle.getDirectoryHandle('tri-copies', { create: true }) : await (ctx.racineNavigateur ? ctx.racineNavigateur() : root.navigator.storage.getDirectory());
+    var parent = lieu === 'donnees' ? await ctx.dossier.handle.getDirectoryHandle('tri-copies', { create: true }) : sansStockage(ctx) ? (ctx.memoire = ctx.memoire || SIC.dossierMemoire.creer('essais')) : await (ctx.racineNavigateur ? ctx.racineNavigateur() : root.navigator.storage.getDirectory());
     try { await menage(parent); } catch (e) { /* un autre poste s'en charge */ }
     var nom = nouveauNom(), h = await parent.getDirectoryHandle(nom, { create: true });
     ctx.zones.push({ parent: parent, nom: nom });
@@ -338,15 +341,18 @@
   function dossier(h) { return new SIC.Dossier(h, 'reseau'); }
   async function connecter(h, login, mdp) { var s = new SIC.Session(dossier(h)); await s.chargerCoffre(); await s.connexionMotDePasse(login, mdp || MDP); return s; }
   function PF(ctx) { exiger(ctx.p, 'parcours non commencé'); return ctx.p; }
+  /** Lieu du parcours, copies de secours et restaurations comprises : dossier des données s'il est choisi, sinon navigateur. */
+  function lieuF(ctx) { return ctx.lieuParcours === 'donnees' ? 'donnees' : 'navigateur'; }
+  function libLieu(ctx) { return sansStockage(ctx) ? 'en mémoire' : 'dans le navigateur'; }
   function f(code, titre, fn, o) { ajouter(code, titre, fn, Object.assign({ besoin: code === 'F01' ? null : 'F01', delai: 90000 }, o || {})); }
   f('F01', 'Dossier neuf initialisé', async function (ctx) {
-    var h = await creerZone(ctx, ctx.lieuParcours === 'donnees' ? 'donnees' : 'navigateur'), a = new SIC.Session(dossier(h));
+    var h = await creerZone(ctx, lieuF(ctx)), a = new SIC.Session(dossier(h));
     var code = await a.initialiser({ nom: 'Administrateur (fictif)', login: 'essai.admin', motDePasse: MDP });
     ctx.p = { h: h, a: a, code: code };
     await a.enregistrer('CONFIG', { cle: 'services', valeur: [{ code: 'U1', libelle: 'Unité 1 (fictive)' }, { code: 'U2', libelle: 'Unité 2 (fictive)' }] });
     await refusee(function () { return new SIC.Session(dossier(h)).initialiser({ nom: 'x', login: 'x', motDePasse: MDP }); }, 'un second coffre a pu être créé', /déjà/);
-    return 'coffre créé et attesté' + (ctx.lieuParcours === 'donnees' ? ', sur le dossier des données' : ', dans le navigateur');
-  }, { si: function (ctx) { return (ctx.lieuParcours !== 'donnees' && sansStockage(ctx)) || (ctx.racineNavigateur || (root.navigator && root.navigator.storage && root.navigator.storage.getDirectory) ? '' : 'stockage absent du navigateur'); } });
+    return 'coffre créé et attesté' + (ctx.lieuParcours === 'donnees' ? ', sur le dossier des données' : ', ' + libLieu(ctx));
+  }, { si: function (ctx) { return sansStockage(ctx) || ctx.racineNavigateur || (root.navigator && root.navigator.storage && root.navigator.storage.getDirectory) ? '' : 'stockage absent du navigateur'; } });
   f('F02', 'Comptes et connexions', async function (ctx) {
     var p = PF(ctx);
     await p.a.creerCompte({ nom: 'Infirmier (fictif)', login: 'essai.ide', motDePasse: MDP, roles: ['IDE'], services: ['U1'] });
@@ -412,7 +418,7 @@
     return 'ancien mot de passe et compte fermé refusés';
   }, { besoin: 'F02' });
   f('F11', 'Copie de secours et vérification', async function (ctx) {
-    var p = PF(ctx); p.s = dossier(await creerZone(ctx, 'navigateur')); var n = await p.a.synchroniserMiroir(p.s), v = await p.a.verifierSecours(p.s);
+    var p = PF(ctx); p.s = dossier(await creerZone(ctx, lieuF(ctx))); var n = await p.a.synchroniserMiroir(p.s), v = await p.a.verifierSecours(p.s);
     exiger(v.lus > 0 && v.bon, 'copie incomplète ou abîmée (' + v.abimes.length + ' abîmée(s), ' + v.manquants.length + ' absente(s))');
     return v.lus + ' fichiers copiés et relus' + (n && n.copies ? '' : '');
   });
@@ -441,7 +447,7 @@
     return 'saisie recopiée sous un autre nom refusée';
   }, { besoin: 'F12' });
   f('F15', 'Copie complète restaurée ailleurs', async function (ctx) {
-    var p = PF(ctx), c = JSON.parse(JSON.stringify(await p.a.copieComplete())), h = await creerZone(ctx, 'navigateur'), n = await dossier(h).restaurerCopie(c);
+    var p = PF(ctx), c = JSON.parse(JSON.stringify(await p.a.copieComplete())), h = await creerZone(ctx, lieuF(ctx)), n = await dossier(h).restaurerCopie(c);
     exiger(n === c.fichiers.length, 'fichiers manquants');
     var s = await connecter(h, 'essai.admin'); exiger(s.etat.mesures.ESSAI1 && !s.rejetes.length, 'données incomplètes après restauration');
     await refusee(function () { return dossier(h).restaurerCopie(c); }, 'restauration acceptée dans un dossier occupé', /vide/);
@@ -471,9 +477,9 @@
     await SIC.chargement.demo(); var av = (SIC.demoAvertissements || []).length, h = await creerZone(ctx, 'navigateur'), a = new SIC.Session(new SIC.Dossier(h, 'demo'));
     await a.initialiser({ nom: 'Administrateur (fictif)', login: 'essai.admin', motDePasse: MDP });
     var t = horloge(); await SIC.chargerDemo(a); ctx.g = { h: h, a: a };
-    var x = (SIC.demoAvertissements || []).slice(av), txt = a.evts.length + ' saisies écrites en ' + ms(horloge() - t);
+    var x = (SIC.demoAvertissements || []).slice(av), txt = a.evts.length + ' saisies écrites en ' + ms(horloge() - t) + (sansStockage(ctx) ? ', en mémoire' : '');
     return x.length ? r(ATTENTION, txt + ' ; ' + x.join(' ; '), 'Jeu de démonstration incomplet.') : txt;
-  }, { si: function (ctx) { return sansStockage(ctx) || (SIC.chargement && root.document && (ctx.racineNavigateur || root.navigator.storage.getDirectory) ? '' : 'hors du navigateur'); } });
+  }, { si: function (ctx) { return SIC.chargement && root.document && (sansStockage(ctx) || ctx.racineNavigateur || root.navigator.storage.getDirectory) ? '' : 'hors du navigateur'; } });
   g('G02', 'Relecture complète', async function (ctx) {
     var t = horloge(), s = await connecter(ctx.g.h, 'essai.admin'), d = horloge() - t; ctx.g.s = s;
     // Une connexion d'administrateur peut créer une clé manquante et l'inscrire au journal : comparé après lecture par l'autre session
