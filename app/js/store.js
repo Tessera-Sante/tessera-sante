@@ -1057,6 +1057,17 @@
     catch (e) { if (e.name === 'NotFoundError') return null; throw e; }
   };
   Dossier.prototype.ecrireSauvegardeDpi = async function (rang, nom, octets) { await this.ecrireFichier(await this.sousDossier([SIC.sauvegardeDpi.DOSSIER, rang], true), nom, octets); };
+  /** Incident qui suspend le retrait des anciennes copies d'un service (0.177.0) : son identifiant, ou ''. */
+  Dossier.prototype.suspensionSauvegardeDpi = async function (rang) {
+    try { var o = await this.lireFichier(await this.sousDossier([SIC.sauvegardeDpi.DOSSIER, rang], false), SIC.sauvegardeDpi.SUSPENSION); return o ? String(JSON.parse(new TextDecoder().decode(o)).incident || '') : ''; }
+    catch (e) { if (e.name === 'NotFoundError' || e instanceof SyntaxError) return ''; throw e; }
+  };
+  /** Suspend ce retrait pendant l'incident `id`, ou le reprend (`id` vide). Lu par gardien.ps1 et miroir-robocopy.ps1. */
+  Dossier.prototype.suspendreSauvegardeDpi = async function (rang, id) {
+    var dir = await this.sousDossier([SIC.sauvegardeDpi.DOSSIER, rang], !!id);
+    if (id) await this.ecrireFichier(dir, SIC.sauvegardeDpi.SUSPENSION, new TextEncoder().encode(JSON.stringify({ incident: id })));
+    else { try { await dir.removeEntry(SIC.sauvegardeDpi.SUSPENSION); } catch (e) { if (e.name !== 'NotFoundError') throw e; } }
+  };
   /**
    * Porte les copies vers `autre` : ajout, puis retrait des périmées (mêmes règles que miroir-robocopy.ps1) ; `rangs` :
    * services gardés dans cette copie, null pour tous. Jamais en sens inverse. Renvoie le nombre de copies ajoutées.
@@ -1070,7 +1081,7 @@
       var voulu = !rangs || rangs.indexOf(l[i]) >= 0, ici = await this.nomsSauvegardeDpi(l[i]), la = await autre.nomsSauvegardeDpi(l[i]);
       if (!voulu && !la.length) continue;
       if (voulu) for (var j = 0; j < ici.length; j++) if (la.indexOf(ici[j]) < 0) { var o = await this.lireSauvegardeDpi(l[i], ici[j]); if (o) { await autre.ecrireSauvegardeDpi(l[i], ici[j], o); n++; } }
-      var retirer = voulu ? D.perimees(ici, la, jours, Date.now()) : la.filter(function (x) { return ici.indexOf(x) >= 0; }), dir = retirer.length ? await autre.sousDossier([D.DOSSIER, l[i]], false) : null;
+      var retirer = voulu ? (await this.suspensionSauvegardeDpi(l[i]) ? [] : D.perimees(ici, la, jours, Date.now())) : la.filter(function (x) { return ici.indexOf(x) >= 0; }), dir = retirer.length ? await autre.sousDossier([D.DOSSIER, l[i]], false) : null;
       for (var k = 0; k < retirer.length; k++) await dir.removeEntry(retirer[k]);
     }
     return n;

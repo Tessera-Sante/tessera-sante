@@ -161,6 +161,12 @@ $unite = (Copies-Dpi $copies)[0].Name.Substring(16, 8)
 function Fausse([int]$jours, [string]$heure, [string]$lettre) { $n = (Get-Date).ToUniversalTime().AddDays(-$jours).ToString('yyyyMMdd') + '-' + $heure + '-' + $unite + ($lettre * 24) + '.lot.tdpi'; 'fictif' | Set-Content (Join-Path $copies $n); return $n }
 $a1 = Fausse 5 '060000' 'a'; $a2 = Fausse 5 '180000' 'b'; $a3 = Fausse 4 '060000' 'c'; $a4 = Fausse 20 '060000' 'd'
 New-Item -ItemType Directory $la -Force | Out-Null; Get-ChildItem $la -Filter '*.tdpi' | Remove-Item; foreach ($n in $a1, $a2, $a3) { Copy-Item (Join-Path $copies $n) $la }
+# Incident en cours (0.177.0) : aucune ancienne copie retirée, ni ici ni dans le dossier de secours ; puis l'allègement reprend
+$repereIncident = Join-Path $copies 'incident.json'; '{"incident":"SEC-fictif"}' | Set-Content $repereIncident; Copy-Item (Join-Path $copies $a4) $la; Remove-Item (Join-Path $copies $a4)
+$r = Gardien @('-Action', 'dpi'); $noms = @((Copies-Dpi $copies) | ForEach-Object { $_.Name }); Write-Host (Resultat-De 'dpi').texte
+Verifier ($noms.Count -eq 4 -and $noms -contains $a1 -and (Resultat-De 'dpi').texte -match 'Incident en cours') 'incident en cours : anciennes copies gardées'
+Start-Sleep -Seconds 61; $r = Gardien @('-Action', 'secours', '-Maintenant'); Verifier (Test-Path (Join-Path $la $a4)) 'incident en cours : anciennes copies gardées dans le dossier de secours'
+Remove-Item $repereIncident; Copy-Item (Join-Path $la $a4) $copies
 $r = Gardien @('-Action', 'dpi'); $noms = @((Copies-Dpi $copies) | ForEach-Object { $_.Name })
 Verifier ($noms.Count -eq 3 -and $noms -contains $a2 -and $noms -contains $a3 -and $noms -notcontains $a1 -and $noms -notcontains $a4) 'sauvegarde entière : dernière de chaque jour gardée, trop ancienne retirée'
 Start-Sleep -Seconds 61; $r = Gardien @('-Action', 'secours', '-Maintenant'); $noms = @((Copies-Dpi $la) | ForEach-Object { $_.Name })

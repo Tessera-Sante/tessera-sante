@@ -89,5 +89,29 @@
     return r;
   }
 
-  return { LISTE: LISTE, FICHE: FICHE, COLONNES: COLONNES, depuisArchive: depuisArchive, depuisDossier: depuisDossier, depuisFichiers: depuisFichiers, lire: lire, texte: texte };
+  /**
+   * Écarts entre deux sauvegardes lues par `lire`, séjour par séjour : { avant, apres (nombres de patients), partis, arrives,
+   * identites: [{ patient, champs: [{ libelle, avant, apres }] }], lits: [{ patient, avant, apres }], documents: [{ patient, avant, apres,
+   * disparus }] }. Un écart peut être normal (sortie, entrée, changement de lit) : rien n'est conclu ici.
+   */
+  var IDENTITE = [['nom', 'nom'], ['prenom', 'prénom'], ['nomNaissance', 'nom de naissance'], ['naissance', 'date de naissance'], ['sexe', 'sexe'], ['ipp', 'IPP']];
+  function ecarts(avant, apres) {
+    function ranger(l) { var m = new Map(); l.forEach(function (u) { u.patients.forEach(function (p) { m.set(p.iep || 'ipp ' + p.ipp, p); }); }); return m; }
+    function presents(p) { return p.documents.filter(function (d) { return d.fichier; }); }
+    function sexe(v) { return v === '1' ? 'masculin' : v === '2' ? 'féminin' : v; }
+    var a = ranger(avant), b = ranger(apres), r = { avant: a.size, apres: b.size, partis: [], arrives: [], identites: [], lits: [], documents: [] };
+    a.forEach(function (p, k) {
+      var q = b.get(k); if (!q) { r.partis.push(p); return; }
+      var champs = IDENTITE.filter(function (c) { return p[c[0]] !== q[c[0]]; }).map(function (c) { var s = c[0] === 'sexe'; return { libelle: c[1], avant: s ? sexe(p.sexe) : p[c[0]], apres: s ? sexe(q.sexe) : q[c[0]] }; });
+      if (champs.length) r.identites.push({ patient: q, champs: champs });
+      if (p.lit !== q.lit) r.lits.push({ patient: q, avant: p.lit, apres: q.lit });
+      var da = presents(p), db = presents(q), la = {}; db.forEach(function (d) { la[chemin(d.url).toLowerCase()] = 1; });
+      var disparus = da.filter(function (d) { return !la[chemin(d.url).toLowerCase()]; }).map(function (d) { return d.libelle || d.type || 'Document'; });
+      if (disparus.length || da.length !== db.length) r.documents.push({ patient: q, avant: da.length, apres: db.length, disparus: disparus });
+    });
+    b.forEach(function (q, k) { if (!a.has(k)) r.arrives.push(q); });
+    return r;
+  }
+
+  return { ecarts: ecarts, LISTE: LISTE, FICHE: FICHE, COLONNES: COLONNES, depuisArchive: depuisArchive, depuisDossier: depuisDossier, depuisFichiers: depuisFichiers, lire: lire, texte: texte };
 });

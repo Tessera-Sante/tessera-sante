@@ -16,13 +16,18 @@
  * Sauvegarde rangée par patient (0.171.0, structure relevée le 27 décembre 2026) : une seule archive ZIP par sauvegarde, nommée
  * « ….lot.tdpi », au lieu d'un fichier par document. Les 8 premiers caractères après la date désignent l'unité du DPI. Toutes
  * les archives des deux derniers jours sont gardées, puis la dernière de chaque jour. Contenu : lecture-dpi.js.
+ *
+ * Choix pendant un incident (0.177.0, demande du porteur du 28 décembre 2026) : les dernières sauvegardes ont pu être falsifiées sur le
+ * serveur du DPI avant d'arriver ici. L'agent en choisit une plus ancienne ; les suivantes sont mises de côté, jamais
+ * supprimées. Le contrôle d'une copie prouve qu'elle n'a pas changé depuis sa réception, pas que les données reçues
+ * étaient justes. Tant que l'incident dure, `incident.json` (service, sans donnée) suspend le retrait des anciennes copies.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./crypto.js'));
   else (root.SIC = root.SIC || {}).sauvegardeDpi = factory(root.SIC.crypto);
 })(typeof self !== 'undefined' ? self : this, function (C) {
   'use strict';
-  var DOSSIER = 'sauvegarde-dpi', FONCTION = 'copie-sauvegarde-dpi', CLE = 'secours', MAGIE = 'TESDPI1\n', BLOC = 4194304, GARDE = 7;
+  var DOSSIER = 'sauvegarde-dpi', FONCTION = 'copie-sauvegarde-dpi', CLE = 'secours', MAGIE = 'TESDPI1\n', BLOC = 4194304, GARDE = 7, MEME = 18e5, SUSPENSION = 'incident.json';
   var NOM = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-[0-9a-f]{32}(\.lot)?\.tdpi$/, ENTIERES = 2;
   var enc = new TextEncoder(), subtle = globalThis.crypto.subtle;
   function abime() { return new Error('Copie illisible : fichier abîmé, incomplet ou modifié. Ouvrez une copie plus ancienne.'); }
@@ -59,6 +64,23 @@
     var trop = enTrop(ici.concat(ailleurs), recente);
     return ailleurs.filter(function (n) { var t = dateNom(n); return !a[n] && t !== null && (t < recente - jours * 864e5 || trop.indexOf(n) >= 0); });
   }
+
+  /**
+   * Copies rangées par sauvegarde, de la plus récente à la plus ancienne : [{ copie (nom de la plus récente du groupe), t, noms }].
+   * Une même sauvegarde peut compter plusieurs unités, ou plusieurs documents isolés : copies datées de moins de 30 minutes
+   * avant la plus récente du groupe, jamais deux archives de la même unité.
+   */
+  function sauvegardes(noms) {
+    var r = [];
+    noms.filter(function (n) { return dateNom(n) !== null; }).sort(function (a, b) { return dateNom(b) - dateNom(a) || (a < b ? 1 : -1); }).forEach(function (n) {
+      var t = dateNom(n), g = r[r.length - 1], u = estLot(n) ? n.slice(16, 24) : '';
+      if (!g || g.t - t > MEME || (u && g.unites[u])) r.push(g = { copie: n, t: t, noms: [], unites: {} });
+      g.noms.push(n); if (u) g.unites[u] = 1;
+    });
+    return r.map(function (g) { return { copie: g.copie, t: g.t, noms: g.noms }; });
+  }
+  /** Copie plus récente que la sauvegarde choisie, donc mise de côté ? Sans choix (''), aucune ne l'est. */
+  function miseDeCote(nom, choix) { var t = choix ? dateNom(choix) : null; return t !== null && dateNom(nom) > t; }
 
   function u32(n) { return new Uint8Array([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]); }
   function lireU32(o, i) { return (o[i] | (o[i + 1] << 8) | (o[i + 2] << 16) | (o[i + 3] << 24)) >>> 0; }
@@ -145,6 +167,6 @@
     return r;
   }
 
-  return { DOSSIER: DOSSIER, FONCTION: FONCTION, CLE: CLE, NOM: NOM, BLOC: BLOC, GARDE: GARDE, contexte: contexte, paire: paire, repere: repere, rangement: rangement, dateNom: dateNom, derniere: derniere, estLot: estLot, enTrop: enTrop, perimees: perimees,
+  return { DOSSIER: DOSSIER, FONCTION: FONCTION, CLE: CLE, NOM: NOM, BLOC: BLOC, GARDE: GARDE, SUSPENSION: SUSPENSION, sauvegardes: sauvegardes, miseDeCote: miseDeCote, contexte: contexte, paire: paire, repere: repere, rangement: rangement, dateNom: dateNom, derniere: derniere, estLot: estLot, enTrop: enTrop, perimees: perimees,
     lireEntete: lireEntete, ouvrir: ouvrir, chiffrer: chiffrer, affichable: affichable, texte: texte, grouper: grouper };
 });

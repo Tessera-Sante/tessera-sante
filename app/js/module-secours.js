@@ -13,7 +13,8 @@
  * volée dans le module qui les a saisis (fournitures « <module>.aReprendre »), jamais recopiés. L'état d'un module
  * (« toujours » ou « seulement pendant un incident ») règle l'affichage ; les droits et les clés ne changent pas.
  * Fonction « secours-dpi » de l'onglet Validations, livrée désactivée. Travail à plusieurs postes sans réseau :
- * postes-service.js (0.144.0). Copie chiffrée de la sauvegarde du DPI, lue ici : sauvegarde-dpi.js (0.154.0).
+ * postes-service.js (0.144.0). Copie chiffrée de la sauvegarde du DPI, lue ici : sauvegarde-dpi.js (0.154.0). Sauvegarde
+ * choisie pendant l'incident (0.177.0) : une pour tout le service, le dernier choix l'emporte, les précédents restent visibles.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./noyau-journal.js'), require('./droits.js'), require('./model.js'), require('./modules.js'), require('./postes-service.js'));
@@ -21,7 +22,7 @@
 })(typeof self !== 'undefined' ? self : this, function (N, Droits, M, registre, PO) {
   'use strict';
 
-  var TYPES = ['SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE', 'SECOURS_FIN', 'SECOURS_BILAN', 'SECOURS_SAUVEGARDE'].concat(PO.TYPES);
+  var TYPES = ['SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE', 'SECOURS_FIN', 'SECOURS_BILAN', 'SECOURS_SAUVEGARDE', 'SECOURS_CHOIX'].concat(PO.TYPES);
   // Repères de droits (jamais écrits)
   var LECTURE = 'SECOURS_LECTURE', MEDECIN = 'SECOURS_MEDECIN';
   var ROLES_MEDECIN = ['MEDECIN', 'MEDECIN_CHEF_SERVICE', 'MEDECIN_CHEF_POLE'];
@@ -30,6 +31,8 @@
   var EXERCICE = 'Exercice';
   var MOTIFS = ['Panne du DPI', 'Panne du réseau', 'Cyberattaque suspectée', 'Maintenance imprévue du DPI', EXERCICE];
   var MOTIFS_RIEN = ['Déjà saisi dans le DPI', 'Doublon d’une autre ligne', 'Saisie déclarée en erreur'];
+  var MOTIFS_COPIE = ['Dernières sauvegardes peut-être falsifiées', 'Serveur du DPI attaqué', 'Dernière sauvegarde incomplète ou incohérente', 'Demande du service informatique'];
+  var COPIE = /^[0-9]{8}-[0-9]{6}-[0-9a-f]{32}(\.lot)?\.tdpi$/;
   // Exercice de panne (0.157.0, accord du porteur du 24 décembre 2026) : rappel au cadre, en jours (0 : aucun), et bilan
   var RAPPELS = [0, 90, 180, 365], RAPPEL_DEFAUT = 180, BILAN_JOURS = 30;
   var DIFFICULTES = ['Équipe pas assez informée', 'Compte ou mot de passe', 'Poste ou réseau', 'Impression des plans', 'Prescription par le médecin', 'Reprise dans le DPI trop longue'];
@@ -89,11 +92,14 @@
       // Activé sur deux postes à la fois : un seul incident, le premier ; le second y est rattaché
       var actif = enCours(st, d.service);
       if (actif) { st.alias[d.id] = actif.id; actif.doubles.push({ par: e.by, nom: nom, le: e.at, motif: texte(d.motif) }); if (dateHeure(d.debut) && d.debut < actif.debut) actif.debut = d.debut; return; }
-      st.incidents[d.id] = { id: d.id, saisie: e.id, service: d.service, motif: texte(d.motif), debut: dateHeure(d.debut) || local(new Date(e.at).getTime()), le: e.at, par: e.by, nom: nom, arret: null, fin: null, bilan: null, marques: {}, doubles: [] };
+      st.incidents[d.id] = { id: d.id, saisie: e.id, service: d.service, motif: texte(d.motif), debut: dateHeure(d.debut) || local(new Date(e.at).getTime()), le: e.at, par: e.by, nom: nom, arret: null, fin: null, bilan: null, marques: {}, doubles: [], copie: null, choix: [] };
       return;
     }
+    if (e.type === 'SECOURS_SAUVEGARDE') { if (d.forme === 'import' && COPIE.test(d.copie)) st.importsDpi.push({ service: d.service, copie: d.copie, le: e.at, par: e.by, nom: nom }); return; }
     i = trouver(st, d.incident);
     if (!i || i.service !== d.service) return;
+    // Sauvegarde du DPI à lire : `copie` vide, retour à la plus récente
+    if (e.type === 'SECOURS_CHOIX' && !i.arret && (!d.copie || COPIE.test(d.copie))) { var ch = { copie: d.copie || '', motif: texte(d.motif), le: e.at, par: e.by, nom: nom }; i.choix.push(ch); i.copie = ch.copie ? ch : null; }
     if (e.type === 'SECOURS_ARRET' && !i.arret) i.arret = { le: e.at, heure: dateHeure(d.heure) || local(new Date(e.at).getTime()), par: e.by, nom: nom };
     if (e.type === 'SECOURS_REPRISE' && i.arret && ['ressaisi', 'rien', 'remis'].indexOf(d.etat) >= 0) {
       (Array.isArray(d.ids) ? d.ids : []).slice(0, 2000).forEach(function (x) {
@@ -106,7 +112,7 @@
     // Bilan : le dernier enregistré remplace le précédent, qui reste au journal
     if (e.type === 'SECOURS_BILAN' && i.fin) i.bilan = { le: e.at, par: e.by, nom: nom, difficultes: (Array.isArray(d.difficultes) ? d.difficultes : []).map(function (x) { return texte(x); }).filter(Boolean).slice(0, 20), suites: texte(d.suites, 1000) };
   }
-  function reduire(evts) { return N.reduire(evts, { cle: 'secours', etat: function () { return Object.assign({ incidents: {}, alias: {} }, PO.etatInitial()); }, appliquer: appliquer }); }
+  function reduire(evts) { return N.reduire(evts, { cle: 'secours', etat: function () { return Object.assign({ incidents: {}, alias: {}, importsDpi: [] }, PO.etatInitial()); }, appliquer: appliquer }); }
 
   function incidents(st, services) {
     return Object.keys((st && st.incidents) || {}).map(function (k) { return st.incidents[k]; }).filter(function (i) { return !services || services.indexOf(i.service) >= 0; })
@@ -207,7 +213,7 @@
       var V = SIC_validations();
       if (V && !V.actif(cfg, 'copie-sauvegarde-dpi')) throw new Error('Copie de la sauvegarde du DPI : fonction désactivée par l’établissement (onglet « Validations »).');
       if (!peutLireSauvegarde(st, cfg, d.service, roles)) throw new Error('La sauvegarde du DPI se lit avec un rôle autorisé, pendant que le mode secours est activé dans le service.');
-      if (!/^[0-9]{8}-[0-9]{6}-[0-9a-f]{32}(\.lot)?\.tdpi$/.test(d.copie) || (d.iep !== undefined && !/^[0-9A-Za-z-]{1,20}$/.test(d.iep)) || ['lu', 'telecharge'].indexOf(d.forme) < 0) throw new Error('Copie inconnue.');
+      if (!COPIE.test(d.copie) || (d.iep !== undefined && !/^[0-9A-Za-z-]{1,20}$/.test(d.iep)) || ['lu', 'telecharge', 'import'].indexOf(d.forme) < 0) throw new Error('Copie inconnue.');
       return;
     }
     if (type === 'SECOURS_ACTIVATION') {
@@ -228,6 +234,15 @@
       if (!dateHeure(d.heure)) throw new Error('Indiquez l’heure du retour du DPI.');
       if (d.heure > now) throw new Error('L’heure du retour du DPI ne peut pas être à venir.');
       if (d.heure < i.debut) throw new Error('L’heure du retour du DPI est avant le début de l’incident.');
+      return;
+    }
+    if (type === 'SECOURS_CHOIX') {
+      var W = SIC_validations();
+      if (W && !W.actif(cfg, 'copie-sauvegarde-dpi')) throw new Error('Copie de la sauvegarde du DPI : fonction désactivée par l’établissement (onglet « Validations »).');
+      if (!D.peut(roles, type, cfg)) throw new Error('Votre rôle ne permet pas de choisir la sauvegarde du DPI.');
+      if (i.arret) throw new Error('Le mode secours est arrêté : la sauvegarde ne se choisit que pendant l’incident.');
+      if (d.copie && !COPIE.test(d.copie)) throw new Error('Copie inconnue.');
+      if ((i.copie ? i.copie.copie : '') === (d.copie || '')) throw new Error('Cette sauvegarde est déjà celle à lire.');
       return;
     }
     if (!i.arret) throw new Error('Le mode secours est encore activé : la reprise commence quand il est arrêté.');
@@ -253,6 +268,7 @@
     { code: 'secours.medecin', libelle: 'Marquer les prescriptions médicales ressaisies (médecins, ou rôle créé par l’établissement : sans effet pour les autres rôles)', types: [LECTURE, 'SECOURS_REPRISE', MEDECIN] },
     { code: 'secours.valider', libelle: 'Valider la fin de la reprise dans le DPI, faire le bilan ; rappel de l’exercice de panne', types: [LECTURE, 'SECOURS_REPRISE', 'SECOURS_FIN', 'SECOURS_BILAN'] },
     { code: 'secours.sauvegarde', libelle: 'Lire la copie de la sauvegarde du DPI pendant un incident (données cliniques du service)', types: [LECTURE, 'SECOURS_SAUVEGARDE'] },
+    { code: 'secours.choisir', libelle: 'Choisir la sauvegarde du DPI à lire pendant un incident, pour tout le service (mettre de côté les dernières si elles sont suspectes)', types: [LECTURE, 'SECOURS_CHOIX'] },
     { code: 'secours.postes', libelle: 'Travail à plusieurs postes : déclarer un poste, attribuer les patients', types: [LECTURE, 'SECOURS_POSTE', 'SECOURS_ATTRIBUTION'] },
     { code: 'secours.relire', libelle: 'Travail à plusieurs postes : relire les saisies d’un poste retiré, les accepter ou les écarter', types: [LECTURE, 'SECOURS_RELECTURE'] },
     { code: 'secours.repartir', libelle: 'Travail à plusieurs postes : régler la répartition par chambre', types: [LECTURE, 'SECOURS_REPARTITION'] }
@@ -260,7 +276,7 @@
   var MED = [LECTURE, 'SECOURS_REPRISE', MEDECIN, 'SECOURS_SAUVEGARDE'];
   var D = Droits.creer({
     roles: M.ROLES, rolesDeService: M.ROLES_DE_SERVICE, acces: ACCES, typesAdmin: TYPES, rolesFournis: M.ROLES_FOURNIS,
-    droits: { IDE: [LECTURE, 'SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE', 'SECOURS_SAUVEGARDE', 'SECOURS_POSTE', 'SECOURS_ATTRIBUTION', 'SECOURS_RELECTURE'], AS: [LECTURE], CADRE: [LECTURE].concat(TYPES), MEDECIN: MED, MEDECIN_CHEF_SERVICE: MED, MEDECIN_CHEF_POLE: MED },
+    droits: { IDE: [LECTURE, 'SECOURS_ACTIVATION', 'SECOURS_ARRET', 'SECOURS_REPRISE', 'SECOURS_SAUVEGARDE', 'SECOURS_CHOIX', 'SECOURS_POSTE', 'SECOURS_ATTRIBUTION', 'SECOURS_RELECTURE'], AS: [LECTURE], CADRE: [LECTURE].concat(TYPES), MEDECIN: MED, MEDECIN_CHEF_SERVICE: MED, MEDECIN_CHEF_POLE: MED },
     ongletsMasquables: [], rolesJournalComplet: ['CADRE'], module: MODULE, rolesEncadrement: ['CADRE'],
     lireAcces: function (r) { return r.accesModules ? r.accesModules.secours : undefined; },
     appartenance: 'acces'
@@ -290,7 +306,7 @@
     besoins: [{ fourniture: 'prescriptions.aReprendre', version: 1, obligatoire: false }, { fourniture: 'transmissions.aReprendre', version: 1, obligatoire: false }, { fourniture: 'observations.aReprendre', version: 1, obligatoire: false }, { fourniture: 'social.aReprendre', version: 1, obligatoire: false }]
   };
   registre.declarer(contrat);
-  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, MOTIFS: MOTIFS, MOTIFS_RIEN: MOTIFS_RIEN, EXERCICE: EXERCICE, RAPPELS: RAPPELS, mesures: mesures, exercices: exercices, MODULES: MODULES, ETATS_MODULE: ETATS_MODULE, TEXTES: TEXTES,
+  return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, LECTURE: LECTURE, FONCTION: FONCTION, MOTIFS: MOTIFS, MOTIFS_RIEN: MOTIFS_RIEN, MOTIFS_COPIE: MOTIFS_COPIE, EXERCICE: EXERCICE, RAPPELS: RAPPELS, mesures: mesures, exercices: exercices, MODULES: MODULES, ETATS_MODULE: ETATS_MODULE, TEXTES: TEXTES,
     local: local, options: options, fonctionActive: fonctionActive, reglageModule: reglageModule, reduire: reduire, incidents: incidents, enCours: enCours, reprise: reprise, aReprendre: aReprendre, acces: acces,
     peutMedecin: peutMedecin, peutMarquer: peutMarquer, peutLireSauvegarde: peutLireSauvegarde, droitSaisie: droitSaisie, controler: controler };
 });

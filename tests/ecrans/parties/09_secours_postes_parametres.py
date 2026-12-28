@@ -23,6 +23,7 @@ with parcours() as (a, ctx, nav):
     verifier('Prescription' not in og and 'Plan de soins' not in og and a.locator('.se-bandeau:not([data-bandeau=postes])').count() == 0, 'secours : module réservé aux incidents absent de la barre'); a.evaluate("SIC.ui.ouvrirFenetre('aujourdhui')"); time.sleep(0.8)
     a.evaluate('() => { SIC.ui.secours.modale(); }'); time.sleep(0.6); capture(a, 'secours-activer')
     dp.locator('select').first.select_option('U1'); dp.locator('select').nth(1).select_option('Panne du DPI')
+    dp.locator('[data-dpi-choix]').wait_for(timeout=15000); verifier(dp.locator('[data-dpi-choix] option').count() == 2 and '4 patient(s)' in dp.locator('[data-dpi-choix]').inner_text(), 'secours : sauvegarde du DPI à choisir dès l’activation, la plus récente par défaut'); capture(a, 'secours-activer-sauvegarde')
     dp.get_by_role('button', name='Activer le mode secours').click(); time.sleep(0.5)
     verifier(dp.count() == 1 and a.locator('.se-bandeau:not([data-bandeau=postes])').count() == 0, 'secours : lecture des effets demandée avant l’activation')
     # La veille du jour vécu par le navigateur (mardi) : la date réelle change si le parcours passe minuit
@@ -67,6 +68,18 @@ with parcours() as (a, ctx, nav):
     dp.get_by_label('Chercher un patient').fill('kilo'); dp.get_by_role('button', name=re.compile('^Voir le dossier de KILO')).click(); dp.locator('[data-dpi=piece]').first.wait_for(timeout=8000)
     verifier(dp.locator('[data-dpi=piece]').count() == 3 and a.evaluate("SIC.ui.App.session.evts.filter(e => e.type === 'SECOURS_SAUVEGARDE' && e.data.iep === '7900121').length") == 1, 'sauvegarde du DPI entière : documents du patient, dossier ouvert inscrit au journal'); capture(a, 'sauvegarde-dpi-dossier')
     dp.get_by_role('button', name='Fermer').last.click(); time.sleep(0.4)
+    # Choix de la sauvegarde pendant l'incident (0.177.0) : comparaison, choix d'une plus ancienne, suivantes mises de côté, retour
+    sdp.get_by_role('button', name='Comparer deux sauvegardes…').click(); dp.get_by_role('button', name='Comparer', exact=True).click(); dp.locator('[data-dpi-ecarts]').wait_for(timeout=15000); ec = dp.locator('[data-dpi-ecarts]').inner_text()
+    verifier('MIKE' in ec and 'KILO' in ec and 'date de naissance' in ec and 'HD14-F puis HD16-F' in ec and 'n’est pas comparé' in ec, 'sauvegardes comparées : patients, identité, lit, sans conclure'); capture(a, 'sauvegarde-dpi-comparer'); dp.get_by_role('button', name='Fermer').last.click(); time.sleep(0.4)
+    sdp.get_by_role('button', name='Choisir une autre sauvegarde…').click(); time.sleep(0.5); dp.locator('[data-dpi-choix]').select_option(index=1); dp.locator('select').nth(1).select_option('Serveur du DPI attaqué'); capture(a, 'sauvegarde-dpi-choisir')
+    dp.get_by_role('button', name='Lire cette sauvegarde').click(); a.locator('[data-dpi-choisie]').wait_for(timeout=15000)
+    verifier('Serveur du DPI attaqué' in a.locator('[data-dpi-choisie]').inner_text() and a.locator('[data-dpi-ecartees] [data-dpi=lot]').count() == 1 and 'à lire : celle du' in a.locator('.se-bandeau.se-rouge').first.inner_text(), 'sauvegarde choisie : signalée à tous, plus récentes mises de côté'); capture(a, 'sauvegarde-dpi-choisie')
+    sdp.locator('ul.rx-lignes').last.locator('[data-dpi=lot]').get_by_role('button', name=re.compile('^Ouvrir')).first.click(); dp.locator('[data-dpi=patient]').first.wait_for(timeout=15000)
+    verifier('MIKE' in dp.inner_text() and 'KILO' not in dp.inner_text(), 'sauvegarde choisie : c’est bien elle qui s’ouvre'); dp.get_by_role('button', name='Fermer').last.click(); time.sleep(0.4)
+    verifier(a.evaluate("(async () => { const s = SIC.ui.App.session, i = Object.values(s.etatModule('secours').incidents).find(x => x.service === 'U1' && !x.arret); return await s.dossier.suspensionSauvegardeDpi('U1') === i.id; })()"), 'incident : retrait des anciennes copies suspendu')
+    a.evaluate("async () => { const l = (await SIC.ui.App.session.dossier.nomsSauvegardeDpi('U1')).filter(SIC.sauvegardeDpi.estLot).sort(); await SIC.ui.sauvegardeDpi.noterImport('U1', l.pop()); SIC.ui.rendreContenu(); }"); a.locator('[data-dpi-imports]').wait_for(timeout=15000)
+    verifier('ne l’annule pas de lui-même' in a.locator('[data-dpi-imports]').inner_text(), 'sauvegarde mise de côté : import déjà fait signalé'); capture(a, 'sauvegarde-dpi-import-signale')
+    sdp.get_by_role('button', name='Choisir une autre sauvegarde…').click(); time.sleep(0.5); dp.locator('[data-dpi-choix]').select_option(index=0); dp.get_by_role('button', name='Lire cette sauvegarde').click(); a.locator('[data-dpi-choisie]').wait_for(state='detached', timeout=15000)
     # Alerte au cadre quand aucune nouvelle sauvegarde n'arrive : délai d'une heure, copies fictives de deux heures
     a.evaluate("() => { const g = SIC.ui.App.session.etat.config.gardien; g.dpi.delai = 1; g.dpiDepose = { g: 1, publique: 'A'.repeat(87) + '=' }; SIC.ui.ouvrirFenetre('secours', 'incident'); }"); time.sleep(1.5)
     verifier('aucune nouvelle copie' in (a.locator('[data-dpi-alerte]').first.inner_text() if a.locator('[data-dpi-alerte]').count() else ''), 'sauvegarde du DPI : absence de nouvelle copie signalée au cadre'); capture(a, 'sauvegarde-dpi-alerte')

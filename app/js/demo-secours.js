@@ -53,6 +53,11 @@
       var fi = (session.etat && session.etat.patients) || {}, l = SIC.demoDpi.fichiers({ t: t, naissances: { P01: (fi.P01 || {}).naissance, P02: (fi.P02 || {}).naissance, P05: (fi.P05 || {}).naissance } });
       var a = await D.chiffrer(c.publique, c.g, 'U1', { nom: 'uf_fictif.zip', poste: 'POSTE-IDE-1', modifie: new Date(t).toISOString(), fait: new Date(t + 6e5).toISOString(), fichiers: l.length, patients: 4, absents: 0 }, SIC.documentsExport.zip(l), true);
       await session.dossier.ecrireSauvegardeDpi(D.rangement('U1'), a.nom, a.octets);
+      // Sauvegarde de la veille, à comparer (0.177.0) : un patient disparu depuis, un autre pas encore entré, une date de naissance et un lit changés
+      var v = t - 864e5, pv = SIC.demoDpi.patients(v, { P01: (fi.P01 || {}).naissance, P02: (fi.P02 || {}).naissance, P05: '2011-09-19' }).filter(function (p) { return p.id !== 'K'; }); pv[1].lit = 'HD14-F';
+      pv.push({ id: 'M', ipp: '900122', nom: 'MIKE (fictif)', prenom: 'Sacha', nomNaissance: 'MIKE (fictif)', sexe: 1, naissance: '1979-04-02', lit: 'HD5-P', entree: v - 6 * 864e5, medecin: '', proches: [] });
+      var lv = SIC.demoDpi.fichiers({ t: v, patients: pv }), av = await D.chiffrer(c.publique, c.g, 'U1', { nom: 'uf_fictif.zip', poste: 'POSTE-IDE-1', modifie: new Date(v).toISOString(), fait: new Date(v + 6e5).toISOString(), fichiers: lv.length, patients: 4, absents: 0 }, SIC.documentsExport.zip(lv), true);
+      await session.dossier.ecrireSauvegardeDpi(D.rangement('U1'), av.nom, av.octets);
     }
   } });
 })(typeof self !== 'undefined' ? self : this);

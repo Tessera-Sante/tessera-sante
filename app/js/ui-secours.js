@@ -74,15 +74,24 @@
     if (!svs.length) { U.alerte('Le mode secours est déjà activé dans vos services, ou votre rôle ne permet pas de l’activer.'); return; }
     var sv = h('select', { onchange: maj }, (svs.length > 1 ? [h('option', { value: '', text: 'À choisir' })] : []).concat(svs.map(function (x) { return h('option', { value: x, text: U.libService(x), selected: x === sv0 }); })));
     var motif = h('select', { onchange: maj }, [h('option', { value: '', text: 'À choisir' })].concat(S.MOTIFS.map(function (m) { return h('option', { value: m, text: m, selected: m === motif0 }); }), [h('option', { value: 'autre', text: 'Autre' })]));
-    var prec = h('input', { type: 'text', maxlength: 200 }), lPrec = h('label', {}, 'Préciser le motif', prec), debut = U.prescriptions.champDate('Début de l’incident', S.local(Date.now()), true), lu = h('input', { type: 'checkbox' }), ouvre = h('p', { class: 'info', 'aria-live': 'polite' });
-    function maj() { lPrec.hidden = motif.value !== 'autre'; ouvre.hidden = !sv.value; ouvre.textContent = sv.value ? modulesOuverts(sv.value) : ''; }
+    var prec = h('input', { type: 'text', maxlength: 200 }), lPrec = h('label', {}, 'Préciser le motif', prec), debut = U.prescriptions.champDate('Début de l’incident', S.local(Date.now()), true), lu = h('input', { type: 'checkbox' }), ouvre = h('p', { class: 'info', 'aria-live': 'polite' }), zoneCopie = h('div', { class: 'pile' }), copie = null, svCopie = null;
+    /** Sauvegardes du DPI du service choisi (0.177.0) : proposées si l'agent peut en choisir une ; jamais un obstacle à l'activation. */
+    async function proposerCopie() {
+      if (svCopie === sv.value) return;
+      var voulu = svCopie = sv.value; copie = null; U.vider(zoneCopie);
+      try { var c = U.sauvegardeDpi ? await U.sauvegardeDpi.choixActivation(voulu) : null; if (svCopie === voulu && c) { copie = c; zoneCopie.appendChild(c.el); } } catch (e) { console.error(e); if (svCopie === voulu) zoneCopie.appendChild(h('p', { class: 'muted', text: 'Liste des sauvegardes du DPI non lue. Vous pourrez choisir après l’activation, dans « Sauvegarde du DPI ».' })); }
+    }
+    function maj() { proposerCopie(); lPrec.hidden = motif.value !== 'autre'; ouvre.hidden = !sv.value; ouvre.textContent = sv.value ? modulesOuverts(sv.value) : ''; }
     maj();
-    return U.modale('Activer le mode secours', h('div', { class: 'pile' }, textes(), h('div', { class: 'grille-2' }, h('label', {}, 'Service', sv), h('label', {}, 'Motif', motif)), lPrec, debut.el, ouvre, h('label', { class: 'case' }, lu, h('span', { text: 'J’ai lu ce que fait l’activation' }))),
+    return U.modale('Activer le mode secours', h('div', { class: 'pile' }, textes(), h('div', { class: 'grille-2' }, h('label', {}, 'Service', sv), h('label', {}, 'Motif', motif)), lPrec, debut.el, ouvre, zoneCopie, h('label', { class: 'case' }, lu, h('span', { text: 'J’ai lu ce que fait l’activation' }))),
       [{ texte: 'Annuler' }, { texte: 'Activer le mode secours', classe: 'danger', action: async function () {
         if (!sv.value) throw new Error('Choisissez le service.');
         if (!lu.checked) throw new Error('Cochez la case : vous avez lu ce que fait l’activation.');
         await s().enregistrer('SECOURS_ACTIVATION', { id: 'SEC-' + C.hex(C.aleatoire(8)), service: sv.value, motif: motif.value === 'autre' ? prec.value : motif.value, debut: debut.lire(), nom: moi() });
         U.toast('Mode secours activé : ' + U.libService(sv.value) + '.');
+        // Incident déjà enregistré : un choix refusé se signale, sans laisser croire que l'activation a échoué
+        var ch = copie && copie.lire(); if (ch && ch.copie) { try { await U.sauvegardeDpi.enregistrerChoix(sv.value, ch); } catch (e) { U.alerte('Mode secours activé, mais le choix de la sauvegarde du DPI n’est pas enregistré : ' + (e.message || e) + ' Refaites-le dans « Sauvegarde du DPI ».'); } }
+        if (U.sauvegardeDpi) U.sauvegardeDpi.tenirGarde(true);
         setTimeout(function () { U.ouvrirFenetre('secours', 'incident'); }, 0);
       } }], { large: true });
   }
@@ -92,6 +101,7 @@
       h('label', { class: 'case' }, ok, h('span', { text: 'Le DPI est de nouveau accessible dans le service' }))), [{ texte: 'Annuler' }, { texte: 'Arrêter le mode secours', classe: 'primaire', action: async function () {
       if (!ok.checked) throw new Error('Cochez la case : le DPI est de nouveau accessible.');
       await s().enregistrer('SECOURS_ARRET', { incident: i.id, saisie: i.saisie, service: i.service, heure: heure.lire(), nom: moi() });
+      if (U.sauvegardeDpi) U.sauvegardeDpi.tenirGarde(true);
       U.toast('Mode secours arrêté. Reprise dans le DPI à faire.');
       setTimeout(function () { U.ouvrirFenetre('secours', 'reprise'); }, 0);
     } }]);
@@ -112,11 +122,12 @@
   function texteReprise(i) { var n = resteDe(i); return n === null ? 'en cours' : n ? pluriel(n, 'ligne à ressaisir', 'lignes à ressaisir') : 'tout est repris, à valider par le cadre ou l’administrateur'; }
   function bandeau() {
     if (!s() || !s().etat || !actif() || !st()) return null;
+    if (U.sauvegardeDpi) U.sauvegardeDpi.tenirGarde();
     var l = suivis(affiches());
     if (!l.length) return null;
     var nom = function (i) { return affiches().length > 1 ? U.libService(i.service) + ' : ' : ''; };
     return h('div', { class: 'se-bandeaux' }, l.map(function (i) {
-      return h('div', { class: 'se-bandeau ' + (i.arret ? 'se-ambre' : 'se-rouge'), role: 'status' }, h('span', {}, h('b', { text: nom(i) + (i.arret ? 'Reprise dans le DPI' : exercice(i) ? 'Mode secours (EXERCICE)' : 'Mode secours') + ' ' }), i.arret ? texteReprise(i) : phrase(i)),
+      return h('div', { class: 'se-bandeau ' + (i.arret ? 'se-ambre' : 'se-rouge'), role: 'status' }, h('span', {}, h('b', { text: nom(i) + (i.arret ? 'Reprise dans le DPI' : exercice(i) ? 'Mode secours (EXERCICE)' : 'Mode secours') + ' ' }), i.arret ? texteReprise(i) : phrase(i) + (i.copie ? '. Sauvegarde du DPI à lire : celle du ' + U.sauvegardeDpi.dateCopie(i.copie.copie) : '')),
         U.App.fenetre === 'secours' ? null : h('button', { class: 'btn petit', type: 'button', onclick: function () { U.ouvrirFenetre('secours', i.arret ? 'reprise' : 'incident'); } }, i.arret ? 'Voir la reprise' : 'Voir l’incident'));
     }));
   }
@@ -200,6 +211,7 @@
       enC.map(function (i) {
         return h('section', { class: 'se-etat se-rouge', 'data-incident': i.id }, h('h2', { text: U.libService(i.service) + (exercice(i) ? ' : exercice en cours' : ' : incident en cours') }), h('p', { text: 'Mode secours ' + phrase(i) + '.' }),
           i.doubles.length ? h('p', { text: 'Activé aussi sur un autre poste par ' + i.doubles.map(auteur).join(', ') + '.' }) : null,
+          i.choix.length ? h('details', {}, h('summary', { text: 'Sauvegarde du DPI à lire : ' + (i.copie ? 'celle du ' + U.sauvegardeDpi.dateCopie(i.copie.copie) : 'la plus récente') }), h('ul', {}, i.choix.map(function (x) { return h('li', { text: quand(x.le) + ', ' + auteur(x) + ' : ' + (x.copie ? 'sauvegarde du ' + U.sauvegardeDpi.dateCopie(x.copie) : 'retour à la plus récente') + (x.motif ? ' (' + x.motif + ')' : '') }); }))) : null,
           h('div', { class: 'en-ligne' }, U.impressionSoins.bouton(U.prescriptions.patients().filter(function (f) { return f.service === i.service; }), 'Imprimer les plans sur 24 h'), peutArreter(i) ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { dialogueArreter(i); } }, 'Arrêter le mode secours…') : null));
       }),
       enC.length ? null : h('p', { class: 'info', text: 'Le mode secours n’est pas activé.' }), svs.length > enC.length ? h('div', { class: 'en-ligne' }, boutonActiver(enC.length > 0)) : null,
@@ -277,7 +289,7 @@
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () { ecrire({ textes: { pourquoi: lire(p), effets: lire(f) } }); } }, 'Enregistrer'), o.textesPropres ? h('button', { class: 'btn', type: 'button', onclick: function () { ecrire({ textes: null }); } }, 'Reprendre les textes proposés') : null));
   }
 
-  var LIB = { SECOURS_ACTIVATION: 'Mode secours activé', SECOURS_ARRET: 'Mode secours arrêté', SECOURS_REPRISE: 'Reprise dans le DPI', SECOURS_FIN: 'Fin de la reprise validée', SECOURS_BILAN: 'Bilan de l’incident ou de l’exercice', SECOURS_SAUVEGARDE: 'Sauvegarde du DPI consultée', SECOURS_POSTE: 'Poste du service', SECOURS_REPARTITION: 'Répartition des chambres entre postes', SECOURS_ATTRIBUTION: 'Patients attribués à un poste', SECOURS_RELECTURE: 'Saisies d’un poste retiré relues' };
+  var LIB = { SECOURS_ACTIVATION: 'Mode secours activé', SECOURS_ARRET: 'Mode secours arrêté', SECOURS_REPRISE: 'Reprise dans le DPI', SECOURS_FIN: 'Fin de la reprise validée', SECOURS_BILAN: 'Bilan de l’incident ou de l’exercice', SECOURS_SAUVEGARDE: 'Sauvegarde du DPI consultée', SECOURS_CHOIX: 'Sauvegarde du DPI à lire choisie', SECOURS_POSTE: 'Poste du service', SECOURS_REPARTITION: 'Répartition des chambres entre postes', SECOURS_ATTRIBUTION: 'Patients attribués à un poste', SECOURS_RELECTURE: 'Saisies d’un poste retiré relues' };
   SIC.modules.completerInterface('secours', {
     vues: { incident: vueIncident, reprise: vueReprise, postes: function () { return U.postes.vue(); }, sauvegarde: function () { return U.sauvegardeDpi.vue(); } },
     pastille: pastille, informations: informations,
@@ -287,7 +299,8 @@
         var d = e.data || {}, sv = U.libService(d.service);
         if (SIC.postesService.TYPES.indexOf(e.type) >= 0) return U.postes.resume(e);
         if (e.type === 'SECOURS_ACTIVATION') return sv + ' — ' + d.motif + ', depuis le ' + lib(String(d.debut));
-        if (e.type === 'SECOURS_SAUVEGARDE') return sv + ' — ' + (d.iep ? 'dossier du séjour ' + d.iep + ', ' : SIC.sauvegardeDpi.estLot(d.copie || '') ? 'liste des patients, ' : 'document, ') + 'sauvegarde du ' + quand(new Date(SIC.sauvegardeDpi.dateNom(d.copie) || 0).toISOString()) + (d.forme === 'telecharge' ? ', téléchargé en clair' : ', affiché');
+        if (e.type === 'SECOURS_SAUVEGARDE') return sv + ' — ' + (d.iep ? 'dossier du séjour ' + d.iep + ', ' : SIC.sauvegardeDpi.estLot(d.copie || '') ? 'liste des patients, ' : 'document, ') + 'sauvegarde du ' + quand(new Date(SIC.sauvegardeDpi.dateNom(d.copie) || 0).toISOString()) + (d.forme === 'telecharge' ? ', téléchargé en clair' : d.forme === 'import' ? ', patients importés' : ', affiché');
+        if (e.type === 'SECOURS_CHOIX') return sv + ' — ' + (d.copie ? 'sauvegarde du ' + quand(new Date(SIC.sauvegardeDpi.dateNom(d.copie) || 0).toISOString()) + ', les plus récentes mises de côté' : 'retour à la plus récente') + (d.motif ? ' (' + d.motif + ')' : '');
         if (e.type === 'SECOURS_BILAN') return sv + ' — ' + ((d.difficultes || []).length ? 'difficultés : ' + d.difficultes.join(', ') : 'aucune difficulté') + (d.suites ? ' ; suites : ' + d.suites : '');
         if (e.type === 'SECOURS_ARRET') return sv + ' — DPI de retour le ' + lib(String(d.heure));
         if (e.type === 'SECOURS_REPRISE') return sv + ' — ' + pluriel((d.ids || []).length, 'saisie', 'saisies') + ' : ' + ({ ressaisi: 'ressaisi dans le DPI', rien: 'rien à ressaisir', remis: 'à ressaisir de nouveau' }[d.etat] || d.etat) + (d.motif ? ' (' + d.motif + ')' : '');

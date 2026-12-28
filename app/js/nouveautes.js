@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.177.0', date: '2026-12-28', lignes: [
+      { roles: ['IDE', 'CADRE', 'ADMIN'], module: 'secours', fonction: 'copie-sauvegarde-dpi', texte: 'En activant le mode secours, ou plus tard dans « Sauvegarde du DPI », vous pouvez choisir une sauvegarde plus ancienne si les dernières ont pu être falsifiées. Le choix vaut pour tout le service.' },
+      { module: 'secours', onglet: 'sauvegarde', fonction: 'copie-sauvegarde-dpi', texte: '« Comparer deux sauvegardes » montre ce qui a changé de l’une à l’autre : patients, identités, lits, nombre de documents.' }
+    ] },
     { version: '0.176.4', date: '2026-12-28', lignes: [
       { roles: ['CADRE', 'ADMIN'], texte: 'Tessera ouvert directement par un chemin réseau (\\\\serveur\\…) ne peut pas ouvrir de dossier de données : l’écran d’accueil le dit maintenant et explique comment l’ouvrir (raccourci du bureau ou lettre du lecteur réseau).' }
     ] },
