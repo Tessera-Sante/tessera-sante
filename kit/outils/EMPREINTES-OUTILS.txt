@@ -1,4 +1,4 @@
-# Tessera Santé 0.176.1 — outils du partage, empreintes SHA-256 (format Get-FileHash, majuscules)
+# Tessera Santé 0.176.2 — outils du partage, empreintes SHA-256 (format Get-FileHash, majuscules)
 92FE0297D0EE70135EAD1BE9EAEAE2F421019B696BB67BEEA84F7E5020E7FC5A  copie-locale-outil.ps1
 70D1FE139229E993B429CC18B296F61F90639AD5C50952992BE6A1F860E3EE00  gardien.ps1
 C84ABAF0C5CBB84B7B3AC0FFDE6C55AF0837097CC4FD82CF278EE5855D5C24C6  installer-ce-poste.cmd

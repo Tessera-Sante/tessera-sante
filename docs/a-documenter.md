@@ -3,3 +3,11 @@
 Mise à jour des documents reportable (décision du porteur du 11 novembre 2026) : la fusion dans `main` peut se faire sans elle (`CLAUDE.md` § 6). Ce fichier garde tout ce qu'il faudra écrire, pour ne rien perdre. **Chaque nouveau développement y ajoute ses lignes**, sur `main` comme dans une branche. Il est vidé quand le porteur demande la mise à jour des documents.
 
 *Vidé le 27 décembre 2026 (version 0.176.1) : le contenu des versions 0.166.0 à 0.176.1 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
+
+## 0.176.2 — fichiers `.cmd` téléchargés depuis GitHub (28 décembre 2026)
+
+- **Défaut** : `installer-tessera.cmd` téléchargé depuis la page GitHub du dépôt (« Download raw file ») était inutilisable : commandes coupées au milieu des mots, rien d'installé. Cause : l'attribut `text eol=crlf` rangeait les fichiers `.cmd` en LF dans le dépôt ; le site publié et l'archive les donnaient en CRLF, pas le fichier brut. Les quatre fichiers `.cmd` étaient concernés.
+- **Correction** : `.gitattributes` passe à `*.cmd -text` (fichiers gardés tels quels, en CRLF) ; contenu des scripts et empreintes des outils inchangés.
+- **Tests** : `tests/outils-partage.test.js` (CRLF des quatre fichiers) ; `tests/outils-windows.ps1` lance réellement `installer-tessera.cmd` et `mettre-a-jour-tessera.cmd` par cmd.exe, depuis un disque et depuis un chemin réseau.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, PDF du guide d'installation (`kit/03`, § 3 bis : lien de téléchargement ajouté).
+- Message « Les chemins d'accès UNC ne sont pas pris en charge » : sans conséquence, à signaler dans `kit/03` § 3 bis.
