@@ -94,6 +94,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Sans le bandeau de PowerShell, qui repart de zéro à chaque fichier (0.176.3) : avancement affiché par Avancement
+$ProgressPreference = 'SilentlyContinue'
 if (-not $Destination) {
   $Destination = Join-Path $PSScriptRoot 'app'
   if (-not (Test-Path -LiteralPath (Join-Path $Destination 'index.html')) -and -not $Revenir -and -not $Simulation -and -not $SansConfirmation) {
@@ -307,6 +309,14 @@ function Reprendre-Droits([string]$depuis, [string]$vers) {
   catch { Ecrire-Journal ('ATTENTION : droits NTFS non repris (' + $_.Exception.Message + ') ; vérifier les droits de ' + $Destination + '.') }
 }
 
+function Avancement([int]$fait, [int]$total, [string]$quoi) {
+  # Une seule ligne, récrite sur place ; sortie gardée dans un fichier (tâche planifiée) : la dernière seulement
+  $fin = $fait -ge $total
+  $texte = $quoi + ' : ' + $fait + ' fichiers sur ' + $total
+  if ([Console]::IsOutputRedirected) { if ($fin) { Write-Host $texte } }
+  else { Write-Host ("`r" + $texte) -NoNewline:(-not $fin) }
+}
+
 function Telecharger([string]$url, [string]$vers) {
   $p = @{ Uri = $url; OutFile = $vers; UseBasicParsing = $true }
   if ($Proxy) { $p.Proxy = $Proxy; $p.ProxyUseDefaultCredentials = $true }
@@ -372,9 +382,10 @@ function Mettre-A-Jour-Outils([string]$dossierSource, [string]$baseWeb, [string]
     $liste = @(Get-Content -LiteralPath (Join-Path $src $NOM_OUTILS) -Encoding UTF8 | ForEach-Object { $m = [regex]::Match($_, '^([0-9A-Fa-f]{64})\s+([A-Za-z0-9._-]+)$'); if ($m.Success) { [pscustomobject]@{ Hash = $m.Groups[1].Value.ToUpperInvariant(); Nom = $m.Groups[2].Value } } })
     if ($liste.Count -eq 0) { Ecrire-Journal 'Outils : liste vide ; outils en place conservés.'; return }
     $changes = @()
+    $fait = 0
     foreach ($o in $liste) {
       $f = Join-Path $src $o.Nom
-      if ($baseWeb) { try { Telecharger ($baseWeb + $o.Nom) $f } catch { Ecrire-Journal ('Outils : téléchargement impossible (' + $o.Nom + ') ; outils en place conservés.'); return } }
+      if ($baseWeb) { try { Telecharger ($baseWeb + $o.Nom) $f } catch { Ecrire-Journal ('Outils : téléchargement impossible (' + $o.Nom + ') ; outils en place conservés.'); return }; $fait++; Avancement $fait $liste.Count 'Téléchargement des outils' }
       if (-not (Test-Path -LiteralPath $f) -or (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ne $o.Hash) { Ecrire-Journal ('Outils refusés : empreinte différente ou fichier absent (' + $o.Nom + ') ; outils en place conservés.'); return }
       $cible = Join-Path $parent $o.Nom
       if (-not (Test-Path -LiteralPath $cible) -or (Get-FileHash -LiteralPath $cible -Algorithm SHA256).Hash -ne $o.Hash) { $changes += $o }
@@ -394,8 +405,12 @@ function Mettre-A-Jour-Outils([string]$dossierSource, [string]$baseWeb, [string]
 
 # ------------------------------------------------------------------ 1. Récupérer la nouvelle version
 if (-not (Test-Path -LiteralPath $parent)) { Ecrire-Journal ('ARRÊT : dossier parent introuvable (' + $parent + ').'); exit 1 }
+# Fichiers téléchargés et contrôlés par la vérification (-Simulation), gardés pour l'installation qui la suit : un seul
+# téléchargement (0.176.3). La liste des empreintes est toujours reprise sur le site ; un fichier gardé ne sert que si son
+# empreinte est celle de cette liste, sinon il est téléchargé. Tous les contrôles sont ensuite refaits.
+$garde = Join-Path ([System.IO.Path]::GetTempPath()) 'TesseraSante-telechargement'
 function Executer {
-  $srcOutils = ''; $baseOutils = ''
+  $srcOutils = ''; $baseOutils = ''; $controle = $false
   $temp = Join-Path ([System.IO.Path]::GetTempPath()) ('TesseraSante-maj-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
   New-Item -ItemType Directory -Path $temp -Force | Out-Null
   try {
@@ -427,13 +442,22 @@ function Executer {
       try { Telecharger ($base + $NOM_EMPREINTES) (Join-Path $app $NOM_EMPREINTES) }
       catch { Ecrire-Journal ('ARRÊT : téléchargement impossible (' + $base + $NOM_EMPREINTES + ') : ' + $_.Exception.Message); return 1 }
       $liste = Lire-Empreintes (Join-Path $app $NOM_EMPREINTES)
+      $fait = 0; $repris = 0
+      $quoi = $(if (Test-Path -LiteralPath $garde) { 'Fichiers de Tessera réunis' } else { 'Téléchargement de Tessera' })
+      Avancement 0 $liste.Count $quoi
       foreach ($e in $liste) {
         $f = Chemin-Local $app $e.Rel
         $d = Split-Path -Parent $f
         if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
-        try { Telecharger ($base + $e.Rel) $f }
-        catch { Ecrire-Journal ('ARRÊT : téléchargement interrompu (' + $e.Rel + ') : ' + $_.Exception.Message); return 1 }
+        $g = Chemin-Local $garde $e.Rel
+        $bon = $false
+        try { $bon = (Test-Path -LiteralPath $g -PathType Leaf) -and (Get-FileHash -LiteralPath $g -Algorithm SHA256).Hash -eq $e.Hash } catch { }
+        try { if ($bon) { Copy-Item -LiteralPath $g -Destination $f -Force; $repris++ } else { Telecharger ($base + $e.Rel) $f } }
+        catch { Write-Host ''; Ecrire-Journal ('ARRÊT : téléchargement interrompu (' + $e.Rel + ') : ' + $_.Exception.Message); return 1 }
+        $fait++
+        Avancement $fait $liste.Count $quoi
       }
+      if ($repris) { Write-Host ('dont ' + $repris + ' déjà téléchargés pendant la vérification.') }
       $origine = 'site publié, version ' + $Canal + ' (' + $base + ')'
     }
 
@@ -448,6 +472,7 @@ function Executer {
       Ecrire-Journal ('ARRÊT : le fichier d''empreintes ne correspond pas à l''empreinte attendue (' + $hashListe + '). Version en place conservée.')
       return 2
     }
+    $controle = $true
     $vNouv = Version-De $app
     $nb = (Lire-Empreintes (Join-Path $app $NOM_EMPREINTES)).Count
 
@@ -479,6 +504,7 @@ function Executer {
 
     # ---------------------------------------------------------------- 4. Copie, second contrôle, échange
     if (Test-Path -LiteralPath $nouveau) { Remove-Item -LiteralPath $nouveau -Recurse -Force }
+    Write-Host ('Copie de ' + $nb + ' fichiers dans ' + $parent + ', puis second contrôle : patienter…')
     Copy-Item -LiteralPath $app -Destination $nouveau -Recurse -Force
     Copier-Modules-Etablissement $nouveau
     Appliquer-Adaptation $nouveau $ORIGINES $DONNEES
@@ -509,6 +535,13 @@ function Executer {
     Ecrire-Journal ('ERREUR : ' + $_.Exception.Message + ' Version en place conservée.')
     return 2
   } finally {
+    # Après la vérification : fichiers gardés ; après l'installation : effacés
+    if ($baseOutils) {
+      try {
+        if (Test-Path -LiteralPath $garde) { Remove-Item -LiteralPath $garde -Recurse -Force }
+        if ($Simulation -and $controle) { Move-Item -LiteralPath $app -Destination $garde }
+      } catch { }
+    }
     if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
   }
 }
