@@ -80,7 +80,7 @@ Certains établissements reçoivent, sur un poste du service, une sauvegarde du 
 - **Une copie abîmée sur le réseau ne remplace jamais la bonne** dans le dossier de secours, sur un poste ou sur une clé (0.176.5). La différence est notée au journal du script de copie.
 - Le gardien **ne peut pas relire** la copie : il n'a que la partie publique d'une clé.
 - **Lecture dans Tessera** : *Secours du DPI → Sauvegarde du DPI*, pendant un incident seulement (réglable), avec le droit « Lire la copie de la sauvegarde du DPI » (infirmier, cadre et médecins par défaut ; aides-soignants à ajouter dans *Rôles et accès*). Chaque ouverture est inscrite au journal, sans le nom du document.
-- **Réglages** : poste, service et dossier ; passage toutes les 60 minutes ; copies gardées 7 jours ; alerte après 36 heures sans nouvelle sauvegarde (à réduire si le DPI en envoie plusieurs par jour, par exemple 12 heures).
+- **Réglages** : poste, service et dossier ; passage toutes les 60 minutes ; copies gardées 7 jours ; alerte après 12 heures sans nouvelle sauvegarde (à allonger si le DPI n’en envoie qu’une par jour, par exemple 36 heures ; sinon l’alerte se déclencherait tous les jours).
 - **Alerte** : dans le gardien du poste, et en haut de l'écran de Tessera pour le cadre du service et l'administrateur, même si le poste qui reçoit la sauvegarde est éteint. Elle dit que rien n'est arrivé, pas pourquoi.
 
 **Sauvegarde rangée par patient** (un dossier par unité, contenant `data_listePatients.js`, puis un dossier par patient) :

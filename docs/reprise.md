@@ -86,7 +86,7 @@
 - Transmissions : lecture gardée par agent ; liste de départ des actions ; résultat exigé pour chaque patient présent dans une transmission de groupe.
 - Unité : mouvements gardés dans le module Patients ; affichage « Liste du service » ouvert par défaut.
 - Accès : motifs proposés pour le bris de glace.
-- Postes, copies et pannes : délais par défaut (vérification de la copie 90 jours, exercice 180 jours, clé USB 72 heures, sauvegarde du DPI gardée 7 jours et alerte à 36 heures), seuil de 20 saisies changées, liste des points de « Prêt pour le pilote ».
+- Postes, copies et pannes : délais par défaut (vérification de la copie 90 jours, exercice 180 jours, clé USB 72 heures, sauvegarde du DPI gardée 7 jours et alerte à 12 heures), seuil de 20 saisies changées, liste des points de « Prêt pour le pilote ».
 
 **Fait auparavant (12 au 14 décembre 2026)**
 - 0.96.0 : présentation de l'interface, barre des modules en bas ou à gauche, menu « Modules ».

@@ -4,6 +4,14 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 27 décembre 2026 (version 0.176.1) : le contenu des versions 0.166.0 à 0.176.1 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.194.0 — sauvegarde du DPI : alerte après 12 heures (29 décembre 2026)
+
+- **Décision du porteur (29 décembre 2026)** : « il faut réduire ce délai à 12 heures » (36 heures jusqu'ici), pour l'alerte « sans nouvelle sauvegarde ».
+- **Réglage** `gardien.dpi.delai` : valeur par défaut 12 (bornes inchangées : 0 à 720, 0 : jamais). Un délai déjà enregistré est gardé, même s'il vaut 36 : le changer dans *Sauvegardes et exports → Gardien des postes*. Avertissement ajouté sous le réglage : le délai doit dépasser l'écart habituel entre deux sauvegardes.
+- **Fichiers** : `model.js`, `gardien.js`, `demo.js`, `ui-sauvegarde-dpi.js`, `kit/outils/gardien.ps1` et `tester-poste.ps1` (contrôle sur place aligné à 12 heures). Version du gardien inchangée : le délai lui est toujours transmis par Tessera. Déjà corrigés : `kit/22`, `docs/architecture.md`, `docs/reprise.md`.
+- À valider : rythme réel des sauvegardes déposées par le DPI (service informatique) ; une seule par jour déclencherait l'alerte tous les jours.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, PDF du kit 22.
+
 ## 0.193.0 — protocoles avec leur contenu, appliqués en une fois (29 décembre 2026)
 
 - **Demande du porteur** (29 décembre 2026) : il transmet des exemples de protocoles infirmiers, la liste de ce que l'IDE peut prescrire et un livret. Lecture retenue par Claude, à confirmer : s'en servir dans Prescriptions et surveillance. Ces éléments sont propres à un établissement : aucun n'est dans le dépôt.
