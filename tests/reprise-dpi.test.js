@@ -48,6 +48,14 @@ test('Moment et condition (0.190.0) : proposée à son heure, jamais en retard ;
   v({}); v({ etat: 'fait', quantite: String(p.quantite) }); assert.throws(() => v({ etat: '' }), /indiquez si la prise/);
 });
 
+test('Deux parties et motif sans « si » (0.191.0) : si besoin ajouté et « insomnie » attendent le médecin', () => {
+  const partie = (rang, t, plus) => rx('FICTIF 25 MG CPR', t, Object.assign({ partie: { rang, sur: 2, entier: 'texte entier' } }, plus)), un = partie(1, 'Voie orale : 1 cpr, matin, midi, soir, à partir du 22/12/2026 matin'), deux = partie(2, 'Voie orale : 1 cpr; intervalle entre 2 prises : 6h (mini), dose max cumulée : 3 cpr / 24h, à partir du 22/12/2026 18h54', { raisons: ['parties', 'besoin-ajout'] });
+  const x = RD.proposer(un, T), y = RD.proposer(deux, T); assert.equal(P.attenteSignature(future(un, x), {}), ''); assert.notEqual(P.attenteSignature(future(deux, y), {}), ''); assert.deepEqual([y.champs.rythme.minimum, y.champs.rythme.maximum], [6, 3]); assert.ok(y.points.some((z) => /le médecin précise/.test(z)));
+  assert.match(RD.source(deux, null, { date: '2026-12-29T06:00' }).texte, /partie 2 sur 2 de : « texte entier »/);
+  const i = rx('FICTIF 10 MG CPR', 'Voie orale : 1 cpr, coucher, à partir du 23/12/2026 coucher, insomnie'), z = RD.proposer(i, T); assert.equal(z.champs.rythme.condition, 'insomnie'); assert.notEqual(P.attenteSignature(future(i, z), {}), '', 'probablement si besoin : jamais administrable sans signature');
+  const k = rx('FICTIF 10 G SACHET', 'Voie orale : 1 sachet, matin, à partir du 23/12/2026 matin, constipation'); assert.equal(RD.proposer(k, T).champs.rythme.condition, undefined);
+});
+
 test('Rythmes comptés depuis le début : prochaine prise déduite de celle du DPI, jamais inventée', () => {
   const f = (t) => RD.proposer(rx('VITAMINE 80.000 UI SOL BUV AMP 2 ML', t), T);
   assert.equal(f('Voie orale : 1 ampoul, toutes les 8h, à partir du 28/12/2026 20h').champs.debut, '2026-12-29T12:00');

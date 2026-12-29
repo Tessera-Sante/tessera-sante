@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.191.0', date: '2026-12-29', lignes: [
+      { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : une prescription écrite en deux parties (« … ET … ») donne maintenant deux lignes, à contrôler et à reprendre toutes les deux.' }
+    ] },
     { version: '0.190.0', date: '2026-12-29', lignes: [
       { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : les prises déjà validées dans le DPI sont montrées au plan de soins (case « D ») et ne se valident pas une seconde fois.' },
       { module: 'prescriptions', onglet: 'plan', texte: 'Nouveau rythme « Patch gardé X heures » : le patch se pose à toute heure, le suivant est attendu après son temps de port. Un retrait anticipé peut se noter.' },
