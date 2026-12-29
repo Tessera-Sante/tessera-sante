@@ -34,8 +34,8 @@
   var TYPES_PROTOCOLE = [{ code: 'medical', libelle: 'Médical' }, { code: 'paramedical', libelle: 'Paramédical' }];
 
   /**
-   * Colonnes : { cle, libelle (titre du tableur), type ('texte' par défaut, 'oui', 'choix', 'voies', 'mesures'), max, requis, choix,
-   * defaut, alias (autres titres reconnus à l'import) }.
+   * Colonnes : { cle, libelle (titre du tableur), type ('texte' par défaut, 'oui', 'choix', 'voies', 'mesures', 'lignes'), max,
+   * requis, choix, defaut, alias (autres titres reconnus à l'import) }.
    */
   var CODE = { cle: 'code', libelle: 'Code', max: 40, requis: true, alias: ['reference', 'ref', 'identifiant', 'code produit', 'ucd', 'cip'] };
   // Mesures que le soin ou la surveillance remplit dans la pancarte (0.134.0)
@@ -65,9 +65,10 @@
       { cle: 'type', libelle: 'Type', type: 'choix', choix: TYPES_EXAMEN, defaut: 'autre', alias: ['categorie'] },
       { cle: 'lieu', libelle: 'Réalisé par', max: 120, alias: ['laboratoire', 'service'] },
       { cle: 'qui', libelle: 'Qui peut le demander', type: 'choix', choix: QUI_EXAMEN, defaut: 'med', alias: ['qui', 'prescripteur', 'qui peut le saisir'] }] },
-    { code: 'protocoles', libelle: 'Protocoles', un: 'un protocole', nom: 'libelle', aide: 'Références citées quand une prescription est faite en application d’un protocole.', colonnes: [CODE,
+    { code: 'protocoles', libelle: 'Protocoles', un: 'un protocole', nom: 'libelle', aide: 'Soins, surveillances et examens prescrits ensemble (« Appliquer un protocole… »). Un protocole sans contenu reste une référence, citée à la prescription.', colonnes: [CODE,
       { cle: 'libelle', libelle: 'Protocole', max: 200, requis: true, alias: ['libelle', 'nom', 'titre'] },
-      { cle: 'type', libelle: 'Type', type: 'choix', choix: TYPES_PROTOCOLE, defaut: 'paramedical', alias: ['categorie'] }] }
+      { cle: 'type', libelle: 'Type', type: 'choix', choix: TYPES_PROTOCOLE, defaut: 'paramedical', alias: ['categorie'] },
+      { cle: 'lignes', libelle: 'Contenu', type: 'lignes', alias: ['prescriptions', 'lignes', 'prescriptions du protocole'] }] }
   ];
   // Proposition de départ, sans marque ni médicament : l'administrateur l'ajoute s'il le souhaite, puis la modifie
   var DEPART = {
@@ -103,6 +104,84 @@
     });
     return { codes: codes, inconnues: inconnues };
   }
+  // ------------------------------------------------------------ Contenu d'un protocole (0.193.0)
+  var LIGNES_LISTES = [{ code: 'soins', libelle: 'soin' }, { code: 'surveillances', libelle: 'surveillance' }, { code: 'examens', libelle: 'examen' }], MAX_LIGNES = 80;
+  function entier(v, max) { v = String(v == null ? '' : v).trim(); return /^\d{1,3}$/.test(v) && +v >= 1 && +v <= max ? +v : 0; }
+  /** Heures écrites « 8h, 14 h 30, 20:00 » : { heures (« 08:00 », dans l'ordre), inconnues }. */
+  function lireHeures(v) {
+    var h = {}, inconnues = [];
+    (Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,;+]|\bet\b/)).forEach(function (x) {
+      x = String(x).trim(); if (!x) return;
+      var m = /^(\d{1,2})\s*(?:h|:)\s*(\d{2})?$/i.exec(x);
+      if (m && +m[1] < 24 && +(m[2] || 0) < 60) h[m[1].padStart(2, '0') + ':' + (m[2] || '00')] = 1; else inconnues.push(texte(x, 20));
+    });
+    return { heures: Object.keys(h).sort(), inconnues: inconnues };
+  }
+  /** Rythme écrit : « une fois », « chaque jour [à …] », « tous les 7 jours [à …] », « toutes les 4 h » ; null s'il n'est pas compris. */
+  function lireRythmeEcrit(t) {
+    var p = texte(t, 200), m = /^(.*?)\s+à\s+(.+)$/i.exec(p), hs = m ? lireHeures(m[2]) : { heures: [], inconnues: [] }, base = plat(m ? m[1] : p), n;
+    if (hs.inconnues.length) return null;
+    if (/^(une( seule)? fois|1 fois)$/.test(base)) return m ? null : { type: 'une' };
+    if (/^(chaque jour|tous les jours|par jour)$/.test(base)) return { type: 'heures', heures: hs.heures };
+    if ((n = /^tous les (\d+) jours$/.exec(base)) && entier(n[1], 366)) return { type: 'jours', intervalle: +n[1], heures: hs.heures };
+    if (!m && (n = /^toutes les (\d+) ?h(eures?)?$/.exec(base)) && entier(n[1], 72)) return { type: 'toutes', intervalle: +n[1] };
+    return null;
+  }
+  function rythmeEcrit(r) {
+    var a = r.heures && r.heures.length ? ' à ' + r.heures.join(', ') : '';
+    return r.type === 'une' ? 'une fois' : r.type === 'toutes' ? 'toutes les ' + r.intervalle + ' h' : (r.type === 'jours' ? 'tous les ' + r.intervalle + ' jours' : 'chaque jour') + a;
+  }
+  /**
+   * Contenu d'un protocole : [{ liste, element (code), rythme, jours (durée, 0 : sans fin), facultatif, condition, consigne }].
+   * Au tableur, une ligne de la cellule par prescription, morceaux séparés par « | » :
+   * « surveillance SUR-POI | tous les 7 jours à 08:00 | pendant 30 jours | facultatif | si : … | consigne : … ».
+   * Sans heure écrite, l'heure est celle du début choisi à l'application. Rend { lignes, erreurs }.
+   */
+  function lireLignes(v) {
+    var lignes = [], erreurs = [], brutes = Array.isArray(v) ? v : String(v == null ? '' : v).split(/\r?\n/).filter(function (x) { return x.trim(); });
+    if (brutes.length > MAX_LIGNES) { erreurs.push('protocole trop long : ' + MAX_LIGNES + ' prescriptions au plus'); brutes = brutes.slice(0, MAX_LIGNES); }
+    brutes.forEach(function (b, i) {
+      var x = null, faute = '';
+      if (typeof b === 'string') {
+        var m = b.split('|').map(function (y) { return y.trim(); }), t = /^(soin|surveillance|examen)\s+(.+)$/i.exec(m[0]), r = lireRythmeEcrit(m[1]);
+        if (!t) faute = 'commencez par « soin », « surveillance » ou « examen », puis le code';
+        else if (!r) faute = 'rythme non compris (' + texte(m[1], 40) + ')';
+        else {
+          x = { liste: t[1].toLowerCase() + 's', element: t[2], rythme: r };
+          m.slice(2).forEach(function (y) {
+            var d;
+            if (!y) return;
+            if ((d = /^pendant (\d+) jours?$/i.exec(y))) x.jours = d[1];
+            else if (/^facultati(f|ve)$/i.test(y)) x.facultatif = true;
+            else if ((d = /^si\s*:\s*(.+)$/i.exec(y))) x.condition = d[1];
+            else if ((d = /^consigne\s*:\s*(.+)$/i.exec(y))) x.consigne = d[1];
+            else faute = '« ' + texte(y, 40) + ' » non compris';
+          });
+        }
+      } else x = b && typeof b === 'object' ? b : null;
+      if (!faute && x) {
+        var ry = x.rythme && typeof x.rythme === 'object' ? x.rythme : {}, q = { type: ry.type }, h = lireHeures(ry.heures || []);
+        if (!LIGNES_LISTES.some(function (y) { return y.code === x.liste; }) || !cleCode(x.element)) faute = 'soin, surveillance ou examen à choisir';
+        else if (['une', 'heures', 'jours', 'toutes'].indexOf(ry.type) < 0) faute = 'rythme à choisir';
+        else if ((ry.type === 'jours' || ry.type === 'toutes') && !(q.intervalle = entier(ry.intervalle, ry.type === 'jours' ? 366 : 72))) faute = ry.type === 'jours' ? 'nombre de jours, de 1 à 366' : 'nombre d’heures, de 1 à 72';
+        else if (h.inconnues.length) faute = 'heure non comprise (' + h.inconnues.join(', ') + ')';
+        else if (x.jours && !entier(x.jours, 366)) faute = 'durée : de 1 à 366 jours';
+        else if (ry.type === 'toutes' && texte(x.condition)) faute = '« toutes les X heures » n’accepte pas de condition';
+        if (!faute) {
+          if (ry.type === 'heures' || ry.type === 'jours') q.heures = h.heures;
+          // « | » sépare les morceaux au tableur : jamais gardé dans un texte
+          var net = function (z, n) { return texte(String(z == null ? '' : z).replace(/\|/g, '/'), n); };
+          lignes.push({ liste: x.liste, element: cleCode(net(x.element, 40)), rythme: q, jours: entier(x.jours, 366), facultatif: oui(x.facultatif), condition: net(x.condition, 300), consigne: net(x.consigne, 500) });
+        }
+      } else if (!faute) faute = 'non comprise';
+      if (faute) erreurs.push('prescription ' + (i + 1) + ' : ' + faute);
+    });
+    return { lignes: lignes, erreurs: erreurs };
+  }
+  function ligneEcrite(x) {
+    return [LIGNES_LISTES.filter(function (y) { return y.code === x.liste; })[0].libelle + ' ' + x.element, rythmeEcrit(x.rythme), x.jours ? 'pendant ' + x.jours + (x.jours > 1 ? ' jours' : ' jour') : '', x.facultatif ? 'facultatif' : '', x.condition ? 'si : ' + x.condition : '', x.consigne ? 'consigne : ' + x.consigne : ''].filter(Boolean).join(' | ');
+  }
+
   /** Élément validé : { element, erreurs }. Les colonnes inconnues sont écartées. */
   function lireElement(codeListe, brut) {
     var l = liste(codeListe), e = {}, erreurs = [];
@@ -112,6 +191,7 @@
       if (c.type === 'oui') { if (oui(v)) e[c.cle] = true; return; }
       if (c.type === 'voies') { var r = lireVoies(v); e[c.cle] = r.codes; if (r.inconnues.length) erreurs.push('voie inconnue : ' + r.inconnues.join(', ')); return; }
       if (c.type === 'mesures') { var w = PA.lireCodes(v); e[c.cle] = w.codes; if (w.inconnues.length) erreurs.push('mesure inconnue : ' + w.inconnues.join(', ')); return; }
+      if (c.type === 'lignes') { var g = lireLignes(v); e[c.cle] = g.lignes; erreurs.push.apply(erreurs, g.erreurs); return; }
       if (c.type === 'choix') {
         var p = plat(v), t = c.choix.filter(function (x) { return p && (plat(x.code) === p || plat(x.libelle) === p); })[0];
         if (p && !t) erreurs.push('« ' + c.libelle + ' » : valeur inconnue (' + texte(v, 40) + ')');
@@ -191,6 +271,7 @@
     if (c.type === 'oui') return v ? 'oui' : 'non';
     if (c.type === 'voies') return (v || []).join(', ');
     if (c.type === 'mesures') return (v || []).map(function (x) { return PA.mesure(x) ? PA.mesure(x).libelle.replace(/ \(.*/, '') : ''; }).filter(Boolean).join(', ');
+    if (c.type === 'lignes') return (v || []).map(ligneEcrite).join('\n');
     if (c.type === 'choix') { var t = c.choix.filter(function (x) { return x.code === v; })[0]; return t ? t.libelle : ''; }
     return v == null ? '' : String(v);
   }
@@ -249,7 +330,7 @@
     return res;
   }
 
-  return { LISTES: LISTES, VOIES: VOIES, UNITES: UNITES, DEPART: DEPART, MAX_IMPORT: MAX_IMPORT, liste: liste, voie: voie, plat: plat, cleCode: cleCode, lireVoies: lireVoies, lireElement: lireElement, etatInitial: etatInitial,
+  return { LISTES: LISTES, VOIES: VOIES, UNITES: UNITES, DEPART: DEPART, MAX_IMPORT: MAX_IMPORT, liste: liste, voie: voie, plat: plat, cleCode: cleCode, lireVoies: lireVoies, LIGNES_LISTES: LIGNES_LISTES, lireHeures: lireHeures, lireLignes: lireLignes, rythmeEcrit: rythmeEcrit, lireElement: lireElement, etatInitial: etatInitial,
     appliquer: appliquer, elements: elements, trouver: trouver, codesPris: codesPris, chercher: chercher, controler: controler, versLignes: versLignes, valeurTableur: valeurTableur, reconnaitre: reconnaitre, autreListe: autreListe,
     ligneTitres: ligneTitres, lireTableau: lireTableau };
 });

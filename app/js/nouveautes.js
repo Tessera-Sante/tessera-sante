@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.193.0', date: '2026-12-29', lignes: [
+      { module: 'prescriptions', onglet: 'ordonnance', texte: '« Appliquer un protocole… » : les soins, surveillances et examens d’un protocole sont prescrits en une seule fois. Vous décochez ce qui ne convient pas, vous réglez une ligne si besoin, puis vous signez.' },
+      { module: 'prescriptions', onglet: 'listes', roles: ['ADMIN', 'CADRE'], texte: 'Liste « Protocoles » : chaque protocole peut contenir ses soins, surveillances et examens, avec le rythme, la durée et ce qui est facultatif. Le contenu s’exporte et s’importe en tableur.' }
+    ] },
     { version: '0.192.0', date: '2026-12-29', lignes: [
       { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : la consigne d’un soin (pansement, par exemple) est séparée des champs à remplir du DPI, et ses étapes sont écrites l’une sous l’autre.' },
       { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : chaque ligne montre qui l’a créée, planifiée et signée dans le DPI.' }

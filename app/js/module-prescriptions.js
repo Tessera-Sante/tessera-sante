@@ -95,7 +95,8 @@
     if (x.type === 'heures' || x.type === 'jours') x.heures = Object.keys(h).sort().slice(0, 24);
     if (x.type === 'toutes' || x.type === 'jours' || x.type === 'patch') x.intervalle = nombre(r.intervalle);
     // Prise à son heure, à donner seulement si la condition est remplie (« goûter, si anxiété », 0.190.0)
-    if ((x.type === 'heures' || x.type === 'jours') && texte(r.condition, 300)) x.condition = texte(r.condition, 300);
+    // Aussi pour un soin prévu une seule fois (contenu d'un protocole, 0.193.0)
+    if (['heures', 'jours', 'une'].indexOf(x.type) >= 0 && texte(r.condition, 300)) x.condition = texte(r.condition, 300);
     if (x.type === 'besoin') { x.indication = texte(r.indication, 300); x.minimum = nombre(r.minimum) || 0; x.maximum = nombre(r.maximum) || 0; }
     return x;
   }
@@ -142,7 +143,7 @@
     if (r.type === 'toutes') return r.intervalle === 1 ? 'toutes les heures' : 'toutes les ' + fr(r.intervalle) + ' h';
     if (r.type === 'patch') return 'gardé ' + fr(r.intervalle) + ' h, posé à toute heure ; le suivant ' + fr(r.intervalle) + ' h après la pose';
     if (r.type === 'jours') return (r.intervalle === 1 ? 'chaque jour' : 'tous les ' + fr(r.intervalle) + ' jours') + (r.heures && r.heures.length ? ' à ' + r.heures.join(', ') : '') + PO.libCondition(r);
-    if (r.type === 'une') return 'une seule fois';
+    if (r.type === 'une') return 'une seule fois' + PO.libCondition(r);
     if (r.type === 'besoin') return 'si besoin' + (r.indication ? ' : ' + r.indication : '') + (r.minimum ? ' ; au moins ' + fr(r.minimum) + ' h entre deux prises' : '') + (r.maximum ? ' ; ' + fr(r.maximum) + ' prises au plus sur 24 h' : '');
     if (r.type === 'continu') return 'en continu';
     return '';
@@ -273,6 +274,42 @@
     if (!mesures || !mesures.length) return null;
     return L.elements(listes || {}, 'surveillances', service).map(function (e) { return { e: e, m: PA.mesuresDe({ categorie: 'soin', element: e.code, mesures: e.mesures }) }; })
       .filter(function (x) { return mesures.every(function (k) { return x.m.indexOf(k) >= 0; }); }).sort(function (a, b) { return a.m.length - b.m.length; }).map(function (x) { return x.e; })[0] || null;
+  }
+  // ------------------------------------------------------------ Appliquer un protocole (0.193.0)
+  function plusJours(t, n) { var d = new Date(PS.ms(t)); return local(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes()).getTime()); }
+  /** Champs d'une prescription tirés d'une ligne de protocole ; `e` : élément de la liste ; `debut` : heure locale choisie. */
+  function valeursLigne(x, e, debut) {
+    var r = { type: x.rythme.type }, v;
+    if (x.rythme.intervalle) r.intervalle = x.rythme.intervalle;
+    // Sans heure écrite dans le protocole : l'heure du début
+    if (r.type === 'heures' || r.type === 'jours') r.heures = x.rythme.heures.length ? x.rythme.heures.slice() : [String(debut).slice(11, 16)];
+    if (x.condition) r.condition = x.condition;
+    v = { rythme: r, debut: debut, fin: x.jours ? plusJours(debut, x.jours) : '', consigne: x.consigne || '' };
+    if (x.liste !== 'examens') v.mesures = PA.mesuresDe({ categorie: 'soin', element: e.code, mesures: e.mesures });
+    return v;
+  }
+  /**
+   * Prescription en cours, à venir ou suspendue qui fait déjà ce que demande cet élément : le même élément, le même nom, ou
+   * une surveillance qui remplit déjà toutes ses mesures ; null s'il n'y en a pas.
+   */
+  function dejaPrescrite(prescriptions, liste, e, maintenant) {
+    var m = PA.mesuresDe({ categorie: 'soin', element: e.code, mesures: e.mesures }), nom = L.plat(e.libelle);
+    return (prescriptions || []).filter(function (p) {
+      if (p.categorie === 'traitement' || ['arretee', 'terminee'].indexOf(statut(p, maintenant)) >= 0) return false;
+      if ((p.liste === liste && p.element === e.code) || L.plat(p.libelle) === nom) return true;
+      var y = liste === 'surveillances' && m.length ? PA.mesuresDe(p) : [];
+      return y.length > 0 && m.every(function (k) { return y.indexOf(k) >= 0; });
+    })[0] || null;
+  }
+  /**
+   * Contenu d'un protocole pour un agent : [{ ligne, e (null : absent des listes), origine ('' : non ouvert à l'agent), deja }] ;
+   * `prescriptions` : celles du séjour.
+   */
+  function contenuProtocole(listes, service, protocole, roles, config, prescriptions, maintenant) {
+    return ((protocole && protocole.lignes) || []).map(function (x) {
+      var e = L.trouver(listes, x.liste, service, x.element);
+      return { ligne: x, e: e, origine: e ? origines(roles, config, x.liste, e)[0] || '' : '', deja: e ? dejaPrescrite(prescriptions, x.liste, e, maintenant) : null };
+    });
   }
   function peutPrescrire(roles, config) { return peutMedecin(roles, config) || D.peut(roles, IDE, config) || D.peut(roles, AS, config); }
   /** Valider une prise ou un soin : l'infirmier (accès « administrer »), l'aide-soignant pour les soins que la liste lui ouvre. */
@@ -550,5 +587,5 @@
   registre.declarer(contrat);
   return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, TYPES_PATIENT: TYPES_PATIENT, TYPES_PLAN: TYPES_PLAN, TYPES_MESURE: TYPES_MESURE, SIGNATURE: SIGNATURE, FONCTION_REPRISE: FONCTION_REPRISE, AVANT_SIGNATURE: AVANT_SIGNATURE, aSigner: aSigner, ecartsDpi: ecartsDpi, attenteSignature: attenteSignature, LECTURE: LECTURE, IMPRESSION: IMPRESSION, aReprendre: aReprendre, FONCTION: FONCTION, CATEGORIES: CATEGORIES, ORIGINES: ORIGINES, STATUTS: STATUTS, RYTHMES: RYTHMES, MOMENTS: MOMENTS, MODES_DEBIT: MODES_DEBIT,
     CHAMPS_OBLIGATOIRES: CHAMPS_OBLIGATOIRES, options: options, lire: lire, nombre: nombre, local: local, libDate: libDate, debit: debit, libRythme: libRythme, resume: resume, statut: statut, reduire: reduire, dePatient: dePatient, fonctionActive: fonctionActive,
-    surveillancePour: surveillancePour, manque: manque, peutReprendre: peutReprendre, peutMedecin: peutMedecin, peutPrescrire: peutPrescrire, peutAgir: peutAgir, peutAdministrer: peutAdministrer, doitLire: doitLire, origines: origines, droitSaisie: droitSaisie, controler: controler };
+    surveillancePour: surveillancePour, valeursLigne: valeursLigne, dejaPrescrite: dejaPrescrite, contenuProtocole: contenuProtocole, manque: manque, peutReprendre: peutReprendre, peutMedecin: peutMedecin, peutPrescrire: peutPrescrire, peutAgir: peutAgir, peutAdministrer: peutAdministrer, doitLire: doitLire, origines: origines, droitSaisie: droitSaisie, controler: controler };
 });
