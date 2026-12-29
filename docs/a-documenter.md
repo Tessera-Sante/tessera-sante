@@ -91,3 +91,18 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Limites** : la comparaison se fait à la demande, pas à l'arrivée de chaque sauvegarde ; un document remplacé par un autre ne change pas le nombre.
 - **Fichiers** : `app/js/lecture-dpi.js` (`alertes`), `module-secours.js` (`options().ecarts`), `ui-sauvegarde-dpi.js`. Tests : `tests/sauvegarde-dpi.test.js`, parcours des écrans partie 9.
 - À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `kit/06`, `kit/14`, `kit/17`.
+
+## 0.181.0 — imprimer des documents d'une sauvegarde du DPI (29 décembre 2026)
+
+- **Demande du porteur** (29 décembre 2026) : pouvoir imprimer les documents d'une sauvegarde choisie, en sélectionnant les documents.
+- **Écran** : *Secours du DPI → Sauvegarde du DPI*, « Imprimer des documents… ». On choisit la sauvegarde (celle à lire est proposée d'abord), puis les documents : patient par patient, par type pour toute l'unité, ou tous. Même bouton dans la liste des patients et dans le dossier d'un patient (ses documents seulement).
+- **Une seule impression** : les PDF cochés sont réunis en mémoire dans une nouvelle fenêtre, qui demande l'impression (sinon Ctrl + P). Images et textes sont mis en page. Rien n'est écrit sur le poste, aucune connexion, règles de sécurité de la page inchangées.
+- **Bas de chaque page** : date de la sauvegarde, patient, date de naissance, IPP, date de l'impression, nom de l'agent, numéro de page du document. Une sauvegarde mise de côté reste imprimable pour vérification, avec la mention « NE PAS UTILISER POUR SOIGNER » sur chaque page.
+- **Recto verso** : chaque document commence sur une nouvelle feuille (coché par défaut), pour ne pas mêler deux patients sur une feuille.
+- **Rien d'omis en silence** : un document protégé, abîmé, avec des parties masquées ou un formulaire sans apparence n'est pas repris ; il est nommé à l'écran, avec la raison, à ouvrir et imprimer seul. Un document absent de la sauvegarde ou d'un format non imprimable est montré, non cochable.
+- **Droits et journal** : mêmes droits que la lecture (`secours.sauvegarde`, pendant l'incident ou à tout moment selon le réglage). `SECOURS_SAUVEGARDE` accepte la forme `imprime` et `documents` (nombre), une saisie par dossier, écrite avant l'affichage. Les libellés des documents ne sont pas inscrits.
+- **Fichiers** : `app/js/pdf-assemblage.js` (réunion des PDF, sans bibliothèque), `app/js/ui-impression-dpi.js` (nouveaux) ; `analyse-dpi/pdf-lecture.js` est maintenant chargé aussi par l'application. Limite : 200 Mo par impression.
+- **Choix de Claude, à confirmer** : pas de droit distinct pour imprimer ; recto verso coché par défaut ; mention en bas de page ajoutée aux documents du DPI.
+- **À valider** : délégué à la protection des données et direction des soins (papier nominatif : rangement, destruction, qui imprime pendant une panne) ; essai sur de vrais PDF du DPI et une vraie imprimante.
+- **Tests** : `tests/impression-dpi.test.js`, parcours des écrans partie 9.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/04`, `kit/06`, `kit/13`, `kit/17`, `CLAUDE.md` § 7.

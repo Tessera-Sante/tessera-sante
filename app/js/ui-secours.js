@@ -299,7 +299,7 @@
         var d = e.data || {}, sv = U.libService(d.service);
         if (SIC.postesService.TYPES.indexOf(e.type) >= 0) return U.postes.resume(e);
         if (e.type === 'SECOURS_ACTIVATION') return sv + ' — ' + d.motif + ', depuis le ' + lib(String(d.debut));
-        if (e.type === 'SECOURS_SAUVEGARDE') return sv + ' — ' + (d.iep ? 'dossier du séjour ' + d.iep + ', ' : SIC.sauvegardeDpi.estLot(d.copie || '') ? 'liste des patients, ' : 'document, ') + 'sauvegarde du ' + quand(new Date(SIC.sauvegardeDpi.dateNom(d.copie) || 0).toISOString()) + (d.forme === 'telecharge' ? ', téléchargé en clair' : d.forme === 'import' ? ', patients importés' : ', affiché');
+        if (e.type === 'SECOURS_SAUVEGARDE') return sv + ' — ' + (d.iep ? 'dossier du séjour ' + d.iep + ', ' : SIC.sauvegardeDpi.estLot(d.copie || '') ? 'liste des patients, ' : 'document, ') + 'sauvegarde du ' + quand(new Date(SIC.sauvegardeDpi.dateNom(d.copie) || 0).toISOString()) + (d.forme === 'telecharge' ? ', téléchargé en clair' : d.forme === 'import' ? ', patients importés' : d.forme === 'imprime' ? ', ' + pluriel(+d.documents || 0, 'document imprimé', 'documents imprimés') : ', affiché');
         if (e.type === 'SECOURS_CHOIX') return sv + ' — ' + (d.copie ? 'sauvegarde du ' + quand(new Date(SIC.sauvegardeDpi.dateNom(d.copie) || 0).toISOString()) + ', les plus récentes mises de côté' : 'retour à la plus récente') + (d.motif ? ' (' + d.motif + ')' : '');
         if (e.type === 'SECOURS_BILAN') return sv + ' — ' + ((d.difficultes || []).length ? 'difficultés : ' + d.difficultes.join(', ') : 'aucune difficulté') + (d.suites ? ' ; suites : ' + d.suites : '');
         if (e.type === 'SECOURS_ARRET') return sv + ' — DPI de retour le ' + lib(String(d.heure));

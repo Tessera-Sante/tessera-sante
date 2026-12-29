@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.181.0', date: '2026-12-29', lignes: [
+      { module: 'secours', onglet: 'sauvegarde', fonction: 'copie-sauvegarde-dpi', texte: '« Imprimer des documents » : choisissez une sauvegarde du DPI, cochez les documents d’un patient ou un type de document pour toute l’unité, et imprimez-les en une fois. L’impression est inscrite au journal.' }
+    ] },
     { version: '0.180.0', date: '2026-12-28', lignes: [
       { module: 'secours', onglet: 'sauvegarde', fonction: 'copie-sauvegarde-dpi', texte: 'Comparer deux sauvegardes du DPI : les changements importants (patients absents ou nouveaux, identités, nombre de documents) sont signalés en tête. C’est une alerte, rien n’est bloqué.' },
       { roles: ['ADMIN'], module: 'secours', fonction: 'copie-sauvegarde-dpi', texte: 'Paramètres de Secours du DPI, « Lecture de la sauvegarde du DPI » : les seuils de l’alerte entre deux sauvegardes se règlent ici.' }
