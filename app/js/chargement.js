@@ -47,7 +47,7 @@
     'dossier-memoire', 'formation-isocont', 'ui-apprentissage',
     'ui-clinique',
     'ui-prescriptions', 'ui-pancarte', 'ui-plan-soins', 'ui-impression-soins', 'ui-secours', 'ui-postes', 'ui-restauration', 'ui-gardien', 'ui-sauvegarde-dpi', 'analyse-dpi/pdf-lecture', 'pdf-assemblage', 'analyse-dpi/prescriptions-lecture', 'reprise-dpi', 'comparaison-documents', 'ui-impression-dpi', 'ui-tableau-dpi', 'ui-reprise-dpi', 'ui-comptes-provisoires', 'ui-transmissions-ciblees', 'ui-observations', 'ui-social', 'ui-recueil', 'ui-recueil-actes', 'ui-recueil-venues', 'ui-legaux', 'ui-legaux-document', 'ui-legaux-reglages',
-    'ui-listes-soins',
+    'ui-listes-soins', 'ui-protocoles',
     'ui-conges',
     'ui-messagerie',
     'ui-salles',

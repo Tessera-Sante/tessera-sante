@@ -4,6 +4,19 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 27 décembre 2026 (version 0.176.1) : le contenu des versions 0.166.0 à 0.176.1 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.193.0 — protocoles avec leur contenu, appliqués en une fois (29 décembre 2026)
+
+- **Demande du porteur** (29 décembre 2026) : il transmet des exemples de protocoles infirmiers, la liste de ce que l'IDE peut prescrire et un livret. Lecture retenue par Claude, à confirmer : s'en servir dans Prescriptions et surveillance. Ces éléments sont propres à un établissement : aucun n'est dans le dépôt.
+- **Liste « Protocoles »** : nouvelle colonne « Contenu » (soins, surveillances et examens des listes, jamais de médicament ; 80 au plus) avec rythme (une fois, chaque jour, tous les X jours, toutes les X heures), heures (vide : heure du début), durée en jours, facultatif, condition, consigne. Éditeur dans la fenêtre de l'élément ; export et import en tableur, une prescription par ligne de la cellule : « surveillance SUR-POI | tous les 7 jours à 08:00 | pendant 30 jours | facultatif | si : … | consigne : … ». Un protocole sans contenu reste une référence, comme avant. Une faute est nommée et refuse la ligne importée ; un code absent des listes est signalé.
+- **« Appliquer un protocole… »** (Prescriptions et Plan de soins) : contenu coché d'office, facultatif à cocher, chaque ligne réglable, une seule signature. Chaque ligne devient une prescription ordinaire qui cite le protocole. Droits inchangés, élément par élément (`origines`) : rôle propre, ou application d'un protocole pour ce que la liste réserve au médecin (soins et surveillances, examens « avec un protocole ») ; le reste est montré fermé. Tout est contrôlé avant la première écriture ; après un échec d'écriture, ce qui est déjà enregistré n'est pas réécrit.
+- **« Déjà prescrit »** : même élément, même nom, ou surveillance en cours qui remplit déjà les mêmes mesures ; signalé et non coché, jamais bloqué.
+- **Condition sur un soin prévu une seule fois** : `rythme.condition` accepté aussi pour `une` (proposé à son heure, jamais en retard).
+- **Fichiers** : `app/js/ui-protocoles.js` (nouveau), `listes-soins.js` (`lireLignes`), `module-prescriptions.js` (`contenuProtocole`, `valeursLigne`, `dejaPrescrite`). Saisie `PRESCRIPTIONS_LISTE` : `lignes` dans un élément de la liste `protocoles`. Aucune saisie ni réglage nouveaux. Une version plus ancienne ignore le contenu : tous les postes à jour.
+- **Choix de Claude, à confirmer** : « déjà prescrit » non coché ; pas de médicament dans un protocole ; pas encore de circuit de validation ni de date de validité des protocoles.
+- **À valider** : direction des soins et commission médicale (contenu des protocoles, qui les applique).
+- **Tests** : `tests/prescriptions.test.js`, parcours des écrans partie 9.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md` § 7 sexdecies, `kit/17` et guides (prescriptions).
+
 ## 0.192.0 — soins, allergies et antécédents du DPI : lecture corrigée (29 décembre 2026)
 
 - Demande du porteur (29 décembre 2026, 17 h 17, d'après un soin de pansement contrôlé à l'écran) : lecture attendue = nom du soin, puis consigne en étapes.

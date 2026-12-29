@@ -290,7 +290,7 @@
         h('div', { class: 'segment', role: 'group', 'aria-label': 'Durée d’une colonne' }, [1, 2, 4].map(function (n) { return h('button', { type: 'button', class: 'segment-choix' + (vue.pas === n ? ' actif' : ''), 'aria-pressed': vue.pas === n ? 'true' : 'false', onclick: function () { vue.pas = n; vue.decalage = 0; U.rendreContenu(); } }, n + ' h'); }))),
       grille(c, ps), ps.length ? legende() : h('p', { class: 'muted', text: 'Aucune prescription pour ce séjour.' }));
   }
-  function vuePlan() { return RX.ecranPatient('Plan de soins', function (f) { return RX.dossier(f, function (c) { return [RX.boutonNouvelle(c), U.repriseDpi ? U.repriseDpi.bouton(c) : null, U.impressionSoins.bouton([c.f], 'Imprimer sur 24 h')]; }, corpsPlan); }); }
+  function vuePlan() { return RX.ecranPatient('Plan de soins', function (f) { return RX.dossier(f, function (c) { return [RX.boutonNouvelle(c), U.protocoles.bouton(c), U.repriseDpi ? U.repriseDpi.bouton(c) : null, U.impressionSoins.bouton([c.f], 'Imprimer sur 24 h')]; }, corpsPlan); }); }
 
   // ------------------------------------------------------------ Tour du service
   /** Prises attendues que l'agent peut valider, pour ses patients présents : [{ c, x }]. */

@@ -128,7 +128,8 @@
       U.vider(zone);
       var t = sel.value, H, n, a, b, c;
       function condition() { return champListe('Seulement si (facultatif) : la prise est proposée à son heure, sans être attendue', P.options(cfg()).indications, r.condition); }
-      if (t === 'heures') { H = heures(); a = condition(); zone.append(H.el, a.el); lire = function () { return { type: t, heures: H.lire(), condition: a.lire() }; }; }
+      if (t === 'une') { a = condition(); zone.append(a.el); lire = function () { return { type: t, condition: a.lire() }; }; }
+      else if (t === 'heures') { H = heures(); a = condition(); zone.append(H.el, a.el); lire = function () { return { type: t, heures: H.lire(), condition: a.lire() }; }; }
       else if (t === 'toutes') { n = num('Nombre d’heures', r.intervalle); zone.append(h('div', { class: 'en-ligne' }, 'Toutes les', n, 'heures, à partir du début')); lire = function () { return { type: t, intervalle: n.value }; }; }
       else if (t === 'patch') { n = num('Heures de port', r.intervalle || 24); zone.append(h('div', { class: 'en-ligne' }, 'Gardé', n, 'heures ; posé à toute heure, le suivant est attendu ce temps après la pose')); lire = function () { return { type: t, intervalle: n.value }; }; }
       else if (t === 'jours') { n = num('Nombre de jours', r.intervalle); H = heures(); zone.append(h('div', { class: 'en-ligne' }, 'Tous les', n, 'jours, à'), H.el, (a = condition()).el); lire = function () { return { type: t, intervalle: n.value, heures: H.lire(), condition: a.lire() }; }; }
@@ -429,7 +430,7 @@
       relit ? h('p', { class: 'alerte', text: 'Mode secours arrêté : lecture seule, le temps de tout ressaisir dans le DPI. Les nouvelles saisies se font dans le DPI.' }) : null, corps(c));
   }
   function boutonNouvelle(c) { return c.ecrit && P.peutPrescrire(c.roles, cfg()) ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { modaleNouvelle(c.f, c.sj); } }, 'Nouvelle prescription') : null; }
-  function ordonnance(f) { return dossier(f, function (c) { return [boutonNouvelle(c), U.repriseDpi ? U.repriseDpi.bouton(c) : null]; }, lignesOrdonnance); }
+  function ordonnance(f) { return dossier(f, function (c) { return [boutonNouvelle(c), U.protocoles.bouton(c), U.repriseDpi ? U.repriseDpi.bouton(c) : null]; }, lignesOrdonnance); }
   function lignesOrdonnance(c0) {
     var f = c0.f, roles = c0.roles, ecrit = c0.ecrit, l = P.dePatient(st(), idsDe(f), c0.sj.id), t = Date.now();
     var actives = l.filter(function (p) { var x = P.statut(p, t); return x !== 'arretee' && x !== 'terminee'; }), passees = l.filter(function (p) { return actives.indexOf(p) < 0; });
