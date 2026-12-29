@@ -85,7 +85,7 @@
     return l;
   }
   // ---- Documents « Historique prescriptions / réalisations » fictifs (0.178.0), pour essayer leur lecture. Mise en page en mm.
-  /** Contenu d'un document : ['voie', titre], ['page'] ou { nom: [lignes], corps: [lignes], faits: n, page: rang de la ligne qui passe à la page suivante }. */
+  /** Contenu d'un document : ['voie', titre], ['page'] ou { nom: [lignes], corps: [lignes], faits: n, page: rang de la ligne qui passe à la page suivante, repete: la phrase y est répétée }. */
   function prescriptionsPdf(p, contenu, rappel) {
     var pages = [], t, y, courant = null, K = 72 / 25.4, nom = p.nom.replace(/_/g, ' ') + ' ' + p.prenom.replace(/_/g, ' ') + (p.femme ? ' née ' : ' né ') + p.naissance.replace(/_/g, ' ') + (p.femme ? ' née' : ' né') + ' le ' + p.ne;
     function ecrire(x, haut, corps, gras, texte) { t.push([Math.round(x * K * 10) / 10, Math.round((297 - haut) * K * 10) / 10, corps, gras, texte]); }
@@ -101,8 +101,8 @@
       tete(c);
       var n = Math.max.apply(null, [c.corps.length, c.faits || 0].concat((c.cases || []).map(function (z) { return z[0] + 1; }))), i;
       for (i = 0; i < n; i++) {
-        if (c.page === i) { courant = c; page(); courant = null; }
-        if (c.corps[i]) ecrire(11, y, 9, 0, c.corps[i]);
+        if (c.page === i) { courant = c; page(); courant = null; if (c.repete) c.corps.slice(0, c.repete).forEach(function (l, k) { ecrire(11, y + k * 3, 9, 0, l); }); }
+        if (c.corps[i]) ecrire(11, y + (c.repete && i >= c.page ? c.repete * 3 : 0), 9, 0, c.corps[i]);
         if (i < (c.faits || 0)) { ecrire(69, y, 8, 0, '23/12 ' + String(8 + i * 4).padStart(2, '0') + ':00'); ecrire(91, y, 8, 0, 'RAGONDEAU Philomène'); ecrire(120, y, 8, 0, i ? 'Non administré' : '1 cpr'); if (i) { ecrire(141, y, 8, 0, 'refus du patient'); ecrire(196, y, 8, 1, '*'); } }
         (c.cases || []).forEach(function (z) { if (z[0] === i) ecrire(z[1], y + (z[3] || 0), 8, 0, z[2]); });
         y += 3;
@@ -127,7 +127,14 @@
         ['voie', 'Injections'], { nom: ['MELANGE FICTIF SERINGUE'], corps: ['Composants:', '- LOXAPINE 50 MG (FICTIVE) SOL INJ AMP 2 ML', '- EAU POUR PREPARATION INJECTABLE 8 ML', 'Voie intramusculaire : 1 injection, à H0, 1 jour,', 'si agitation'].concat(SIGNEE) }]),
       suivi.concat([['voie', 'Voie orale'], { nom: ['PREDNISOLONE 20 MG (FICTIVE) CPR ORODISPERSIBLE'], corps: ['Voie orale : 2 cpr, matin, en décroissance selon', 'le protocole, à partir du 22/12/2026 matin'].concat(SIGNEE) },
         { nom: ['MACROGOL 4000 SANS E 10 G PDR PR SOL BUV', 'SACHET'], corps: ['Voie orale : 2 sachet, matin, à partir du', '16/12/2026 matin'].concat(SIGNEE, ['Prescription arrêtée le 23/12/2026 à 11:00 par', 'QUINTEFEUILLE Bérengère']) },
-        ['voie', 'Voies diverses (autres)'], { nom: ['NICOTINE 21 MG/24 H (FICTIVE) DISPOSITIF'], corps: ['Voie transdermique : 1 dispositif, matin, à partir', 'du 16/12/2026 matin'].concat(SIGNEE), faits: 1 }])
+        ['voie', 'Voies diverses (autres)'], { nom: ['NICOTINE 21 MG/24 H (FICTIVE) DISPOSITIF'], corps: ['Voie transdermique : 1 dispositif, matin, à partir', 'du 16/12/2026 matin'].concat(SIGNEE), faits: 1 }],
+        // Formes relevées à l'écran par le porteur (0.190.0), réécrites avec des noms et des dates inventés
+        [['voie', 'Voie orale'], { nom: ['PRODUIT FICTIF CREME (190KCAL, 12.5GDE PROTEINES', '125G) VANILLE'], corps: ['Voie orale : 1 pot, goûter, à partir du 20/12/2026', 'goûter'].concat(SIGNEE), cases: [[0, 69, '23/12 16:00'], [0, 91, 'Mme RAGONDEAU PHILOMENE'], [1, 91, '(23/12 16:20)'], [0, 120, '1 pot']] },
+        { nom: ['ALIMEMAZINE 40 MG/ML (FICTIVE) SOL BUV FL 30 ML'], corps: ['Voie orale : 20 mg, goûter, à partir du 20/12/2026', 'goûter, si anxiété'].concat(SIGNEE) },
+        { nom: ['NICOTINE 1,5 MG (FICTIVE) PASTILLE'], corps: ['Voie buccale : 1 pastil; intervalle entre 2 prises :', '2h (mini), dose max cumulée : 12 pastil / 24h,', 'à partir du 20/12/2026 9h, La pastille doit être sucée', 'lentement (environ 30 minutes)'].concat(SIGNEE) },
+        { nom: ['NICOTINE 7 MG/24 H (FICTIVE) DISPOSITIF TRANSDERMIQUE'], corps: ['Voie transdermique : 1 patch sur 24h en continu, à', 'partir du 20/12/2026 7h'].concat(SIGNEE), cases: [[0, 69, '23/12 07:00'], [0, 91, 'Mr CASTORET BASILE'], [1, 91, '(23/12 07:10)'], [0, 120, '1 patch'], [4, 69, '24/12 07:00']] },
+        // Coupée par la page, la phrase entière est répétée sur la page suivante
+        { nom: ['MELATONINE 2 MG (FICTIVE) CPR'], corps: ['Voie orale : 1 cpr, matin, midi, soir, 23 jours,', 'du 20/12/2026 soir au 12/01/2027 midi'].concat(SIGNEE), page: 2, repete: 2, cases: [[0, 69, '23/12 08:00'], [0, 91, 'Mme RAGONDEAU PHILOMENE'], [1, 91, '(23/12 08:05)'], [0, 120, '1 cpr'], [3, 69, '24/12 08:00']] }])
     ][i % 4];
   }
   /** Sauvegarde fictive réduite aux documents de prescriptions. */

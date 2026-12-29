@@ -27,7 +27,7 @@
     ['INH', 'Inhalée', 'respiratoire'], ['NEB', 'Nébulisation', 'respiratoire'], ['O2', 'Oxygène', 'respiratoire'], ['NAS', 'Nasale', 'respiratoire'],
     ['OPH', 'Ophtalmique', 'locale'], ['AUR', 'Auriculaire', 'locale'], ['REC', 'Rectale', 'locale'], ['VAG', 'Vaginale', 'locale']
   ].map(function (v) { return { code: v[0], libelle: v[1], famille: v[2] }; });
-  var UNITES = ['mg', 'g', 'µg', 'UI', 'ml', 'cp', 'gélule', 'cuillère à café', 'cuillère à soupe', 'goutte', 'sachet', 'patch', 'bouffée', 'ampoule', 'injection', 'unidose', 'suppositoire', 'l/min'];
+  var UNITES = ['mg', 'g', 'µg', 'UI', 'ml', 'cp', 'gélule', 'cuillère à café', 'cuillère à soupe', 'goutte', 'sachet', 'patch', 'gomme', 'pastille', 'pot', 'bouffée', 'ampoule', 'seringue préremplie', 'injection', 'unidose', 'suppositoire', 'l/min'];
   var QUI_SOIN = [{ code: 'med', libelle: 'Médecin seulement' }, { code: 'ide', libelle: 'Médecin ou IDE' }, { code: 'as', libelle: 'Médecin, IDE ou AS' }];
   var QUI_EXAMEN = [{ code: 'med', libelle: 'Médecin seulement' }, { code: 'proto', libelle: 'Médecin, ou IDE avec un protocole' }, { code: 'ide', libelle: 'Médecin ou IDE' }];
   var TYPES_EXAMEN = [{ code: 'biologie', libelle: 'Biologie' }, { code: 'imagerie', libelle: 'Imagerie' }, { code: 'autre', libelle: 'Autre examen' }];

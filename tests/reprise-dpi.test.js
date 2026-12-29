@@ -34,6 +34,20 @@ test('Si besoin : intervalle, maximum en prises, indication ; un maximum qui ne 
   const b = f('Voie orale : 2 gelule; intervalle entre 2 prises : 8h (mini), dose max cumulée : 3000 mg / 24h, à partir du 22/12/2026 14h, Si douleur'); assert.equal(b.rythme.maximum, 0); assert.match(b.consigne, /maximale cumulée dans le DPI : 3000 mg sur 24 h/);
 });
 
+test('Moment et condition (0.190.0) : proposée à son heure, jamais en retard ; condition changée = écart avec le DPI', () => {
+  const PS = require('../app/js/plan-soins.js'), f = (t) => { const r = rx('ALIMEMAZINE 40 MG/ML SOL BUV FL 30 ML', t); return [r, RD.proposer(r, T)]; };
+  const [r, x] = f('Voie orale : 20 mg, goûter, à partir du 20/12/2026 goûter, si anxiété'); assert.deepEqual(x.champs.rythme, { type: 'heures', heures: ['16:00'], condition: 'anxiété' }); assert.equal(x.champs.consigne, '');
+  assert.equal(P.attenteSignature(future(r, x), {}), '', 'conforme au DPI : administrable'); assert.deepEqual(P.ecartsDpi(future(r, x)), []);
+  for (const condition of ['', 'agitation']) assert.deepEqual(P.ecartsDpi(future(r, x, { rythme: { type: 'heures', heures: ['16:00'], condition } })).map((e) => e.quoi), ['Condition']);
+  const [r2, y] = f('Voie orale : 20 mg, matin, soir, à partir du 20/12/2026, si refus du traitement per os'); assert.equal(y.champs.rythme.condition, 'refus du traitement per os'); assert.equal(P.attenteSignature(future(r2, y), {}), '');
+  const [r3, z] = f('Voie orale : 20 mg, soir, à partir du 20/12/2026, si TA > 160 mmHg'); assert.notEqual(P.attenteSignature(future(r3, z), {}), '');
+  const p = Object.assign(future(r, x), { id: 'R1', saisie: 's', patientId: 'P', le: '2026-12-29T09:00:00.000Z', versions: [], etats: [] }), o = PS.options({}, 'U1'), le = (h) => new Date('2026-12-29T' + h).getTime(), etat = (h) => PS.plan(PS.etatInitial(), [p], '2026-12-29T00:00', '2026-12-30T00:00', le(h), o).map((i) => i.statut);
+  assert.deepEqual([etat('14:00'), etat('16:00'), etat('23:00')], [['avenir'], ['condition'], ['condition']]); assert.deepEqual(PS.attendues(PS.etatInitial(), [p], le('16:00'), o), [], 'jamais dans une validation groupée');
+  assert.equal(PS.sousCondition(PS.etatInitial(), [p], le('16:30'), o).length, 1); assert.equal(PS.sousCondition(PS.etatInitial(), [p], le('20:00'), o).length, 0);
+  const v = (d) => PS.controler('ADMINISTRATION', { patientId: 'P', prises: [Object.assign({ id: 'A', rx: 'R1', saisie: 's', prevu: '2026-12-29T16:00', heure: '2026-12-29T16:00', etat: 'nonfait' }, d)] }, { st: PS.etatInitial(), prescriptions: { R1: p }, agent: 'a', maintenant: le('16:10'), o, obligatoires: { motifNonAdm: true }, peut: () => true });
+  v({}); v({ etat: 'fait', quantite: String(p.quantite) }); assert.throws(() => v({ etat: '' }), /indiquez si la prise/);
+});
+
 test('Rythmes comptés depuis le début : prochaine prise déduite de celle du DPI, jamais inventée', () => {
   const f = (t) => RD.proposer(rx('VITAMINE 80.000 UI SOL BUV AMP 2 ML', t), T);
   assert.equal(f('Voie orale : 1 ampoul, toutes les 8h, à partir du 28/12/2026 20h').champs.debut, '2026-12-29T12:00');
@@ -114,4 +128,35 @@ test('Rôle propre : une mesure du DPI suit les droits de la surveillance qui la
   P.controler('PRESCRIPTION', d(), ctx);
   assert.throws(() => P.controler('PRESCRIPTION', d({ mesures: ['gcs'] }), ctx), /réservée au médecin/); assert.throws(() => P.controler('PRESCRIPTION', d({ mesures: [] }), ctx), /réservée au médecin/); assert.throws(() => P.controler('PRESCRIPTION', d({ source: undefined }), ctx), /réservée au médecin/);
   const p = P.reduire([{ id: 'e', at: '2026-12-29T09:00:00Z', by: 'i', type: 'PRESCRIPTION', data: d() }]).prescriptions.R1; assert.equal(p.source.fichier, 'f.pdf'); assert.equal(P.aSigner(p), false);
+});
+
+test('Prises notées dans le DPI (0.190.0) : montrées au plan, jamais validées deux fois, comptées pour l’intervalle', () => {
+  const PS = require('../app/js/plan-soins.js'), faits = [{ prevu: '29/12 08:00', valide: '29/12 08:05', qte: '1 cpr', commentaire: '', par: 'Mr CASTORET BASILE' }, { prevu: '29/12 12:00', valide: '29/12 11:50', qte: '1 cpr', commentaire: '', par: '' }, { prevu: '29/12 19:00', valide: '', qte: '', commentaire: '', par: '' }, { prevu: '28/12 19:00', valide: '28/12 19:00', qte: '', commentaire: 'refus', par: '' }, { prevu: '28/12 12:00', valide: '28/12 12:00', doute: true, qte: '', commentaire: '', par: '' }];
+  const r = rx('FICTIF 5 MG CPR', 'Voie orale : 1 cpr, matin, midi, soir, à partir du 22/12/2026 matin', { faits }), x = RD.proposer(r, T), p = Object.assign(future(r, x), { id: 'R1', saisie: 's', patientId: 'P', le: '2026-12-29T09:00:00.000Z', versions: [], etats: [] });
+  assert.deepEqual(p.source.faits.map((f) => [f.prevu, f.heure, f.etat]), [['2026-12-29T08:00', '2026-12-29T08:05', 'fait'], ['2026-12-29T12:00', '2026-12-29T11:50', 'fait'], ['2026-12-28T19:00', '2026-12-28T19:00', 'nonfait']]);
+  const o = PS.options({}, 'U1'), items = PS.plan(PS.etatInitial(), [p], '2026-12-29T00:00', '2026-12-30T00:00', T, o); assert.deepEqual(items.map((y) => [y.place.slice(11), y.statut]), [['08:00', 'dpi'], ['12:00', 'dpi'], ['18:00', 'avenir']], 'midi déjà noté dans le DPI : plus attendu');
+  const c = { st: PS.etatInitial(), prescriptions: { R1: p }, agent: 'a', maintenant: new Date('2026-12-29T12:00').getTime(), o, obligatoires: {}, peut: () => true };
+  assert.throws(() => PS.controler('ADMINISTRATION', { patientId: 'P', prises: [{ id: 'A', rx: 'R1', saisie: 's', prevu: '2026-12-29T12:00', heure: '2026-12-29T12:00', etat: 'fait', quantite: '1' }] }, c), /déjà notée dans le DPI/);
+  const b = Object.assign({}, p, { rythme: { type: 'besoin', minimum: 6, maximum: 0 } }); assert.match(PS.blocage(PS.etatInitial(), b, [b], '2026-12-29T13:00'), /impossible/); assert.equal(PS.blocage(PS.etatInitial(), b, [b], '2026-12-29T18:00'), '');
+  assert.deepEqual(RD.faits({ faits: [{ prevu: '31/12 08:00', valide: '31/12 08:00' }] }, '2027-01-01T06:00')[0].prevu, '2026-12-31T08:00', 'année la plus proche de la sauvegarde');
+});
+
+test('Agent du DPI (0.190.0) : rattaché s’il n’y en a qu’un à ce nom', () => {
+  const l = [{ id: 'a', nom: 'Basile Castoret' }, { id: 'b', nom: 'Zoé Double' }, { id: 'c', nom: 'Double Zoé' }];
+  assert.deepEqual(['Mr CASTORET BASILE', 'Mme DOUBLE ZOE', 'CASTORET', 'Mr CASTORET B', ''].map((n) => (RD.agent(n, l) || {}).id), ['a', undefined, undefined, undefined, undefined]);
+});
+
+test('Patch de nicotine (0.190.0) : posé à toute heure, le suivant 24 h après la pose ; prescription IDE si la liste l’ouvre', () => {
+  const PS = require('../app/js/plan-soins.js'), r = rx('NICOTINE 7 MG/24 H (FICTIF) DISPOSITIF TRANSDERMIQUE', 'Voie transdermique : 1 patch sur 24h en continu, à partir du 11/12/2026 7h', { faits: [{ prevu: '28/12 07:00', valide: '28/12 15:00', qte: '1 patch', commentaire: '', par: '' }] }), x = RD.proposer(r, T);
+  assert.deepEqual([x.champs.rythme, x.champs.unite, P.manque(x.champs, {})], [{ type: 'patch', intervalle: 24 }, 'patch', '']); const p = Object.assign(future(r, x), { id: 'N', le: '2026-12-29T09:00:00.000Z', versions: [], etats: [] });
+  assert.deepEqual(P.ecartsDpi(p), []); assert.deepEqual(PS.horaires(p, [], '2026-12-29T00:00', '2026-12-31T00:00'), ['2026-12-29T15:00', '2026-12-30T15:00'], 'compté depuis la dernière pose du DPI');
+  assert.deepEqual(PS.horaires(p, [{ prevu: '', heure: '2026-12-29T11:00', etat: 'fait', signalements: [{ probleme: 'retire' }] }], '2026-12-29T00:00', '2026-12-31T00:00'), ['2026-12-30T11:00'], 'pose avancée, même retirée plus tôt');
+  const liste = [{ code: 'T1', dci: 'Nicotine', dosage: 'pastille 1,5 mg', unite: 'pastille', voies: ['BUC'], ide: true }, { code: 'T2', dci: 'Nicotine', dosage: 'dispositif transdermique 21 mg/24 h', unite: 'patch', voies: ['TD'], ide: true }];
+  assert.equal(RD.nicotine(r, x.champs, liste).code, 'T2'); assert.equal(RD.nicotine(r, x.champs, liste.map((e) => Object.assign({}, e, { ide: false }))), null);
+  assert.equal(RD.nicotine(rx('FICTIF 5 MG CPR', 'Voie orale : 1 cpr, matin, à partir du 01/12/2026'), { unite: 'cp', voie: 'PO' }, liste), null);
+});
+
+test('Deux dosages dans le DPI (0.190.0) : gardés dans le nom ; choisir l’un des deux n’est pas un écart', () => {
+  const r = rx('FICTIVOL 80.000 OU 100.000 UI SOL BUV AMP 2 ML', 'Voie orale : 1 ampoul, midi, 1j/28, à partir du 15/12/2026 midi'), x = RD.proposer(r, T);
+  assert.equal(x.champs.libelle, 'FICTIVOL 80 000 UI ou 100 000 UI'); const v = (n) => P.ecartsDpi(future(r, x, n ? { dosages: [{ v: n, u: 'UI' }] } : {})).length; assert.deepEqual([v(''), v('100000'), v('50000')], [0, 0, 1]);
 });

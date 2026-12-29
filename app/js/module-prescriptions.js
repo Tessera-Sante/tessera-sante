@@ -52,7 +52,7 @@
   /** Lignes reprises du DPI et pas encore signées : ce qui attend la signature du médecin avant toute prise. */
   var AVANT_SIGNATURE = [{ code: 'conforme', libelle: 'Administrable si la ligne est conforme au DPI et que le DPI donne l’heure ou le moment' }, { code: 'sansHeure', libelle: 'Administrable si la ligne est conforme au DPI, même quand le DPI ne donne ni heure ni moment' }, { code: 'aucune', libelle: 'Aucune prise avant la signature du médecin' }];
   var STATUTS = { cours: 'En cours', avenir: 'À venir', suspendue: 'Suspendue', terminee: 'Terminée', arretee: 'Arrêtée' };
-  var RYTHMES = [{ code: 'heures', libelle: 'À heures fixes, chaque jour' }, { code: 'toutes', libelle: 'Toutes les X heures' }, { code: 'jours', libelle: 'Tous les X jours' }, { code: 'une', libelle: 'Une seule fois' }, { code: 'besoin', libelle: 'Si besoin' }, { code: 'continu', libelle: 'En continu' }];
+  var RYTHMES = [{ code: 'heures', libelle: 'À heures fixes, chaque jour' }, { code: 'toutes', libelle: 'Toutes les X heures' }, { code: 'jours', libelle: 'Tous les X jours' }, { code: 'une', libelle: 'Une seule fois' }, { code: 'besoin', libelle: 'Si besoin' }, { code: 'patch', libelle: 'Patch gardé X heures, posé à toute heure' }, { code: 'continu', libelle: 'En continu' }];
   var MOMENTS = [{ libelle: 'Matin', heure: '08:00' }, { libelle: 'Midi', heure: '12:00' }, { libelle: 'Soir', heure: '18:00' }, { libelle: 'Coucher', heure: '22:00' }];
   var MODES_DEBIT = [{ code: 'debit', libelle: 'Débit (ml/h)' }, { code: '24h', libelle: 'Volume sur 24 h (ml)' }, { code: 'duree', libelle: 'Durée d’une poche (h)' }];
   var MOTIF_H = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -93,7 +93,9 @@
     var x = { type: RYTHMES.some(function (y) { return y.code === r.type; }) ? r.type : '' }, h = {};
     (Array.isArray(r.heures) ? r.heures : []).forEach(function (y) { if (MOTIF_H.test(String(y))) h[y] = 1; });
     if (x.type === 'heures' || x.type === 'jours') x.heures = Object.keys(h).sort().slice(0, 24);
-    if (x.type === 'toutes' || x.type === 'jours') x.intervalle = nombre(r.intervalle);
+    if (x.type === 'toutes' || x.type === 'jours' || x.type === 'patch') x.intervalle = nombre(r.intervalle);
+    // Prise à son heure, à donner seulement si la condition est remplie (« goûter, si anxiété », 0.190.0)
+    if ((x.type === 'heures' || x.type === 'jours') && texte(r.condition, 300)) x.condition = texte(r.condition, 300);
     if (x.type === 'besoin') { x.indication = texte(r.indication, 300); x.minimum = nombre(r.minimum) || 0; x.maximum = nombre(r.maximum) || 0; }
     return x;
   }
@@ -136,9 +138,10 @@
   var accorder = PO.accorder;
   function libRythme(r) {
     if (!r) return '';
-    if (r.type === 'heures') return 'chaque jour à ' + (r.heures || []).join(', ');
+    if (r.type === 'heures') return 'chaque jour à ' + (r.heures || []).join(', ') + PO.libCondition(r);
     if (r.type === 'toutes') return r.intervalle === 1 ? 'toutes les heures' : 'toutes les ' + fr(r.intervalle) + ' h';
-    if (r.type === 'jours') return (r.intervalle === 1 ? 'chaque jour' : 'tous les ' + fr(r.intervalle) + ' jours') + (r.heures && r.heures.length ? ' à ' + r.heures.join(', ') : '');
+    if (r.type === 'patch') return 'gardé ' + fr(r.intervalle) + ' h, posé à toute heure ; le suivant ' + fr(r.intervalle) + ' h après la pose';
+    if (r.type === 'jours') return (r.intervalle === 1 ? 'chaque jour' : 'tous les ' + fr(r.intervalle) + ' jours') + (r.heures && r.heures.length ? ' à ' + r.heures.join(', ') : '') + PO.libCondition(r);
     if (r.type === 'une') return 'une seule fois';
     if (r.type === 'besoin') return 'si besoin' + (r.indication ? ' : ' + r.indication : '') + (r.minimum ? ' ; au moins ' + fr(r.minimum) + ' h entre deux prises' : '') + (r.maximum ? ' ; ' + fr(r.maximum) + ' prises au plus sur 24 h' : '');
     if (r.type === 'continu') return 'en continu';
@@ -193,7 +196,7 @@
       st.prescriptions[d.id] = Object.assign(lire(d), { id: d.id, saisie: e.id, patientId: d.patientId, sejour: d.sejour, service: d.service || '', qui: texte(d.qui, 10), le: e.at, par: e.by, nom: texte(d.nom, 80), transmission: texte(d.transmission, 80), versions: [], etats: [], suspension: null, arret: null });
       if (d.origine === 'reprise') { st.prescriptions[d.id].source = PO.lireSource(d.source); st.prescriptions[d.id].signature = null; }
       // Soin ou surveillance du rôle propre repris du DPI (0.188.0) : le texte d'origine et le PDF restent accessibles
-      else if (d.origine === 'propre' && d.source) st.prescriptions[d.id].source = PO.lireSource(d.source);
+      else if ((d.origine === 'propre' || d.origine === 'liste') && d.source) st.prescriptions[d.id].source = PO.lireSource(d.source);
       return;
     }
     p = st.prescriptions[d.id];
@@ -313,6 +316,7 @@
     if (!r.type) throw new Error('Choisissez le rythme.');
     if (r.type === 'heures' && !r.heures.length) throw new Error('Indiquez au moins une heure.');
     if (r.type === 'toutes' && !(r.intervalle >= 1 && r.intervalle <= 72 && r.intervalle % 1 === 0)) throw new Error('Toutes les X heures : un nombre entier de 1 à 72.');
+    if (r.type === 'patch' && (x.categorie !== 'traitement' || !(r.intervalle >= 1 && r.intervalle <= 168 && r.intervalle % 1 === 0))) throw new Error(x.categorie !== 'traitement' ? '« Patch » est réservé aux traitements.' : 'Patch : un nombre entier d’heures, de 1 à 168.');
     if (r.type === 'jours' && !(r.intervalle >= 1 && r.intervalle <= 366 && r.intervalle % 1 === 0)) throw new Error('Tous les X jours : un nombre entier de 1 à 366.');
     if (r.type === 'besoin' && o.obligatoires.indication && !r.indication) throw new Error('Si besoin : précisez l’indication.');
     if (r.type === 'continu' && !x.perfusion && !(x.categorie === 'traitement' && x.voie === 'O2')) throw new Error('« En continu » est réservé aux perfusions et à l’oxygène.');

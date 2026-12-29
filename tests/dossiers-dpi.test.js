@@ -38,7 +38,7 @@ test('soins : en continu, prise unique, réalisations rattachées à leur date',
   const x = R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], E.contenuSoins(0)), { pages: 200 })).prescriptions;
   assert.deepEqual(x[0].faits.map((f) => [f.prevu, f.valide, f.qte, f.doute]), [['23/12/2026 08:00', '23/12/2026 08:10', '37,2 °C', false], ['24/12/2026 08:00', '', '', false]]);
   const sp = RD.proposer(x[2], Date.parse('2026-12-24T10:00')); assert.equal(sp.lu, null); assert.match(sp.points.join(), /En continu/, 'l’IDE choisit quand noter le soin');
-  assert.ok(!JSON.stringify(x.map((p) => p.faits)).includes('RAGONDEAU'), 'le nom de la personne qui a validé n’est pas gardé');
+  assert.match(x[0].faits[0].par, /RAGONDEAU/, 'nom de la colonne « Validé par », absent du bilan (essai suivant)');
   const ambigu = R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], [['voie', 'Soins'], { nom: ['SOIN FICTIF'], corps: ['1 soin, matin, à partir du 12/12/2026 matin'], cases: [[0, 69, '23/12/2026 08:00'], [1, 120, 'entre deux'], [2, 69, '24/12/2026 08:00']] }]), { pages: 200 }));
   assert.ok(ambigu.prescriptions[0].faits.every((f) => f.doute));
 });

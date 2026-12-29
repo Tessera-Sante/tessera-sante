@@ -105,10 +105,10 @@
     }); } };
   }
   /** `change` : appelé quand le rythme ou les heures changent. */
-  function champRythme(v, continu, change) {
+  function champRythme(v, continu, change, patch) {
     change = change || function () {};
     var r = Object.assign({ type: continu ? 'continu' : 'heures', heures: [] }, v), zone = h('div', { class: 'pile serre' }), lire = null;
-    var types = P.RYTHMES.filter(function (x) { return x.code !== 'continu' || continu; });
+    var types = P.RYTHMES.filter(function (x) { return (x.code !== 'continu' || continu) && (x.code !== 'patch' || patch); });
     var sel = h('select', { 'aria-label': 'Rythme', onchange: function () { r = Object.assign({}, r, lire(), { type: sel.value }); dessiner(); change(); } }, types.map(function (x) { return h('option', { value: x.code, text: x.libelle, selected: x.code === r.type }); }));
     function heures() {
       var l = {}, puces = h('div', { class: 'rx-heures' }); (r.heures || []).forEach(function (x) { l[x] = 1; });
@@ -127,9 +127,11 @@
     function dessiner() {
       U.vider(zone);
       var t = sel.value, H, n, a, b, c;
-      if (t === 'heures') { H = heures(); zone.append(H.el); lire = function () { return { type: t, heures: H.lire() }; }; }
+      function condition() { return champListe('Seulement si (facultatif) : la prise est proposée à son heure, sans être attendue', P.options(cfg()).indications, r.condition); }
+      if (t === 'heures') { H = heures(); a = condition(); zone.append(H.el, a.el); lire = function () { return { type: t, heures: H.lire(), condition: a.lire() }; }; }
       else if (t === 'toutes') { n = num('Nombre d’heures', r.intervalle); zone.append(h('div', { class: 'en-ligne' }, 'Toutes les', n, 'heures, à partir du début')); lire = function () { return { type: t, intervalle: n.value }; }; }
-      else if (t === 'jours') { n = num('Nombre de jours', r.intervalle); H = heures(); zone.append(h('div', { class: 'en-ligne' }, 'Tous les', n, 'jours, à'), H.el); lire = function () { return { type: t, intervalle: n.value, heures: H.lire() }; }; }
+      else if (t === 'patch') { n = num('Heures de port', r.intervalle || 24); zone.append(h('div', { class: 'en-ligne' }, 'Gardé', n, 'heures ; posé à toute heure, le suivant est attendu ce temps après la pose')); lire = function () { return { type: t, intervalle: n.value }; }; }
+      else if (t === 'jours') { n = num('Nombre de jours', r.intervalle); H = heures(); zone.append(h('div', { class: 'en-ligne' }, 'Tous les', n, 'jours, à'), H.el, (a = condition()).el); lire = function () { return { type: t, intervalle: n.value, heures: H.lire(), condition: a.lire() }; }; }
       else if (t === 'besoin') {
         a = champListe('Indication' + (P.options(cfg()).obligatoires.indication ? ' (obligatoire)' : ''), P.options(cfg()).indications, r.indication); b = num('Heures entre deux prises', r.minimum); c = num('Prises au plus sur 24 heures', r.maximum);
         zone.append(a.el, h('div', { class: 'en-ligne' }, 'Au moins', b, 'heures entre deux prises ;', c, 'prises au plus sur 24 h'));
@@ -156,7 +158,7 @@
     var parts = [], lecteurs = [], zone = h('div', { class: 'pile' });
     function ajouter(noeud, lire) { parts.push(noeud); if (lire) lecteurs.push(lire); }
     var majQuantites = function () {}, rythmeVu = null, zoneRythme = h('div');
-    function poserRythme(continu) { rythmeVu = champRythme(rythmeVu ? (continu || rythmeVu.lire().type !== 'continu' ? rythmeVu.lire() : null) : v.rythme || (cat === 'examen' ? { type: 'une' } : null), continu, majQuantites); majQuantites(); zoneRythme.replaceChildren(rythmeVu.el); }
+    function poserRythme(continu) { rythmeVu = champRythme(rythmeVu ? (continu || rythmeVu.lire().type !== 'continu' ? rythmeVu.lire() : null) : v.rythme || (cat === 'examen' ? { type: 'une' } : null), continu, majQuantites, cat === 'traitement'); majQuantites(); zoneRythme.replaceChildren(rythmeVu.el); }
     if (cat === 'traitement') {
       // Prescription ancienne ou liste en texte libre : le texte est réparti dans les champs, et reste affiché pour être vérifié
       var ecrit = v.dosage !== undefined ? v.dosage : (el && el.dosage) || '', prod = (v.dosages && v.dosages.length) || v.forme ? v : PO.deviner(ecrit);
