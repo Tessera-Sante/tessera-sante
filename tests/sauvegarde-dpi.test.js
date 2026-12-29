@@ -60,6 +60,7 @@ test('Lecture : rôle autorisé, mode secours activé dans le service, fonction 
   essai([], ['IDE'], {}, Object.assign({}, cfg, { secours: { sauvegarde: 'toujours' } }));
 });
 
+const K = require('../app/js/comparaison-documents.js');
 const L = require('../app/js/lecture-dpi.js'), DD = require('../app/js/demo-dpi.js'), JS = require('../app/js/donnees-js.js');
 const zip = require('../app/js/documents-export.js').zip;
 
@@ -133,6 +134,20 @@ test('Tableau des changements : entrées, sorties, retour, sauvegarde incomplèt
   // Une autre unité seule dans la sauvegarde suivante : personne n'est dit parti
   const autre = JSON.parse(JSON.stringify(j1)); autre[0].code = '999'; autre[0].patients = [];
   assert.deepEqual(L.tableau([{ unites: j1 }, { unites: autre }, { unites: j1 }], {}).lignes.map((x) => x.cellules.map((y) => y.etat).join()), Array(3).fill('present,inconnu,meme'));
+});
+
+test('Contenu des documents : identique, édition seule, texte, fichier remplacé, prescriptions laissées de côté', async () => {
+  const t = Date.UTC(2026, 11, 24, 5), src = (l) => ({ noms: l.map((x) => x.nom), lire: async (n) => { lus.push(n); return l.find((x) => x.nom === n).contenu; } }), connus = new Map(); let lus = [];
+  const lire = async (textes, f) => { const s = src(DD.fichiers({ t, patients: DD.patients(t).map((p) => Object.assign({}, p, { textes: textes[p.id] })) }).map(f || ((x) => x))); return K.relever(s, await L.lire(s), connus); };
+  const al = 'allergies_et_antecedents.pdf', j1 = await lire({ P01: { [al]: ['Imprimé le 23/12/2026 à 06:00', 'Pollen'] }, P02: { [al]: ['Arachide'] } });
+  assert.ok(!lus.some((n) => /prescriptionsRealisation/.test(n)), 'prescriptions jamais lues ici');
+  const j2 = await lire({ P01: { [al]: ['Imprimé le 24/12/2026 à 06:00', 'Pollen'], 'prescriptionsRealisation.pdf': ['autre'] }, P02: { [al]: ['Arachide', 'Penicilline'] }, P05: { 'Courrier_entree.pdf': ['autre'] }, K: { [al]: ['x'] } }, (x) => (/900121.*allergies/.test(x.nom) ? Object.assign({}, x, { contenu: new Uint8Array([1, 2]) }) : x));
+  const r = L.tableau([{ unites: j1 }, { unites: j1 }, { unites: j2 }], {}, K.comparer), c = (ipp, n) => r.lignes.find((x) => x.patient.ipp === ipp).cellules[n];
+  assert.equal(c('900102', 1).etat, 'meme'); assert.equal(c('900101', 2).etat, 'meme', 'date d’impression et prescriptions refaites : pas un changement');
+  const b = c('900102', 2); assert.equal(b.depuis, 1); assert.deepEqual(b.c.contenus.map((x) => [x.libelle, x.etat, x.plus.map((u) => u.t), x.moins.length]), [['Allergies et antécédents', 'contenu', ['Penicilline'], 0]]);
+  assert.deepEqual(c('900105', 2).c.contenus.map((x) => x.etat), ['remplace']); assert.deepEqual(c('900121', 2).c.contenus.map((x) => x.etat), ['illisible']);
+  // Sans relevé du contenu : rien n'est dit changé
+  assert.equal(L.tableau([{ unites: j1 }, { unites: j2 }], {}).lignes.some((x) => x.change), false);
 });
 
 test('Choix de la sauvegarde : pendant l’incident, rôle autorisé, le dernier l’emporte, import signalé', () => {

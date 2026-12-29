@@ -83,7 +83,12 @@ with parcours() as (a, ctx, nav):
     # Tableau des changements sur 7 jours (0.181.0) : une colonne par sauvegarde, une ligne par patient, choix depuis une colonne
     sdp.get_by_role('button', name='Tableau des changements…').click(); tb = dp.locator('[data-dpi-tableau]'); tb.wait_for(timeout=30000); tt = tb.inner_text()
     verifier(tb.locator('thead th').count() == 5 and all(x in tt for x in ('NOVEMBER', 'N’y est plus', 'Entrée', 'Identité modifiée', 'Lit HD15-P puis HD14-F', 'Documents : 2 puis 3')) and 'ALPHA' not in tt, 'tableau des changements : entrées, sorties, identité, lit, documents, patients sans changement masqués')
-    verifier(dp.locator('[data-dpi-tableau-alertes]').count() == 1 and 'n’est pas comparé' in dp.inner_text(), 'tableau des changements : changements importants en tête, limite rappelée'); capture(a, 'sauvegarde-dpi-tableau')
+    verifier(dp.locator('[data-dpi-tableau-alertes]').count() == 1 and 'est comparé, sauf celui des prescriptions' in dp.inner_text(), 'tableau des changements : changements importants en tête, limite rappelée'); capture(a, 'sauvegarde-dpi-tableau')
+    # Contenu des documents (0.186.0) : allergie ajoutée, courrier remplacé, lignes avant et après
+    verifier('Contenu modifié : Allergies et antécédents' in tt and 'Courrier d’entrée (fictif) (fichier remplacé)' in tt, 'tableau des changements : documents au contenu modifié signalés')
+    tb.get_by_role('button', name=re.compile('^Voir les lignes modifiées, BRAVO')).last.click(); lg = dp.last.locator('[data-dpi-lignes]'); lg.wait_for(timeout=15000)
+    verifier('Penicilline : allergie severe' in lg.inner_text() and 'Arachide' not in lg.inner_text() and 'sans dire laquelle est juste' in lg.inner_text(), 'documents modifiés : seules les lignes changées, avant et après'); capture(a, 'sauvegarde-dpi-lignes')
+    dp.last.get_by_role('button', name='Fermer').last.click(); time.sleep(0.4)
     dp.get_by_label('Montrer aussi les patients sans changement').check(); verifier('ALPHA' in tb.inner_text() and 'Inchangé' in tb.inner_text(), 'tableau des changements : tous les patients à la demande')
     tb.get_by_role('button', name=re.compile('^Lire la sauvegarde du')).last.click(); time.sleep(0.5); verifier(dp.last.locator('[data-dpi-choix]').input_value() != '', 'tableau des changements : la colonne désignée est proposée au choix')
     dp.last.get_by_role('button', name='Annuler').click(); time.sleep(0.4); dp.get_by_role('button', name='Fermer').last.click(); time.sleep(0.4)

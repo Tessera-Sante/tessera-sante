@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.186.0', date: '2026-12-29', lignes: [
+      { module: 'secours', onglet: 'sauvegarde', fonction: 'copie-sauvegarde-dpi', texte: '« Tableau des changements » : les documents dont le contenu a changé (allergies, diagnostics, observations…) sont signalés, avec les lignes d’avant et d’après côte à côte.' }
+    ] },
     { version: '0.185.0', date: '2026-12-29', lignes: [
       { roles: ['ADMIN'], texte: 'Analyse de la sauvegarde du DPI : l’essai de lecture des prescriptions suit mieux les vrais documents (prescriptions coupées par une page, allergies en tête de page, fin du document).' }
     ] },

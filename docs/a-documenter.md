@@ -146,3 +146,14 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **À confirmer** par un nouvel essai : la cause est déduite du bilan, les documents réels n'ont pas été vus.
 - **Fichiers** : `app/js/analyse-dpi/prescriptions-lecture.js`, `prescriptions.js`, `exemples.js`. Tests : `tests/prescriptions-dpi.test.js`.
 - À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`.
+
+## 0.186.0 — sauvegarde du DPI : comparer le contenu des documents (29 décembre 2026)
+
+- **Demande du porteur** (29 décembre 2026) : comparer aussi le contenu des documents, après un essai sur deux sauvegardes réelles.
+- **Ce que l'essai a montré** : un document sans changement est recopié à l'identique ; les documents du patient ne changent jamais ; une seule sorte ne change que par sa date ; les prescriptions et la feuille d'administration sont refaites à chaque sauvegarde et ne se comparent pas ligne à ligne ; tous les PDF ont pu être réunis pour l'impression, fenêtre ouverte d'elle-même, papier conforme.
+- **Écran** : *Secours du DPI → Sauvegarde du DPI → Tableau des changements…* : « Contenu modifié » avec les noms des documents, puis « Voir les lignes… » : avant et après côte à côte, et ouverture des deux documents. Imprimé : noms des documents seulement.
+- **Règles** : empreinte d'abord, texte ensuite ; lignes d'édition ignorées (date d'impression, page, période glissante) ; document du patient remplacé : signalé en rouge, sans lecture du texte ; document illisible et modifié : signalé ; Tessera montre les lignes sans dire laquelle est juste. Prescriptions et feuille d'administration non comparées, c'est écrit sous le tableau (étape 3 de la reprise, prescription par prescription).
+- **Journal** : « Voir les lignes » et chaque document ouvert sont inscrits avec le numéro de séjour (`SECOURS_SAUVEGARDE`, forme `lu`).
+- **Fichiers** : `app/js/comparaison-documents.js` (nouveau, calcul partagé avec la page d'analyse), `lecture-dpi.js` (`changements`, `tableau`), `ui-tableau-dpi.js`, `ui-sauvegarde-dpi.js` (`ouvrirPiece`), jeu de démonstration. Tests : `tests/sauvegarde-dpi.test.js`, parcours partie 9.
+- **Limites** : texte déplacé d'une ligne à l'autre montré comme retiré puis ajouté ; « Comparer deux sauvegardes » ne compare toujours pas le contenu.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/13`, `kit/17`.

@@ -7,9 +7,9 @@
  * forme de ligne que si elle se trouve chez trois patients au moins.
  */
 (function (root, fabrique) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./pdf-lecture.js'), require('./masque.js'), require('./prescriptions-lecture.js'), require('./prescriptions.js'), require('../pdf-assemblage.js'));
-  else { var A = root.SIC.analyseDpi; A.comparaison = fabrique(A.pdf, A.masque, root.SIC.prescriptionsDpi, A.prescriptions, root.SIC.pdfAssemblage); }
-})(typeof self !== 'undefined' ? self : this, function (P, M, R, B, I) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./pdf-lecture.js'), require('./masque.js'), require('./prescriptions-lecture.js'), require('./prescriptions.js'), require('../pdf-assemblage.js'), require('../comparaison-documents.js'));
+  else { var A = root.SIC.analyseDpi; A.comparaison = fabrique(A.pdf, A.masque, root.SIC.prescriptionsDpi, A.prescriptions, root.SIC.pdfAssemblage, root.SIC.comparaisonDocuments); }
+})(typeof self !== 'undefined' ? self : this, function (P, M, R, B, I, K) {
   'use strict';
   var COMMUN = 3, PAGES = 200, TAILLE_MAX = 60 * 1024 * 1024, FORMES = 15, EXEMPLES = 40;
   var ETATS = {
@@ -20,8 +20,7 @@
   var VERDICTS = { juste: 'comparaison juste', manque: 'un changement manque', trop: 'des changements montrés n’en sont pas', autre: 'autre erreur' };
 
   function norme(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
-  function gabarit(t) { return norme(t).replace(/\d+/g, '9'); }
-  function edition(t) { return /imprim|edit(?:e|ion)|genere|extrait|\bpages? *\d|^\s*\d+ *\/ *\d+\s*$/.test(norme(t)); }
+  var gabarit = K.gabarit, ecarts = K.ecarts;   // calcul commun avec Secours du DPI
   function pluriel(n, s, p) { return n + ' ' + (n > 1 ? p || s + 's' : s); }
 
   /** Place d'un fichier dans la sauvegarde : { ipp, nom, sejour, sorte, fichier }, ou null s'il n'est pas dans le dossier d'un patient. */
@@ -66,18 +65,6 @@
   /** Le document peut-il être réuni aux autres pour l'impression ? */
   async function essayer(d, octets) { try { var r = await I.assembler([{ octets: octets, mention: 'Essai' }]); d.impression = r.refus.length ? r.refus[0].raison : r.pages === d.pages || d.erreur ? 'oui' : 'nombre de pages différent'; } catch (e) { d.impression = 'erreur imprévue'; } }
 
-  /** Écarts entre deux listes de textes : { etat, moins, plus, paires: [[avant, après]] }, sans les textes communs. */
-  function ecarts(a, b) {
-    function compter(l) { var m = new Map(); l.forEach(function (u) { m.set(u.t, (m.get(u.t) || 0) + 1); }); return m; }
-    function reste(l, m) { return l.filter(function (u) { var n = m.get(u.t) || 0; if (n) m.set(u.t, n - 1); return !n; }); }
-    var moins = reste(a, compter(b)), plus = reste(b, compter(a)), paires = [], libres = new Map();
-    if (!moins.length && !plus.length) return { etat: a.every(function (u, i) { return u.t === b[i].t; }) ? 'texte' : 'ordre', moins: [], plus: [], paires: [] };
-    plus.forEach(function (u) { var g = gabarit(u.t); if (!libres.has(g)) libres.set(g, []); libres.get(g).push(u); });
-    var pris = new Set(); moins = moins.filter(function (u) { var l = libres.get(gabarit(u.t)), v = l && l.shift(); if (!v) return true; paires.push([u, v]); pris.add(v); return false; });
-    plus = plus.filter(function (u) { return !pris.has(u); });
-    var fond = moins.concat(plus).filter(function (u) { return !edition(u.t); }).length;
-    return { etat: fond ? 'contenu' : paires.every(function (p) { return edition(p[1].t); }) ? 'edition' : 'nombres', moins: moins, plus: plus, paires: paires };
-  }
   function lignes(l) { return new Set(l.map(function (u) { return u.page + '/' + u.y; })).size; }
 
   /** Rapproche deux relevés. Les patients absents de l'un des deux ne sont que comptés. */
