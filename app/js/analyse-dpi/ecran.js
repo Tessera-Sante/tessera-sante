@@ -57,6 +57,13 @@
     A.ecranPrescriptions.montrer(h, suite, l, enregistrer, function () { suite.replaceChildren(); });
   }
 
+  // ---- Essai de la lecture des allergies, antécédents, soins et examens (0.189.0)
+  async function dossiers(fichiers) {
+    var l = await lireAvec('Lecture en cours', function (o) { return A.dossiers.lireTout(fichiers, o); }); if (!l) return;
+    if (!l.length) { probleme(arret ? 'Lecture arrêtée.' : 'Aucun document à lire (« allergies_et_antecedents.pdf », « prescriptionsRealisation.pdf »). Choisissez le dossier qui contient les dossiers des patients.'); return; }
+    A.ecranDossiers.montrer(h, suite, l, enregistrer, function () { suite.replaceChildren(); });
+  }
+
   // ---- Essai de la comparaison entre deux sauvegardes (0.182.0)
   async function lireAvec(titre, faire) {
     if (occupe) return null; occupe = true; arret = false; var r = null;
@@ -101,6 +108,8 @@
     h('section', { class: 'panneau pile' }, h('h2', { text: '1. Choisir la sauvegarde' }),
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () { choisir(lancer); } }, 'Choisir le dossier'), h('button', { class: 'btn', type: 'button', onclick: function () { lancer(A.exemples.fichiersParPatient()); } }, 'Essayer avec une sauvegarde fictive'), h('button', { class: 'btn', type: 'button', onclick: function () { lancer(A.exemples.fichiers()); } }, 'Essayer avec des fichiers fictifs en vrac')),
       h('h3', { text: 'Essayer la lecture des prescriptions' }), h('p', { text: 'Lit seulement le document des prescriptions de chaque patient et montre, à côté du texte du DPI, ce que Tessera en comprend. Vous contrôlez, puis vous enregistrez un bilan sans donnée de patient.' }),
-      h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { choisir(prescriptions); } }, 'Lire les prescriptions d’un dossier'), h('button', { class: 'btn', type: 'button', onclick: function () { prescriptions(A.exemples.fichiersPrescriptions()); } }, 'Essayer avec des prescriptions fictives')), comparaison, entree),
+      h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { choisir(prescriptions); } }, 'Lire les prescriptions d’un dossier'), h('button', { class: 'btn', type: 'button', onclick: function () { prescriptions(A.exemples.fichiersPrescriptions()); } }, 'Essayer avec des prescriptions fictives')),
+      h('h3', { text: 'Essayer la lecture des allergies, antécédents, soins et examens' }), h('p', { text: 'Un seul passage pour le reste du dossier : les allergies, les antécédents, les soins, les surveillances et les examens de chaque patient. Vous contrôlez, puis vous enregistrez un bilan sans donnée de patient.' }),
+      h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { choisir(dossiers); } }, 'Lire les allergies et les soins d’un dossier'), h('button', { class: 'btn', type: 'button', onclick: function () { dossiers(A.exemples.fichiersDossiers()); } }, 'Essayer avec des dossiers fictifs')), comparaison, entree),
     suite, h('p', { class: 'muted', text: 'Tessera Santé ' + self.SIC.VERSION + '. Dossiers par patient : tout est lu, sauf les dossiers « documents » (lus seulement par la comparaison). Autre rangement : au plus 200 documents lus par sorte.' }));
 })();

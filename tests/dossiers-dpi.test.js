@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: EUPL-1.2
+// Allergies, antécédents, soins et examens de la sauvegarde du DPI (0.189.0) : mots du DPI recopiés, rien d'omis, rien dans le bilan.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const N = require('../app/js/analyse-dpi/antecedents-lecture.js');
+const R = require('../app/js/analyse-dpi/prescriptions-lecture.js');
+const P = require('../app/js/analyse-dpi/pdf-lecture.js');
+const E = require('../app/js/analyse-dpi/exemples.js');
+const D = require('../app/js/analyse-dpi/dossiers.js');
+const RD = require('../app/js/reprise-dpi.js');
+const lire = async (contenu) => N.lireAllergies(await P.lire(await E.allergiesPdf(E.PAR_PATIENT[0], contenu), { pages: 200 }));
+
+test('allergies et antécédents : famille, statut, certitude, commentaire et titre sur deux lignes', async () => {
+  const d = await lire(E.contenuAllergies(0)), a = d.allergies.elements, b = d.antecedents.elements;
+  assert.deepEqual(a.map((x) => [x.titre, x.statut, x.certitude, x.commentaire, x.raisons.join()]), [['ARACHIDE (FICTIF)', 'Actif', 'Non Confirmé', 'Urticaire du visage en 2019 (fictif).', 'famille'], ['PENICILLINE (FICTIVE)', 'Actif', 'Confirmé', '', 'famille']]);
+  assert.deepEqual(b.map((x) => [x.famille, x.titre, x.statut, x.page, x.raisons.length]), [['MEDICAL', 'Hypothyroïdie substituée depuis 2015, suivie par le médecin traitant (fictif)', 'Actif', 1, 0], ['MEDICAL', 'Asthme (fictif)', 'Inactif', 1, 0], ['CHIRURGICAL', 'Appendicectomie 1998 (fictif)', 'Actif', 2, 0]]);
+  assert.deepEqual(d.horsTexte, []);
+});
+
+test('une absence n’est jamais dite « aucune allergie » sans les mots du DPI', async () => {
+  const x = (d) => ({ docs: { allergies: { doc: d } } });
+  const non = await lire(E.contenuAllergies(1)), aucune = await lire(E.contenuAllergies(2)), vide = await lire(E.contenuAllergies(3));
+  assert.deepEqual([non.allergies.sens, non.antecedents.sens, aucune.allergies.sens, vide.allergies.sens], ['nonRenseigne', 'nonRenseigne', 'aucun', '']);
+  assert.match(D.etat(x(vide), 'allergies'), /cela ne veut pas dire/); assert.match(D.etat({ docs: {} }, 'allergies'), /cela ne veut pas dire/); assert.match(D.etat(x(aucune), 'allergies'), /Le DPI écrit : « Aucune allergie déclarée/);
+  const deux = await lire([['Allergies'], { dit: 'Allergies non renseignées' }, { titre: ['LATEX (FICTIF)'], droite: ['Actif', 'Confirmé'] }]); assert.equal(deux.allergies.sens, 'contradiction'); assert.match(D.etat(x(deux), 'allergies'), /mais des éléments sont lus/);
+});
+
+test('ce qui n’est pas reconnu est signalé ou gardé à part, jamais perdu', async () => {
+  const d = await lire([{ dit: 'Texte avant toute partie' }, ['Allergies'], { titre: ['LATEX (FICTIF)'], droite: ['Statut nouveau'] }, { dit: 'phrase inattendue en minuscules' }]);
+  assert.deepEqual(d.horsTexte, ['Texte avant toute partie']); const e = d.allergies.elements[0];
+  assert.deepEqual([e.autres, e.commentaire, e.raisons.sort()], [['Statut nouveau'], 'phrase inattendue en minuscules', ['ligne', 'statut']]);
+});
+
+test('soins : en continu, prise unique, réalisations rattachées à leur date', async () => {
+  const c = R.lirePosologie('1 soin en continu, à partir du 22/12/2026 9h'); assert.deepEqual([c.rythme, c.raisons], ['continu', ['continu']]);
+  assert.deepEqual(R.lirePosologie('1 cpr en continu, à partir du 22/12/2026 9h').raisons.includes('unite'), true, 'jamais pour un traitement');
+  const u = R.lirePosologie('1 soin sur 30mn, à 8h30, prise unique, le 22/12/2026 8h30'); assert.deepEqual([u.unique, u.prises[0].quand[0].h, u.fin.date], [true, '08:30', '22/12/2026']);
+  const x = R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], E.contenuSoins(0)), { pages: 200 })).prescriptions;
+  assert.deepEqual(x[0].faits.map((f) => [f.prevu, f.valide, f.qte, f.doute]), [['23/12/2026 08:00', '23/12/2026 08:10', '37,2 °C', false], ['24/12/2026 08:00', '', '', false]]);
+  const sp = RD.proposer(x[2], Date.parse('2026-12-24T10:00')); assert.equal(sp.lu, null); assert.match(sp.points.join(), /En continu/, 'l’IDE choisit quand noter le soin');
+  assert.ok(!JSON.stringify(x.map((p) => p.faits)).includes('RAGONDEAU'), 'le nom de la personne qui a validé n’est pas gardé');
+  const ambigu = R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], [['voie', 'Soins'], { nom: ['SOIN FICTIF'], corps: ['1 soin, matin, à partir du 12/12/2026 matin'], cases: [[0, 69, '23/12/2026 08:00'], [1, 120, 'entre deux'], [2, 69, '24/12/2026 08:00']] }]), { pages: 200 }));
+  assert.ok(ambigu.prescriptions[0].faits.every((f) => f.doute));
+});
+
+test('bilan : aucun patient, élément, date ni valeur, même pour un antécédent fréquent', async () => {
+  const l = await D.lireTout(E.fichiersDossiers()); assert.equal(l.length, 5); assert.equal(N.retrouve('ARACHIDE (FICTIF)', l[0].rappel), true); assert.equal(N.retrouve('PENICILLINE (FICTIVE)', l[0].rappel), false);
+  const v = new Map([[l[0].docs.allergies.doc.allergies.elements[0], 'juste']]), t = D.bilan(l, v, '0'), bas = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  assert.match(t, /allergie, lecture juste : 1/); assert.match(t, /actif \+ non confirmé/);
+  ['arachide', 'penicilline', 'asthme', 'migraine', 'hypothyroidie', 'fracture', 'urticaire', 'confiance :', 'fictif'].concat(E.NOMS_PAR_PATIENT, E.PAR_PATIENT.map((p) => p.ipp)).forEach((n) => assert.ok(!bas.includes(n), n));
+  assert.doesNotMatch(t, /\d{2}\/\d{2}/); assert.doesNotMatch(t, /37/);
+  // Un même antécédent chez tous les patients reste masqué
+  const commun = await Promise.all(E.PAR_PATIENT.slice(0, 5).map(async (p) => ({ patient: p.nom, rappel: null, docs: { allergies: { doc: await lire([['Allergies'], ['Antécédents'], { titre: ['tabagisme sevré'], droite: ['Actif', 'Confirmé'], texte: ['tabagisme sevré'] }]) } } })));
+  assert.doesNotMatch(D.bilan(commun, null, '0'), /tabagisme|sevr/);
+});

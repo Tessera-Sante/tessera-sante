@@ -4,6 +4,16 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 27 décembre 2026 (version 0.176.1) : le contenu des versions 0.166.0 à 0.176.1 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.189.0 — allergies, antécédents, soins et examens de la sauvegarde du DPI : lecture et essai (29 décembre 2026)
+
+- Demande du porteur (29 décembre 2026) : « il faut pousser la compréhension des éléments autres que les prescriptions, comme les soins, antécédents, allergies, examens ». Décision du même jour : un soin que la liste du service ouvre à l'IDE relève du rôle propre, sans signature du médecin, même s'il diffère du DPI (écart affiché) ; c'est déjà le fonctionnement de la 0.188.0.
+- **Lecture** (`app/js/analyse-dpi/antecedents-lecture.js`) : « Allergies et Antécédents » → famille, élément, statut (actif), certitude (confirmé ou non), commentaire, page ; « Antécédents obstétricaux » recopié ligne à ligne ; rappel écrit en tête des prescriptions, qui sert à contrôler les noms. Mots du DPI recopiés ; lignes sans place montrées ; jamais « aucune allergie » sans les mots du DPI ; aucune alerte ni rapprochement avec un médicament.
+- **Soins** (`prescriptions-lecture.js`) : « en continu » et « prise unique » compris pour les soins et les surveillances seulement ; colonnes de réalisation lues (date prévue, validation, quantité, commentaire ; nom de la personne non gardé), avec un doute signalé quand une case tombe entre deux dates.
+- **Essai masqué unique** : page `analyse-dpi.html`, « Lire les allergies et les soins d'un dossier » (`dossiers.js`, `ecran-dossiers.js`), bilan `essai-lecture-dossiers.txt` : nombres, emplacements, formes de phrases ; aucun élément d'allergie ou d'antécédent n'y est écrit, même fréquent.
+- **Rien n'entre encore dans Tessera** : la mise en page n'est connue que par le relevé masqué du 29 décembre 2026. À décider après le bilan : où afficher allergies et antécédents (fiche du patient, plan de soins), avec le document d'origine et la date de la sauvegarde ; avis du délégué à la protection des données et de la direction des soins.
+- Tests : `tests/dossiers-dpi.test.js`, parcours des écrans partie 11.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/fiche-technique.md`, `docs/architecture.md` § 8.
+
 ## 0.176.2 — fichiers `.cmd` téléchargés depuis GitHub (28 décembre 2026)
 
 - **Défaut** : `installer-tessera.cmd` téléchargé depuis la page GitHub du dépôt (« Download raw file ») était inutilisable : commandes coupées au milieu des mots, rien d'installé. Cause : l'attribut `text eol=crlf` rangeait les fichiers `.cmd` en LF dans le dépôt ; le site publié et l'archive les donnaient en CRLF, pas le fichier brut. Les quatre fichiers `.cmd` étaient concernés.

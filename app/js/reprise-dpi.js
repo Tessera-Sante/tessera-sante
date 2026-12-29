@@ -99,7 +99,7 @@
     } else if (pos.rythme === 'heures' || pos.rythme === 'moments') {
       pos.prises.forEach(function (p) { p.quand.forEach(function (q) { r.prises.push(q.h ? { h: q.h, q: nb(p.q) } : { mot: q.m, q: nb(p.q) }); }); });
       if (r.prises.some(function (x) { return x.mot === 'nuit'; })) r.manque.push('« Nuit » : choisissez l’heure.');
-    } else { r.manque.push('Rythme non compris.'); return r; }
+    } else { r.manque.push(pos.rythme === 'continu' ? '« En continu » : choisissez quand noter ce soin.' : 'Rythme non compris.'); return r; }
     var hs = {}, proposees = soin && r.sansHoraire ? PAR_JOUR[pos.parJour] || [] : []; r.prises.forEach(function (x, i) { var h = x.h || HEURES[x.mot] || proposees[i]; if (h) { if (hs[h] !== undefined) r.manque.push('Deux prises tombent à ' + h + ' : séparez-les.'); hs[h] = x.q; } });
     r.rythme = Object.assign({ type: pas && +pas[1] > 1 ? 'jours' : 'heures', heures: Object.keys(hs).sort() }, pas && +pas[1] > 1 ? { intervalle: +pas[1] } : {});
     var l = r.rythme.heures; if (l.length > 1 && l.some(function (h) { return hs[h] !== hs[l[0]]; })) r.quantites = hs;
