@@ -95,20 +95,24 @@
    * disparus }], communs (documents des patients présents dans les deux, dans l'ancienne) }. Un écart peut être normal (sortie, entrée, changement de lit) : rien n'est conclu ici.
    */
   var IDENTITE = [['nom', 'nom'], ['prenom', 'prénom'], ['nomNaissance', 'nom de naissance'], ['naissance', 'date de naissance'], ['sexe', 'sexe'], ['ipp', 'IPP']];
+  function ranger(l) { var m = new Map(); l.forEach(function (u) { u.patients.forEach(function (p) { m.set(p.iep || 'ipp ' + p.ipp, p); }); }); return m; }
+  function nomSexe(v) { return v === '1' ? 'masculin' : v === '2' ? 'féminin' : v; }
+  /** Ce qui change d'une sauvegarde à l'autre pour un même séjour : { champs, lit: { avant, apres } | null, documents: { avant, apres, disparus, ajoutes } | null, communs }. */
+  function changements(p, q) {
+    function presents(x) { return x.documents.filter(function (d) { return d.fichier; }); }
+    function absents(l, autre) { var la = {}; autre.forEach(function (d) { la[chemin(d.url).toLowerCase()] = 1; }); return l.filter(function (d) { return !la[chemin(d.url).toLowerCase()]; }).map(function (d) { return d.libelle || d.type || 'Document'; }); }
+    var da = presents(p), db = presents(q), disparus = absents(da, db), ajoutes = absents(db, da);
+    return { champs: IDENTITE.filter(function (c) { return p[c[0]] !== q[c[0]]; }).map(function (c) { var x = c[0] === 'sexe'; return { libelle: c[1], avant: x ? nomSexe(p.sexe) : p[c[0]], apres: x ? nomSexe(q.sexe) : q[c[0]] }; }),
+      lit: p.lit !== q.lit ? { avant: p.lit, apres: q.lit } : null, documents: disparus.length || ajoutes.length || da.length !== db.length ? { avant: da.length, apres: db.length, disparus: disparus, ajoutes: ajoutes } : null, communs: da.length };
+  }
   function ecarts(avant, apres) {
-    function ranger(l) { var m = new Map(); l.forEach(function (u) { u.patients.forEach(function (p) { m.set(p.iep || 'ipp ' + p.ipp, p); }); }); return m; }
-    function presents(p) { return p.documents.filter(function (d) { return d.fichier; }); }
-    function sexe(v) { return v === '1' ? 'masculin' : v === '2' ? 'féminin' : v; }
     var a = ranger(avant), b = ranger(apres), r = { avant: a.size, apres: b.size, partis: [], arrives: [], identites: [], lits: [], documents: [], communs: 0 };
     a.forEach(function (p, k) {
       var q = b.get(k); if (!q) { r.partis.push(p); return; }
-      var champs = IDENTITE.filter(function (c) { return p[c[0]] !== q[c[0]]; }).map(function (c) { var s = c[0] === 'sexe'; return { libelle: c[1], avant: s ? sexe(p.sexe) : p[c[0]], apres: s ? sexe(q.sexe) : q[c[0]] }; });
-      if (champs.length) r.identites.push({ patient: q, champs: champs });
-      if (p.lit !== q.lit) r.lits.push({ patient: q, avant: p.lit, apres: q.lit });
-      var da = presents(p), db = presents(q), la = {}; db.forEach(function (d) { la[chemin(d.url).toLowerCase()] = 1; });
-      var disparus = da.filter(function (d) { return !la[chemin(d.url).toLowerCase()]; }).map(function (d) { return d.libelle || d.type || 'Document'; });
-      r.communs += da.length;
-      if (disparus.length || da.length !== db.length) r.documents.push({ patient: q, avant: da.length, apres: db.length, disparus: disparus });
+      var c = changements(p, q); r.communs += c.communs;
+      if (c.champs.length) r.identites.push({ patient: q, champs: c.champs });
+      if (c.lit) r.lits.push({ patient: q, avant: c.lit.avant, apres: c.lit.apres });
+      if (c.documents) r.documents.push({ patient: q, avant: c.documents.avant, apres: c.documents.apres, disparus: c.documents.disparus });
     });
     b.forEach(function (q, k) { if (!a.has(k)) r.arrives.push(q); });
     return r;
@@ -131,5 +135,50 @@
     return r;
   }
 
-  return { ecarts: ecarts, alertes: alertes, LISTE: LISTE, FICHE: FICHE, COLONNES: COLONNES, depuisArchive: depuisArchive, depuisDossier: depuisDossier, depuisFichiers: depuisFichiers, lire: lire, texte: texte };
+  /**
+   * Tableau des changements sur plusieurs sauvegardes (0.181.0), de la plus ancienne à la plus récente. `liste` : [{ unites }] lues par
+   * `lire` ; `seuils` : ceux d'`alertes`. Rend { colonnes: [{ patients, entrees, sorties, modifies, incomplete, alertes }], lignes: [{ patient,
+   * cellules: [{ etat, c }], change }] }. États : `present` (rien à comparer avant), `meme`, `change` (c : changements), `entree`, `retour`,
+   * `sortie` (n'y est plus), `absent`, `inconnu` (unité non lue ou sauvegarde incomplète). Une sauvegarde incomplète n'est jamais comparée : la
+   * suivante l'est à la dernière complète. Un patient n'est dit parti que si son unité est bien dans la sauvegarde.
+   */
+  function tableau(liste, seuils) {
+    var cols = liste.map(function (x) {
+      var inc = !x.unites.length || x.unites.some(function (u) { return u.sansDossier.length; }), codes = {}, m = new Map();
+      if (!inc) x.unites.forEach(function (u) { codes[u.code] = 1; ranger([u]).forEach(function (p, k) { m.set(k, { p: p, unite: u.code }); }); });
+      return { m: m, codes: codes, unites: x.unites, sortie: { patients: inc ? x.unites.reduce(function (n, u) { return n + u.patients.length; }, 0) : m.size, entrees: 0, sorties: 0, modifies: 0, incomplete: inc, alertes: [] } };
+    });
+    var cles = new Map(), dernieres = {};
+    cols.forEach(function (c) {
+      c.m.forEach(function (x, k) { cles.set(k, x); });
+      if (c.sortie.incomplete) return;
+      var k = Object.keys(c.codes).sort().join(' ');
+      if (dernieres[k]) c.sortie.alertes = alertes(ecarts(dernieres[k].unites, c.unites), seuils || {});
+      dernieres[k] = c;
+    });
+    var lignes = Array.from(cles.entries()).map(function (e) {
+      var avant = null, parti = false, change = false, vue = {};   // vue : unités déjà lues avant cette sauvegarde
+      var cel = cols.map(function (c) {
+        if (c.sortie.incomplete) return { etat: 'inconnu' };
+        var x = c.m.get(e[0]), r;
+        if (x) {
+          if (avant && !parti) { var d = changements(avant.p, x.p); r = d.champs.length || d.lit || d.documents ? { etat: 'change', c: d } : { etat: 'meme' }; if (r.c) c.sortie.modifies++; }
+          else if (parti) { r = { etat: 'retour' }; c.sortie.entrees++; }
+          else if (vue[x.unite]) { r = { etat: 'entree' }; c.sortie.entrees++; }
+          else r = { etat: 'present' };
+          avant = x; parti = false;
+        } else if (!c.codes[(avant || e[1]).unite]) r = { etat: 'inconnu' };
+        else if (avant && !parti) { r = { etat: 'sortie' }; parti = true; c.sortie.sorties++; }
+        else r = { etat: 'absent' };
+        Object.keys(c.codes).forEach(function (u) { vue[u] = 1; });
+        if (['change', 'entree', 'retour', 'sortie'].indexOf(r.etat) >= 0) change = true;
+        return r;
+      });
+      return { patient: e[1].p, cellules: cel, change: change };
+    });
+    lignes.sort(function (a, b) { return a.patient.lit.localeCompare(b.patient.lit, 'fr', { numeric: true }) || a.patient.nomComplet.localeCompare(b.patient.nomComplet, 'fr'); });
+    return { colonnes: cols.map(function (c) { return c.sortie; }), lignes: lignes };
+  }
+
+  return { ecarts: ecarts, tableau: tableau, alertes: alertes, LISTE: LISTE, FICHE: FICHE, COLONNES: COLONNES, depuisArchive: depuisArchive, depuisDossier: depuisDossier, depuisFichiers: depuisFichiers, lire: lire, texte: texte };
 });

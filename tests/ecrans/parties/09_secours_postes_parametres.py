@@ -23,7 +23,7 @@ with parcours() as (a, ctx, nav):
     verifier('Prescription' not in og and 'Plan de soins' not in og and a.locator('.se-bandeau:not([data-bandeau=postes])').count() == 0, 'secours : module réservé aux incidents absent de la barre'); a.evaluate("SIC.ui.ouvrirFenetre('aujourdhui')"); time.sleep(0.8)
     a.evaluate('() => { SIC.ui.secours.modale(); }'); time.sleep(0.6); capture(a, 'secours-activer')
     dp.locator('select').first.select_option('U1'); dp.locator('select').nth(1).select_option('Panne du DPI')
-    dp.locator('[data-dpi-choix]').wait_for(timeout=15000); verifier(dp.locator('[data-dpi-choix] option').count() == 2 and '4 patient(s)' in dp.locator('[data-dpi-choix]').inner_text(), 'secours : sauvegarde du DPI à choisir dès l’activation, la plus récente par défaut'); capture(a, 'secours-activer-sauvegarde')
+    dp.locator('[data-dpi-choix]').wait_for(timeout=15000); verifier(dp.locator('[data-dpi-choix] option').count() == 4 and '4 patient(s)' in dp.locator('[data-dpi-choix]').inner_text(), 'secours : sauvegarde du DPI à choisir dès l’activation, la plus récente par défaut'); capture(a, 'secours-activer-sauvegarde')
     dp.get_by_role('button', name='Activer le mode secours').click(); time.sleep(0.5)
     verifier(dp.count() == 1 and a.locator('.se-bandeau:not([data-bandeau=postes])').count() == 0, 'secours : lecture des effets demandée avant l’activation')
     # La veille du jour vécu par le navigateur (mardi) : la date réelle change si le parcours passe minuit
@@ -80,6 +80,13 @@ with parcours() as (a, ctx, nav):
     # Choix de la sauvegarde pendant l'incident (0.177.0) : comparaison, choix d'une plus ancienne, suivantes mises de côté, retour
     sdp.get_by_role('button', name='Comparer deux sauvegardes…').click(); dp.get_by_role('button', name='Comparer', exact=True).click(); dp.locator('[data-dpi-ecarts]').wait_for(timeout=15000); ec = dp.locator('[data-dpi-ecarts]').inner_text()
     verifier('MIKE' in ec and 'KILO' in ec and 'date de naissance' in ec and 'HD14-F puis HD16-F' in ec and 'n’est pas comparé' in ec, 'sauvegardes comparées : patients, identité, lit, sans conclure'); verifier(dp.locator('[data-dpi-alertes="1"]').count() == 1 and 'identité différente' in dp.locator('[data-dpi-alertes]').inner_text() and 'Rien n’est bloqué' in ec, 'sauvegardes comparées : changement au-dessus du seuil signalé, sans blocage'); capture(a, 'sauvegarde-dpi-comparer'); dp.get_by_role('button', name='Fermer').last.click(); time.sleep(0.4)
+    # Tableau des changements sur 7 jours (0.181.0) : une colonne par sauvegarde, une ligne par patient, choix depuis une colonne
+    sdp.get_by_role('button', name='Tableau des changements…').click(); tb = dp.locator('[data-dpi-tableau]'); tb.wait_for(timeout=30000); tt = tb.inner_text()
+    verifier(tb.locator('thead th').count() == 5 and all(x in tt for x in ('NOVEMBER', 'N’y est plus', 'Entrée', 'Identité modifiée', 'Lit HD15-P puis HD14-F', 'Documents : 2 puis 3')) and 'ALPHA' not in tt, 'tableau des changements : entrées, sorties, identité, lit, documents, patients sans changement masqués')
+    verifier(dp.locator('[data-dpi-tableau-alertes]').count() == 1 and 'n’est pas comparé' in dp.inner_text(), 'tableau des changements : changements importants en tête, limite rappelée'); capture(a, 'sauvegarde-dpi-tableau')
+    dp.get_by_label('Montrer aussi les patients sans changement').check(); verifier('ALPHA' in tb.inner_text() and 'Inchangé' in tb.inner_text(), 'tableau des changements : tous les patients à la demande')
+    tb.get_by_role('button', name=re.compile('^Lire la sauvegarde du')).last.click(); time.sleep(0.5); verifier(dp.last.locator('[data-dpi-choix]').input_value() != '', 'tableau des changements : la colonne désignée est proposée au choix')
+    dp.last.get_by_role('button', name='Annuler').click(); time.sleep(0.4); dp.get_by_role('button', name='Fermer').last.click(); time.sleep(0.4)
     sdp.get_by_role('button', name='Choisir une autre sauvegarde…').click(); time.sleep(0.5); dp.locator('[data-dpi-choix]').select_option(index=1); dp.locator('select').nth(1).select_option('Serveur du DPI attaqué'); capture(a, 'sauvegarde-dpi-choisir')
     dp.get_by_role('button', name='Lire cette sauvegarde').click(); a.locator('[data-dpi-choisie]').wait_for(timeout=15000)
     verifier('Serveur du DPI attaqué' in a.locator('[data-dpi-choisie]').inner_text() and a.locator('[data-dpi-ecartees] [data-dpi=lot]').count() == 1 and 'à lire : celle du' in a.locator('.se-bandeau.se-rouge').first.inner_text(), 'sauvegarde choisie : signalée à tous, plus récentes mises de côté'); capture(a, 'sauvegarde-dpi-choisie')
@@ -87,7 +94,7 @@ with parcours() as (a, ctx, nav):
     verifier('MIKE' in dp.inner_text() and 'KILO' not in dp.inner_text(), 'sauvegarde choisie : c’est bien elle qui s’ouvre'); dp.get_by_role('button', name='Fermer').last.click(); time.sleep(0.4)
     # Toute l'unité, par type de document : sauvegarde choisie proposée d'abord, sauvegarde mise de côté signalée sur l'écran et sur chaque page
     sdp.get_by_role('button', name='Imprimer des documents…').click(); dp.locator('[data-dpi-types]').wait_for(timeout=15000)
-    verifier('MIKE' in dp.inner_text() and 'KILO' not in dp.inner_text() and dp.locator('.se-rouge').count() == 0 and dp.locator('[data-dpi-sauvegarde] option').count() == 2, 'impression du DPI : la sauvegarde choisie est proposée d’abord')
+    verifier('MIKE' in dp.inner_text() and 'KILO' not in dp.inner_text() and dp.locator('.se-rouge').count() == 0 and dp.locator('[data-dpi-sauvegarde] option').count() == 4, 'impression du DPI : la sauvegarde choisie est proposée d’abord')
     dp.locator('[data-dpi-sauvegarde]').select_option(index=0); dp.locator('[data-dpi-groupe*=KILO]').wait_for(timeout=15000); dp.locator('[data-dpi-types]').get_by_label('Allergies et antécédents').check()
     verifier('4 document(s)' in dp.locator('[data-dpi-compte]').inner_text() and 'mise de côté' in dp.locator('.se-rouge').inner_text(), 'impression du DPI : un type coché pour tous les patients, sauvegarde mise de côté signalée'); capture(a, 'sauvegarde-dpi-imprimer-unite')
     dp.get_by_role('button', name='Imprimer', exact=True).click(); dp.locator('[data-dpi-compte]', has_text='prêt(s)').wait_for(timeout=15000); r = a.evaluate(imprimes)

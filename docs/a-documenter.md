@@ -106,3 +106,13 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **À valider** : délégué à la protection des données et direction des soins (papier nominatif : rangement, destruction, qui imprime pendant une panne) ; essai sur de vrais PDF du DPI et une vraie imprimante.
 - **Tests** : `tests/impression-dpi.test.js`, parcours des écrans partie 9.
 - À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/04`, `kit/06`, `kit/13`, `kit/17`, `CLAUDE.md` § 7.
+
+### 0.181.0, suite — tableau des changements entre les sauvegardes du DPI (29 décembre 2026)
+
+- **Demandes du porteur** (28 et 29 décembre 2026) : comparer toutes les sauvegardes sur 7 jours, sous forme de tableau, avec les entrées et les sorties. D'après la maquette validée le 28 décembre.
+- **Écran** : *Secours du DPI → Sauvegarde du DPI*, « Tableau des changements… ». Une colonne par sauvegarde (une par jour, ou toutes), une ligne par patient : entrée, absence, retour, identité modifiée, lit, documents ajoutés ou disparus (détail à déplier). Patients sans changement masqués par défaut. Changements au-dessus des seuils de l'établissement signalés en tête. « Lire celle-ci… » propose la sauvegarde au choix, pendant l'incident et avec le droit de choisir. Impression en paysage.
+- **Règles** : chaque sauvegarde est comparée à la précédente complète ; une sauvegarde incomplète n'est jamais comparée ; un patient n'est dit absent que si son unité est dans la sauvegarde ; une absence sans sortie connue de Tessera (d'après le numéro de séjour) est en rouge. Rien n'est bloqué ni conclu.
+- **Limites** : le contenu des documents n'est pas comparé ; les écarts de prescriptions viendront avec la reprise (étape 3), après l'essai sur de vrais PDF. « Comparer deux sauvegardes » est gardé.
+- **Journal** : une lecture inscrite par sauvegarde ouverte ; `SECOURS_SAUVEGARDE` de forme `imprime` sans `documents` : tableau imprimé.
+- **Fichiers** : `app/js/lecture-dpi.js` (`tableau`), `app/js/ui-tableau-dpi.js` (nouveau), `demo-secours.js` (deux sauvegardes fictives de plus). Tests : `tests/sauvegarde-dpi.test.js`, parcours des écrans partie 9.
+- **Choix de Claude, à confirmer** : une sauvegarde par jour par défaut ; patients sans changement masqués par défaut.

@@ -2049,6 +2049,25 @@ body.cadre-module { margin: 0; padding: 4px; background: var(--bg); }
 .se-valider { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; border: 2px solid var(--ok); border-radius: var(--radius); }
 progress { width: 100%; accent-color: var(--accent); }
 
+/* Tableau des changements entre les sauvegardes du DPI (0.181.0) */
+dialog.fenetre-tableau-dpi { width: min(1400px, 96vw); max-width: 96vw; }
+.tableau-dpi th, .tableau-dpi td { min-width: 130px; border-right: 1px solid var(--line); }
+.tableau-dpi thead th { white-space: normal; }
+.tableau-dpi th small, .tableau-dpi td small, .tableau-dpi td > span, .tableau-dpi td > b, .tableau-dpi th > b { display: block; }
+.tableau-dpi th small { font-weight: 400; font-size: .75rem; }
+.tableau-dpi th .btn { margin-top: 4px; }
+.tableau-dpi tr > th:first-child { position: sticky; left: 0; z-index: 1; min-width: 150px; white-space: normal; }
+.tableau-dpi ul { margin: 4px 0 0; padding-left: 16px; }
+.tableau-dpi .td-meme { color: var(--ink-2); }
+.tableau-dpi .td-entree { background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+.tableau-dpi .td-change { background: var(--surface-2); }
+.tableau-dpi .td-attention { background: var(--warn-soft); color: var(--warn); }
+.tableau-dpi .td-alerte { background: var(--bad-soft); color: var(--bad); }
+@media (max-width: 640px) { .tableau-dpi tr > th:first-child { min-width: 110px; max-width: 110px; } }
+.tableau-dpi-imprime { page: im-plan; }
+.tableau-dpi-imprime .tableau-dpi th, .tableau-dpi-imprime .tableau-dpi td { min-width: 0; position: static; }
+.tableau-dpi-imprime tr { break-inside: avoid; }
+
 /* Plan de soins imprimé sur 24 h (0.135.0) : toujours noir sur blanc, A4 paysage */
 @page im-plan { size: A4 landscape; margin: 8mm; }
 .im-apercu { overflow: auto; max-height: 55vh; border: 1px solid var(--line); border-radius: var(--radius); }

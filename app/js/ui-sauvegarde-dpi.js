@@ -86,9 +86,10 @@
     var i = incident(sv); if (!i) throw new Error('Le mode secours n’est pas activé dans ce service.');
     await s().enregistrer('SECOURS_CHOIX', { incident: i.id, saisie: i.saisie, service: sv, copie: v.copie, motif: v.motif, nom: ((s().compteEffectif() || {}).nom || '').slice(0, 80) });
   }
-  async function dialogueChoisir(sv) {
+  /** `proposee` : copie déjà désignée (tableau des changements). */
+  async function dialogueChoisir(sv, proposee) {
     var l; try { l = await listeSauvegardes(sv); } catch (e) { U.alerte(e.message || String(e)); return; }
-    var c = choisie(sv), f = champsChoix(l, c ? c.copie : '');
+    var c = choisie(sv), f = champsChoix(l, proposee || (c ? c.copie : ''));
     return U.modale('Choisir la sauvegarde du DPI : ' + U.libService(sv), h('div', { class: 'pile' }, f.el), [{ texte: 'Annuler' }, { texte: 'Lire cette sauvegarde', classe: 'primaire', action: async function () {
       await enregistrerChoix(sv, f.lire()); U.toast('Sauvegarde à lire enregistrée pour tout le service.'); U.rendreContenu();
     } }], { large: true });
@@ -287,7 +288,7 @@
       U.vider(zone);
       if (c) zone.appendChild(h('div', { class: 'se-etat se-rouge', 'data-dpi-choisie': '' }, h('p', { text: 'Sauvegarde choisie par ' + auteur(c) + ' le ' + lib(c.le) + (c.motif ? ', motif : ' + c.motif : '') + '. Les plus récentes sont mises de côté.' + (tout.some(function (x) { return x.fichier === c.copie; }) ? '' : ' La copie choisie (' + dateCopie(c.copie) + ') n’est pas dans ce dossier : celle d’avant est montrée.') })));
       var imports = avisImports(sv), deux = D.sauvegardes(tout.map(function (x) { return x.fichier; })).length > 1; if (imports) zone.appendChild(imports);
-      if (tout.some(function (x) { return !x.illisible; })) zone.appendChild(h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', disabled: !!s().apercu, onclick: function () { U.impressionDpi.dialogue(sv); } }, 'Imprimer des documents…'), !deux ? null : incident(sv) && peutChoisir(sv) ? h('button', { class: 'btn', type: 'button', onclick: function () { dialogueChoisir(sv); } }, 'Choisir une autre sauvegarde…') : null, !deux ? null : h('button', { class: 'btn', type: 'button', disabled: !!s().apercu, onclick: function () { dialogueComparer(sv); } }, 'Comparer deux sauvegardes…')));
+      if (tout.some(function (x) { return !x.illisible; })) zone.appendChild(h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', disabled: !!s().apercu, onclick: function () { U.impressionDpi.dialogue(sv); } }, 'Imprimer des documents…'), !deux ? null : incident(sv) && peutChoisir(sv) ? h('button', { class: 'btn', type: 'button', onclick: function () { dialogueChoisir(sv); } }, 'Choisir une autre sauvegarde…') : null, !deux ? null : h('button', { class: 'btn', type: 'button', disabled: !!s().apercu, onclick: function () { dialogueComparer(sv); } }, 'Comparer deux sauvegardes…'), !deux ? null : h('button', { class: 'btn', type: 'button', disabled: !!s().apercu, onclick: function () { U.tableauDpi.dialogue(sv); } }, 'Tableau des changements…')));
       if (ecartees.length) zone.appendChild(h('details', { 'data-dpi-ecartees': '' }, h('summary', { text: 'Sauvegardes mises de côté' }), h('ul', { class: 'rx-lignes' }, ecartees.map(function (x) { return ligne(sv, x); }))));
       if (!l.length) { zone.appendChild(h('p', { class: 'info', text: 'Aucune copie de la sauvegarde du DPI pour ce service.' })); return; }
       function dessiner() { var q = chercher.value.trim().toLowerCase(), v = l.filter(function (x) { return !q || x.nom.toLowerCase().indexOf(q) >= 0; }); U.vider(ul); v.slice(0, 200).forEach(function (x) { ul.appendChild(ligne(sv, x)); }); n.textContent = v.length > 200 ? '200 documents affichés sur ' + v.length + ' : précisez la recherche.' : v.length ? '' : 'Aucun document ne correspond.'; }
@@ -356,5 +357,5 @@
   /** Clé remise aux postes au prochain enregistrement, ou null si la fonction est désactivée. */
   async function cleADeposer() { return active() ? s().cleSauvegardeDpi() : null; }
 
-  U.sauvegardeDpi = { listeSauvegardes: listeSauvegardes, resume: resume, deCote: deCote, lireCopie: lireCopie, tracer: tracer, choisie: choisie, dateCopie: dateCopie, choixActivation: choixActivation, enregistrerChoix: enregistrerChoix, noterImport: noterImport, tenirGarde: tenirGarde, derniereCopie: derniereCopie, active: active, services: services, vue: vue, panneauLecture: panneauLecture, reglagesPostes: reglagesPostes, cleADeposer: cleADeposer, bandeau: bandeau };
+  U.sauvegardeDpi = { lireUnites: lireUnites, lots: lots, incident: incident, peutChoisir: peutChoisir, dialogueChoisir: dialogueChoisir, ALERTES: ALERTES, listeSauvegardes: listeSauvegardes, resume: resume, deCote: deCote, lireCopie: lireCopie, tracer: tracer, choisie: choisie, dateCopie: dateCopie, choixActivation: choixActivation, enregistrerChoix: enregistrerChoix, noterImport: noterImport, tenirGarde: tenirGarde, derniereCopie: derniereCopie, active: active, services: services, vue: vue, panneauLecture: panneauLecture, reglagesPostes: reglagesPostes, cleADeposer: cleADeposer, bandeau: bandeau };
 })();
