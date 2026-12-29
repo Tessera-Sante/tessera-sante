@@ -87,27 +87,28 @@
   // ---- Documents « Historique prescriptions / réalisations » fictifs (0.178.0), pour essayer leur lecture. Mise en page en mm.
   /** Contenu d'un document : ['voie', titre], ['page'] ou { nom: [lignes], corps: [lignes], faits: n, page: rang de la ligne qui passe à la page suivante }. */
   function prescriptionsPdf(p, contenu) {
-    var pages = [], t, y, K = 72 / 25.4, nom = p.nom.replace(/_/g, ' ') + ' ' + p.prenom.replace(/_/g, ' ') + (p.femme ? ' née ' : ' né ') + p.naissance.replace(/_/g, ' ') + (p.femme ? ' née' : ' né') + ' le ' + p.ne;
+    var pages = [], t, y, courant = null, K = 72 / 25.4, nom = p.nom.replace(/_/g, ' ') + ' ' + p.prenom.replace(/_/g, ' ') + (p.femme ? ' née ' : ' né ') + p.naissance.replace(/_/g, ' ') + (p.femme ? ' née' : ' né') + ' le ' + p.ne;
     function ecrire(x, haut, corps, gras, texte) { t.push([Math.round(x * K * 10) / 10, Math.round((297 - haut) * K * 10) / 10, corps, gras, texte]); }
-    function page() { if (t) pied(); t = []; pages.push(t); y = 28; if (pages.length > 1) { ecrire(11, 11, 9, 1, nom + ' - 71 kg'); ecrire(163, 11, 8, 0, 'Imprimé le 24/12/2026 06:00'); } else { ecrire(162, 11, 8, 0, 'Imprimé le 24/12/2026 06:00'); ecrire(14, 17, 12, 1, 'Historique prescriptions/réalisations du 17/12/2026 06:00 au 24/12/2026 06:00'); ecrire(14, 23, 9, 1, nom + ' - 71 kg'); ecrire(14, 28, 9, 0, 'Séjour : ' + p.sejour + ' en cours depuis le 12/12/2026'); ecrire(14, 34, 9, 1, 'Responsabilité médicale'); ecrire(64, 34, 9, 0, '294000'); ecrire(155, 39, 9, 1, 'Lit'); ecrire(163, 39, 9, 0, p.lit); ecrire(11, 46, 9, 0, 'Allergies non renseignées'); y = 60; } }
+    function page() { if (t) pied(); t = []; pages.push(t); y = 28; if (pages.length > 1) { ecrire(11, 11, 9, 1, nom + ' - 71 kg'); ecrire(163, 11, 8, 0, 'Imprimé le 24/12/2026 06:00'); (p.allergies || ['Allergies non renseignées']).forEach(function (a, i) { ecrire(11, 17 + i * 3, 9, 0, a); }); if (courant) tete(courant); } else { ecrire(162, 11, 8, 0, 'Imprimé le 24/12/2026 06:00'); ecrire(14, 17, 12, 1, 'Historique prescriptions/réalisations du 17/12/2026 06:00 au 24/12/2026 06:00'); ecrire(14, 23, 9, 1, nom + ' - 71 kg'); ecrire(14, 28, 9, 0, 'Séjour : ' + p.sejour + ' en cours depuis le 12/12/2026'); ecrire(14, 34, 9, 1, 'Responsabilité médicale'); ecrire(64, 34, 9, 0, '294000'); ecrire(155, 39, 9, 1, 'Lit'); ecrire(163, 39, 9, 0, p.lit); ecrire(11, 46, 9, 0, 'Allergies non renseignées'); y = 60; } }
+    // Prescription coupée par la page : son nom et l'en-tête des réalisations sont répétés en haut de la page suivante
+    function tete(c) { c.nom.forEach(function (l) { ecrire(11, y, 9, 1, l); y += 4; }); ecrire(69, y, 8, 0, 'A administrer le'); ecrire(91, y, 8, 0, 'Validé par'); ecrire(120, y, 8, 0, 'Qté'); ecrire(141, y, 8, 0, 'Commentaire'); y += 6; }
     function pied() { ecrire(11, 288, 8, 1, '*'); ecrire(14, 287, 7, 0, 'La quantité administrée ne correspond pas à la quantité'); ecrire(14, 289.5, 7, 0, 'prescrite'); }
     page();
     contenu.forEach(function (c) {
       if (c[0] === 'voie') { if (y > 250) page(); y += 6; ecrire(105 - c[1].length * 0.9, y, 10, 1, c[1]); y += 9; return; }
       if (c[0] === 'page') { page(); return; }
       if (y > 235) page();
-      c.nom.forEach(function (l) { ecrire(11, y, 9, 1, l); y += 4; });
-      ecrire(69, y, 8, 0, 'A administrer le'); ecrire(91, y, 8, 0, 'Validé par'); ecrire(120, y, 8, 0, 'Qté'); ecrire(141, y, 8, 0, 'Commentaire'); y += 6;
+      tete(c);
       var n = Math.max(c.corps.length, c.faits || 0), i;
       for (i = 0; i < n; i++) {
-        if (c.page === i) page();
+        if (c.page === i) { courant = c; page(); courant = null; }
         if (c.corps[i]) ecrire(11, y, 9, 0, c.corps[i]);
         if (i < (c.faits || 0)) { ecrire(69, y, 8, 0, '23/12 ' + String(8 + i * 4).padStart(2, '0') + ':00'); ecrire(91, y, 8, 0, 'RAGONDEAU Philomène'); ecrire(120, y, 8, 0, i ? 'Non administré' : '1 cpr'); if (i) { ecrire(141, y, 8, 0, 'refus du patient'); ecrire(196, y, 8, 1, '*'); } }
         y += 3;
       }
       y += 6;
     });
-    ecrire(11, y, 9, 0, 'Fin de l¿historique'.replace('¿', "'")); pied(); return pdf(pages);
+    ecrire(88, 288, 9, 1, "Fin de l'historique"); pied(); return pdf(pages);
   }
   var SIGNEE = ['Prescription créée le 22/12/2026 à 09:10 par', 'QUINTEFEUILLE Bérengère', 'Prescription signée le 22/12/2026 à 09:12 par', 'QUINTEFEUILLE Bérengère'];
   function contenuPrescriptions(i) {

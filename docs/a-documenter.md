@@ -137,7 +137,17 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **À savoir** : un gardien plus ancien refuse le dossier à plusieurs unités (il le signale, rien n'est copié) : mettre à jour les outils du dossier réseau d'abord.
 - `kit/22` § 6 à jour. À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/14`, `kit/15`, PDF.
 
-## 0.184.0 — sauvegarde du DPI : comparer le contenu des documents (29 décembre 2026)
+## 0.185.0 — lecture des prescriptions corrigée après l'essai sur de vrais documents (29 décembre 2026)
+
+- **Essai du porteur** (29 décembre 2026, bilan masqué, rien de ce bilan n'est dans le dépôt) : sur tous les documents, fin non trouvée et nombre de prescriptions différent du nombre de tableaux.
+- **Cause, reproduite sur des exemples fictifs** : « Fin de l'historique » est à la hauteur de l'étoile de la note de bas de page ; l'étoile était prise pour un nom de prescription. Les allergies, répétées en haut de chaque page, se collaient à la prescription en cours et empêchaient de réunir une prescription coupée par la page.
+- **Corrections** : étoile et allergies écartées ; prescription coupée réunie, y compris quand seules ses réalisations continuent ; « Dispensé par la pharmacie » séparé de la phrase ; jours abrégés, « toutes les heures », moment suivi d'une heure, unités « gt », « pot », « unité » ; examens recopiés sans interprétation. Une seconde posologie restée dans la consigne rend la ligne « non comprise » ; un texte resté après les mentions datées est signalé.
+- **Bilan** : unités inconnues écrites (mots courts en minuscules, hors noms), noms sans en-tête de réalisations rangés par place dans la page.
+- **À confirmer** par un nouvel essai : la cause est déduite du bilan, les documents réels n'ont pas été vus.
+- **Fichiers** : `app/js/analyse-dpi/prescriptions-lecture.js`, `prescriptions.js`, `exemples.js`. Tests : `tests/prescriptions-dpi.test.js`.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`.
+
+## 0.186.0 — sauvegarde du DPI : comparer le contenu des documents (29 décembre 2026)
 
 - **Demande du porteur** (29 décembre 2026) : comparer aussi le contenu des documents, après un essai sur deux sauvegardes réelles.
 - **Ce que l'essai a montré** : un document sans changement est recopié à l'identique ; les documents du patient ne changent jamais ; une seule sorte ne change que par sa date ; les prescriptions et la feuille d'administration sont refaites à chaque sauvegarde et ne se comparent pas ligne à ligne ; tous les PDF ont pu être réunis pour l'impression, fenêtre ouverte d'elle-même, papier conforme.

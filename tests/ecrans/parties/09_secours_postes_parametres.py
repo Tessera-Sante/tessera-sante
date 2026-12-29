@@ -84,7 +84,7 @@ with parcours() as (a, ctx, nav):
     sdp.get_by_role('button', name='Tableau des changements…').click(); tb = dp.locator('[data-dpi-tableau]'); tb.wait_for(timeout=30000); tt = tb.inner_text()
     verifier(tb.locator('thead th').count() == 5 and all(x in tt for x in ('NOVEMBER', 'N’y est plus', 'Entrée', 'Identité modifiée', 'Lit HD15-P puis HD14-F', 'Documents : 2 puis 3')) and 'ALPHA' not in tt, 'tableau des changements : entrées, sorties, identité, lit, documents, patients sans changement masqués')
     verifier(dp.locator('[data-dpi-tableau-alertes]').count() == 1 and 'est comparé, sauf celui des prescriptions' in dp.inner_text(), 'tableau des changements : changements importants en tête, limite rappelée'); capture(a, 'sauvegarde-dpi-tableau')
-    # Contenu des documents (0.184.0) : allergie ajoutée, courrier remplacé, lignes avant et après
+    # Contenu des documents (0.186.0) : allergie ajoutée, courrier remplacé, lignes avant et après
     verifier('Contenu modifié : Allergies et antécédents' in tt and 'Courrier d’entrée (fictif) (fichier remplacé)' in tt, 'tableau des changements : documents au contenu modifié signalés')
     tb.get_by_role('button', name=re.compile('^Voir les lignes modifiées, BRAVO')).last.click(); lg = dp.last.locator('[data-dpi-lignes]'); lg.wait_for(timeout=15000)
     verifier('Penicilline : allergie severe' in lg.inner_text() and 'Arachide' not in lg.inner_text() and 'sans dire laquelle est juste' in lg.inner_text(), 'documents modifiés : seules les lignes changées, avant et après'); capture(a, 'sauvegarde-dpi-lignes')

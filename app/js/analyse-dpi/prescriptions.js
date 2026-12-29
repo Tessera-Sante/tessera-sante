@@ -13,7 +13,7 @@
   var COMMUN = 3, PAGES = 200, TAILLE_MAX = 25 * 1024 * 1024, FORMES_MAX = 60;
   // Mots des phrases de posologie et des formes galéniques, en plus du vocabulaire du soin (masque.js)
   var MOTS = Object.create(null); ('cpr gelule sachet ampoul ampoule goutte gouttes dispositif suppositoire bouffee application lyoc flacon serprr seringue injection suivi suivis matin midi gouter soir coucher nuit reveil lever si besoin puis sauf ensuite partir du au a le la les l d un une des de et en ou avec sans par pour sur jour jours mois semaine semaines heure heures entre prises dose max mini cumulee intervalle continu prevu tous toutes fois lundi mardi mercredi jeudi vendredi samedi dimanche ' +
-    'secable orodispersible orodisp effervescent effer efferv pellicule enrobe lp sol buv inj amp fl pdr pr susp sirop gel creme pommade tube patch collyre aerosol lyo suppo ovule bain bouche dispersible fin cours suivant selon protocole resultat repas jeun douleur insomnie anxiete agitation creee signee modifiee arretee annulee suspendue validee renouvelee terminee planification relative injections transdermique intramusculaire intraveineuse diverses prendre examens biologie ovules composants angoisse constipation nausees fievre').split(' ').forEach(function (x) { MOTS[x] = 1; });
+    'secable orodispersible orodisp effervescent effer efferv pellicule enrobe lp sol buv inj amp fl pdr pr susp sirop gel creme pommade tube patch collyre aerosol lyo suppo ovule bain bouche dispersible fin cours suivant selon protocole resultat repas jeun douleur insomnie anxiete agitation creee signee modifiee arretee annulee suspendue validee renouvelee terminee planification relative injections transdermique intramusculaire intraveineuse diverses prendre examens biologie ovules composants angoisse constipation nausees fievre matinee comp cp pell bicouche nasal nasale buccal buccale rectal rectale pulv pulverisation pulverisateur cutanee unidose recipient stylo prerempli glob granule granules gran gastro resistant lm prolongee modifiee microgranules tamponnee pot application applications lavement mousse lotion shampooing huile').split(' ').forEach(function (x) { MOTS[x] = 1; });
 
   /** Documents de prescriptions de la sauvegarde → [{ patient, chemin, doc, erreur, autreSejour, lire }]. */
   async function lireTout(fichiers, options) {
@@ -70,7 +70,7 @@
 
   /** Bilan transmissible. `verdicts` : Map(prescription → clé de VERDICTS), ce que la personne a contrôlé à l'écran. */
   function bilan(lectures, verdicts, version) {
-    var L = [], C = communs(lectures), lus = lectures.filter(function (x) { return x.doc; }), niveaux = { oui: 0, relire: 0, non: 0 }, soins = { oui: 0, relire: 0, non: 0 }, etats = new Map(), raisons = new Map(), rythmes = new Map(), unites = new Map(), voies = new Map(), formesG = new Map(), dits = new Map(), titres = new Map(), non = new Map(), relire = new Map(), oui = new Map(), hors = new Map(), al = new Map(), v = new Map(), nt = 0, erreurs = new Map();
+    var L = [], C = communs(lectures), lus = lectures.filter(function (x) { return x.doc; }), niveaux = { oui: 0, relire: 0, non: 0 }, soins = { oui: 0, relire: 0, non: 0 }, etats = new Map(), raisons = new Map(), rythmes = new Map(), unites = new Map(), voies = new Map(), formesG = new Map(), dits = new Map(), titres = new Map(), non = new Map(), relire = new Map(), oui = new Map(), sansEntete = new Map(), hors = new Map(), al = new Map(), v = new Map(), nt = 0, erreurs = new Map();
     verdicts = verdicts || new Map(); function dire(t) { L.push(t || ''); }
     function bloc(titre, m, max) { if (!m.size) return; dire(); dire(titre); tri(m).slice(0, max || 100).forEach(function (e) { dire('  ' + e[0] + ' : ' + e[1].n + (e[1].chez.size > 1 ? ' (' + pluriel(e[1].chez.size, 'patient') + ')' : '')); }); if (m.size > (max || 100)) dire('  … et ' + (m.size - (max || 100)) + ' autres formes'); }
     lectures.forEach(function (x, i) {
@@ -80,12 +80,12 @@
       x.doc.horsTexte.forEach(function (t) { compter(hors, forme(t, C, noms), i); });
       x.doc.prescriptions.forEach(function (p) {
         (p.traitement ? niveaux : soins)[p.niveau]++; if (verdicts.has(p)) compter(v, VERDICTS[verdicts.get(p)] + (p.niveau === 'oui' ? ', dite comprise' : ', dite à vérifier'), i);
-        compter(voies, forme(p.categorie, C, noms) || '(aucun)', i); p.raisons.forEach(function (z) { compter(raisons, R.RAISONS[z][1] + (p.traitement ? '' : ' (soins et surveillances)'), i); });
+        compter(voies, forme(p.categorie, C, noms) || '(aucun)', i); if (p.raisons.indexOf('mise-en-page') >= 0) compter(sansEntete, (p.y < 40 ? 'en haut de la page' : p.y > 230 ? 'en bas de la page' : 'au milieu de la page') + (p.texte ? ', avec une phrase' : ', sans phrase'), i); p.raisons.forEach(function (z) { compter(raisons, R.RAISONS[z][1] + (p.traitement ? '' : ' (soins et surveillances)'), i); });
         p.evenements.forEach(function (e) { compter(dits, forme(e.quoi.toLowerCase(), C, noms), i); });
         var f = forme(p.texte, C, noms) || '(vide)'; if (!p.traitement) { if (p.niveau === 'non') compter(non, 'soin ou surveillance : ' + f, i); return; }
         nt++; compter(etats, { encours: 'en cours', terminee: 'terminée', arretee: 'arrêtée', avenir: 'à venir' }[p.etat] || 'impossible à dire', i);
         compter(rythmes, { moments: 'moments (matin, midi…)', heures: 'heures écrites', besoin: 'si besoin', toutes: 'toutes les X heures', relatif: 'compté depuis la prescription', jour: 'par jour, sans moment' }[p.posologie.rythme] || 'non compris', i);
-        p.posologie.prises.forEach(function (q) { compter(unites, q.unite ? forme(q.dit, C, noms) + ' = ' + q.unite : forme(q.dit, C, noms) + ' = inconnue', i); });
+        p.posologie.prises.forEach(function (q) { compter(unites, q.unite ? forme(q.dit, C, noms) + ' = ' + q.unite : (/^[a-zà-ÿ]{1,10}$/.test(q.dit) && !noms[norme(q.dit)] ? q.dit : forme(q.dit, C, noms)) + ' = inconnue', i); });
         if (p.produit) { compter(formesG, p.produit.forme || 'non reconnue', i); if (p.produit.raisons.length) compter(titres, formeTitre(p, noms), i); }
         compter(p.niveau === 'non' ? non : p.niveau === 'relire' ? relire : oui, f, i);
       });
@@ -97,7 +97,7 @@
     dire(); dire('TRAITEMENTS : ' + nt); dire('  compris : ' + niveaux.oui); dire('  compris, avec un point à relire : ' + niveaux.relire); dire('  non compris : ' + niveaux.non);
     dire('SOINS ET SURVEILLANCES : ' + (soins.oui + soins.relire + soins.non)); dire('  compris : ' + (soins.oui + soins.relire) + ' ; non compris : ' + soins.non);
     bloc('CONTRÔLÉ À L’ÉCRAN PAR LA PERSONNE', v); if (!v.size) { dire(); dire('CONTRÔLÉ À L’ÉCRAN PAR LA PERSONNE : aucune ligne'); }
-    bloc('RAISONS DE RELIRE', raisons); bloc('ÉTAT À LA DATE DE LA SAUVEGARDE', etats); bloc('RYTHMES', rythmes); bloc('UNITÉS DE PRISE', unites); bloc('FORMES GALÉNIQUES', formesG); bloc('TITRES DES TABLEAUX', voies); bloc('MENTIONS DATÉES', dits);
+    bloc('RAISONS DE RELIRE', raisons); bloc('NOMS SANS EN-TÊTE DE RÉALISATIONS', sansEntete); bloc('ÉTAT À LA DATE DE LA SAUVEGARDE', etats); bloc('RYTHMES', rythmes); bloc('UNITÉS DE PRISE', unites); bloc('FORMES GALÉNIQUES', formesG); bloc('TITRES DES TABLEAUX', voies); bloc('MENTIONS DATÉES', dits);
     bloc('NOMS DONT LE DOSAGE OU LA FORME N’EST PAS RECONNU', titres, FORMES_MAX); bloc('PHRASES NON COMPRISES', non, FORMES_MAX); bloc('PHRASES COMPRISES, À RELIRE', relire, FORMES_MAX); bloc('PHRASES COMPRISES', oui, FORMES_MAX); bloc('LIGNES RATTACHÉES À AUCUNE PRESCRIPTION', hors, FORMES_MAX);
     return L.join('\n') + '\n';
   }

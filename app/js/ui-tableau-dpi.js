@@ -3,7 +3,7 @@
  * Tableau des changements entre les sauvegardes du DPI (0.181.0, demandes du porteur des 28 et 29 décembre 2026) : une colonne par
  * sauvegarde des 7 derniers jours, une ligne par patient, avec les entrées, les sorties, l'identité, le lit et les documents. Sert à
  * repérer à partir de quelle sauvegarde les données ont changé. Calcul : lecture-dpi.js (`tableau`). Tessera montre, l'agent conclut.
- * Chaque sauvegarde lue est inscrite au journal. Le contenu des documents est comparé depuis la 0.184.0 (comparaison-documents.js), sauf les
+ * Chaque sauvegarde lue est inscrite au journal. Le contenu des documents est comparé depuis la 0.186.0 (comparaison-documents.js), sauf les
  * prescriptions et la feuille d'administration, refaites à chaque sauvegarde.
  */
 (function () {

@@ -76,3 +76,25 @@ test('sauvegarde : seul le document des prescriptions est lu ; un document illis
   const l = await B.lireTout([{ chemin: 'A_1/90000/documents/x.pdf', lire: async () => { throw new Error('jamais ouvert'); } }, { chemin: 'FICTIF_123/90000/autres/prescriptionsRealisation.pdf', taille: 3, lire: async () => new Uint8Array([1, 2, 3]) }]);
   assert.deepEqual(l.map((x) => [x.patient, x.erreur]), [['FICTIF', 'abîmé ou illisible']]);
 });
+
+test('document réel (0.185.0) : allergies en haut de page, prescription coupée, fin au niveau de l’étoile', async () => {
+  const p = Object.assign({}, E.PAR_PATIENT[0], { allergies: ['Allergies médicamenteuses : PENICILLINE (fictif), IODE', '(fictif), 2 autres'] }), signe = ['Prescription signée le 01/12/2026 à 09:00 par', 'QUINTEFEUILLE'];
+  const lis = async (c) => R.lireDocument(await P.lire(await E.prescriptionsPdf(p, [['voie', 'Voie orale']].concat(c)), { pages: 200 }));
+  const phrase = await lis([{ nom: ['FICTIF 5 MG GELULE'], corps: ['Voie orale : 2 gelule; intervalle entre 2 prises :', '8h (mini), dose max cumulée : 6 gelule / 24h, à', 'partir du 01/12/2026 14h, si douleur (EN', 'entre 1 et 4)'].concat(signe), page: 3 }, { nom: ['AUTRE 5 MG CPR'], corps: ['Voie orale : 1 cpr, matin, à partir du 01/12/2026'].concat(signe) }]);
+  assert.deepEqual([phrase.complet, phrase.ecart, phrase.horsTexte, phrase.prescriptions.length], [true, false, [], 2]);
+  assert.equal(phrase.prescriptions[0].texte, 'Voie orale : 2 gelule; intervalle entre 2 prises : 8h (mini), dose max cumulée : 6 gelule / 24h, à partir du 01/12/2026 14h, si douleur (EN entre 1 et 4)');
+  assert.ok(phrase.prescriptions[0].raisons.includes('coupee') && phrase.prescriptions[0].signee);
+  // Coupée après la phrase, ou seulement dans les réalisations : une seule prescription, sans allergie dans le nom du signataire
+  for (const page of [1, 2, 5]) { const d = await lis([{ nom: ['FICTIF 5 MG CPR'], corps: ['Voie orale : 1 cpr, matin, à partir du 01/12/2026'].concat(signe), faits: 7, page }]); assert.deepEqual([d.prescriptions.length, d.ecart, d.prescriptions[0].niveau, d.prescriptions[0].evenements.map((e) => e.par)], [1, false, 'oui', ['QUINTEFEUILLE']], 'page ' + page); }
+  // Suite qui commence par une quantité ou une liste d'heures : même prescription ; phrase complète après une signature : une autre
+  const q = await lis([{ nom: ['FICTIF 5 MG CPR'], corps: ['Voie orale : 1 cpr, à 8h,', '2 cpr, à 20h, à partir du 01/12/2026 20h'], page: 1 }]); assert.deepEqual(q.prescriptions.map((x) => x.posologie.prises.map((y) => y.q)), [[1, 2]]);
+  const h = await lis([{ nom: ['PASSAGE FICTIF'], corps: ['1 soin, à 0h, 2h, 4h,', '6h, 8h, à partir du 01/12/2026 0h'], page: 1 }]); assert.deepEqual(h.prescriptions.map((x) => x.posologie.prises[0].quand.length), [5]);
+  const autre = await lis([{ nom: ['FICTIF 5 MG CPR'], corps: ['Voie orale : 1 cpr, matin, à partir du 01/12/2026'].concat(signe, ['Voie orale : 3 cpr, soir, à partir du 02/12/2026']), page: 3 }]); assert.deepEqual(autre.prescriptions.map((x) => x.posologie.prises[0].q), [1, 3]);
+});
+
+test('posologie (0.185.0) : jours abrégés, toutes les heures, seconde posologie jamais prise pour une consigne', () => {
+  assert.deepEqual(R.lirePosologie('1 suivi, matin, lun., jeu., à partir du 01/12/2026 matin').semaine, ['lundi', 'jeudi']);
+  assert.deepEqual([R.lirePosologie('1 soin, toutes les heures, à partir du 01/12/2026 14h30').toutes, R.lirePosologie('1 cpr, nuit, à partir du 01/12/2026 nuit 2h, si angoisse').consigne], [1, 'si angoisse']);
+  assert.ok(R.lirePosologie('1 cpr, matin, 3 jours, du 01/12/2026 matin au 03/12/2026 matin 2 cpr, matin, 3 jours').raisons.includes('suite'));
+  assert.ok(R.lirePosologie('1 zorgl, matin, à partir du 01/12/2026').raisons.includes('unite'));
+});

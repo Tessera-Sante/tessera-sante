@@ -102,7 +102,7 @@
     function presents(x) { return x.documents.filter(function (d) { return d.fichier; }); }
     function absents(l, autre) { var la = {}; autre.forEach(function (d) { la[chemin(d.url).toLowerCase()] = 1; }); return l.filter(function (d) { return !la[chemin(d.url).toLowerCase()]; }).map(function (d) { return d.libelle || d.type || 'Document'; }); }
     var da = presents(p), db = presents(q), disparus = absents(da, db), ajoutes = absents(db, da);
-    // Contenu des documents présents dans les deux (0.184.0) : `comparer` vient de comparaison-documents.js
+    // Contenu des documents présents dans les deux (0.186.0) : `comparer` vient de comparaison-documents.js
     var contenus = []; if (comparer) { var parUrl = {}; da.forEach(function (d) { parUrl[chemin(d.url).toLowerCase()] = d; }); db.forEach(function (d) { var a = parUrl[chemin(d.url).toLowerCase()], x = a && comparer(a, d); if (x) contenus.push(Object.assign({ libelle: d.libelle || d.type || 'Document', avant: a.fichier, apres: d.fichier, numerise: d.numerise }, x)); }); }
     return { champs: IDENTITE.filter(function (c) { return p[c[0]] !== q[c[0]]; }).map(function (c) { var x = c[0] === 'sexe'; return { libelle: c[1], avant: x ? nomSexe(p.sexe) : p[c[0]], apres: x ? nomSexe(q.sexe) : q[c[0]] }; }),
       lit: p.lit !== q.lit ? { avant: p.lit, apres: q.lit } : null, documents: disparus.length || ajoutes.length || da.length !== db.length ? { avant: da.length, apres: db.length, disparus: disparus, ajoutes: ajoutes } : null, communs: da.length, contenus: contenus };

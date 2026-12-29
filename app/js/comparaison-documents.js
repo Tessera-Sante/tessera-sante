@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 /*
- * Comparaison du contenu des documents entre deux sauvegardes du DPI (0.184.0, demande du porteur du 29 décembre 2026). Méthode choisie
+ * Comparaison du contenu des documents entre deux sauvegardes du DPI (0.186.0, demande du porteur du 29 décembre 2026). Méthode choisie
  * d'après un essai sur deux sauvegardes réelles : un document sans changement est recopié à l'identique, donc une empreinte
  * suffit ; les documents du patient (courriers, numérisations) ne changent pas, un fichier remplacé est donc signalé sans être lu ; les
  * prescriptions et la feuille d'administration sont refaites à chaque fois et ne se comparent pas ligne à ligne. Sans écran, sans jugement :

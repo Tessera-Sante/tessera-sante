@@ -53,7 +53,7 @@
       var fi = (session.etat && session.etat.patients) || {}, l = SIC.demoDpi.fichiers({ t: t, naissances: { P01: (fi.P01 || {}).naissance, P02: (fi.P02 || {}).naissance, P05: (fi.P05 || {}).naissance } });
       var a = await D.chiffrer(c.publique, c.g, 'U1', { nom: 'uf_fictif.zip', poste: 'POSTE-IDE-1', modifie: new Date(t).toISOString(), fait: new Date(t + 6e5).toISOString(), fichiers: l.length, patients: 4, absents: 0 }, SIC.documentsExport.zip(l), true);
       await session.dossier.ecrireSauvegardeDpi(D.rangement('U1'), a.nom, a.octets);
-      // Contenu des documents à comparer (0.184.0) : une allergie ajoutée depuis, un courrier remplacé
+      // Contenu des documents à comparer (0.186.0) : une allergie ajoutée depuis, un courrier remplacé
       var anciens = function (q) { q[1].textes = { 'allergies_et_antecedents.pdf': ['Arachide : allergie moderee (fictif)', 'Saisi le 12/12/2026 par une soignante fictive'] }; q[2].textes = { 'Courrier_entree.pdf': ['Version precedente du courrier (fictif)'] }; };
       // Sauvegarde de la veille, à comparer (0.177.0) : un patient disparu depuis, un autre pas encore entré, une date de naissance et un lit changés
       var v = t - 864e5, pv = SIC.demoDpi.patients(v, { P01: (fi.P01 || {}).naissance, P02: (fi.P02 || {}).naissance, P05: '2011-09-19' }).filter(function (p) { return p.id !== 'K'; }); pv[1].lit = 'HD14-F'; anciens(pv);
