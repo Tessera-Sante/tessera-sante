@@ -59,10 +59,10 @@
     return { nom: p[0], prenom: p[1], naissance: p[2], femme: p[3], ipp: String(4100 + i * 98317), sejour: String(900100200 + i * 7919), ne: String(3 + i * 3).padStart(2, '0') + '/0' + (i + 1) + '/19' + (48 + i * 6), age: 78 - i * 6, lit: 'B1' + i + '-P', tel: '06 1' + i + ' 22 33 4' + i, proche: ['Hildegarde', 'Philibert', 'Cunégonde', 'Théodule', 'Radegonde', 'Isidore', 'Ermeline', 'Gontran'][i], rue: ['Mimosas', 'Glycines', 'Tisserands', 'Lavandières', 'Remparts', 'Alouettes', 'Meuniers', 'Violettes'][i], note: ['A parlé de son frère marin à Cancale.', 'Refuse de voir son mari depuis dimanche.', 'Dort mal, inquiète pour ses deux chats.', 'Souhaite reprendre la menuiserie.', 'Pleure en évoquant sa fille aînée.', 'A cassé une chaise après un appel.', 'Demande un prêtre orthodoxe ce soir.', 'Chante la nuit dans le couloir.'][i] };
   });
   var NOMS_PAR_PATIENT = ['dubreuil', 'anselme', 'vandermeulen', 'oceane', 'tassilot', 'nguessan', 'eglantine', 'gouardec', 'tancrede', 'petit', 'rosemonde', 'blancheton', 'querville', 'aldebert', 'ostrovski', 'iphigenie', 'marcassou', 'zorglubain', 'barnabe', 'hildegarde', 'philibert', 'cunegonde', 'theodule', 'mimosas', 'glycines', 'remparts', 'cancale', 'menuiserie', 'orthodoxe', 'chats', 'quintefeuille', 'berengere', 'philomene', 'ragondeau'];
-  function autrePdf(titre, p, corps) {
+  function autrePdf(titre, p, corps, heure) {
     var t = [[230, 800, 14, 1, titre], [40, 770, 11, 1, p.nom.replace(/_/g, ' ') + ' ' + p.prenom.replace(/_/g, ' ') + (p.femme ? ' née ' : ' né ') + p.naissance.replace(/_/g, ' ')], [480, 770, 11, 0, 'IPP : ' + p.ipp], [40, 750, 11, 0, (p.femme ? 'née' : 'né') + ' le ' + p.ne], [180, 750, 11, 0, p.age + ' ans'], [280, 750, 11, 0, 'Sexe : ' + (p.femme ? 'F' : 'M')]], y = 710;
     corps.forEach(function (l) { l.forEach(function (c) { t.push([c[0], y, 10, c[2] ? 1 : 0, c[1]]); }); y -= 16; });
-    t.push([40, 30, 8, 0, 'Imprimé le 24/12/2026 à 06:00 par Mme Bérengère Quintefeuille'], [520, 30, 8, 0, 'Page 1/1']); return pdf(t);
+    t.push([40, 30, 8, 0, 'Imprimé le ' + (heure || '24/12/2026 à 06:00') + ' par Mme Bérengère Quintefeuille'], [520, 30, 8, 0, 'Page 1/1']); return pdf(t);
   }
   function js(v) { return JSON.stringify(v).replace(/[\u0080-\uffff]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); }); }
   function fichiersParPatient() {
@@ -132,5 +132,23 @@
   function fichiersPrescriptions() {
     return PAR_PATIENT.slice(0, 4).map(function (p, i) { return { chemin: p.nom + p.prenom + (p.femme ? 'nee' : 'ne') + p.naissance + '_' + p.ipp + '/' + p.sejour + '/autres/prescriptionsRealisation.pdf', taille: 9000, date: new Date(2026, 11, 24, 6, 0).getTime(), lire: function () { return prescriptionsPdf(p, contenuPrescriptions(i)); } }; });
   }
-  return { fichiersPrescriptions: fichiersPrescriptions, prescriptionsPdf: prescriptionsPdf, fichiers: fichiers, fichiersParPatient: fichiersParPatient, PAR_PATIENT: PAR_PATIENT, NOMS_PAR_PATIENT: NOMS_PAR_PATIENT, NOMS: NOMS, pdf: pdf, degonfle: degonfle };
+  /** Deux sauvegardes fictives successives (0.182.0) : documents refaits, changés, identiques, numérisés, abîmés ; une sortie et une entrée. */
+  function fichiersDeuxSauvegardes() {
+    return [0, 1].map(function (s) {
+      var l = [], date = new Date(2026, 11, 24 + s, 6, 5).getTime(), quand = (24 + s) + '/12/2026 à 06:0' + s;
+      PAR_PATIENT.slice(s, 7 + s).forEach(function (p, k) {
+        var i = k + s, base = p.nom + p.prenom + (p.femme ? 'nee' : 'ne') + p.naissance + '_' + p.ipp + '/' + p.sejour + '/';
+        function ajouter(nom, faire) { l.push({ chemin: base + nom, taille: 2048, date: date, lire: faire }); }
+        ajouter('autres/allergies_et_antecedents.pdf', function () { return autrePdf('Allergies et antécédents', p, [[[250, 'Allergies']], [[40, 'Libellé'], [160, 'Criticité']], [[40, 'Arachide', 1], [160, 'Modérée']]].concat(s && i < 5 ? [[[40, 'Pollens', 1], [160, 'Modérée']], [[40, 'Saisi le 24/12/2026 par RAGONDEAU Philomène']]] : []), quand); });
+        ajouter('autres/diagnostics.pdf', function () { return autrePdf('Diagnostics', p, [[[40, 'Diagnostic principal'], [300, 'F99 (fictif)']]], quand); });
+        ajouter('autres/observations.pdf', function () { return autrePdf('Observations', p, [[[40, p.note]]]); });
+        ajouter('autres/prescriptionsRealisation.pdf', function () { var c = JSON.parse(JSON.stringify(contenuPrescriptions(i))); if (s) c.forEach(function (x) { if (x.corps) x.corps = x.corps.map(function (t) { return t.replace('1 cpr, matin, midi, soir', '2 cpr, matin, midi, soir'); }); }); return prescriptionsPdf(p, c); });
+        ajouter('documents/Courrier_' + p.nom + '_' + (5550000 + i) + '.pdf', function () { return pdf([[40, 800, 10, 0, ' ']]); });
+        if (i === 2) ajouter('documents/Radio_' + p.nom + '.pdf', async function () { return enc.encode('%PDF-1.4 abîmé (fictif) ' + s); });
+        ajouter('donneesPatient.js', async function () { return enc.encode('var a=1;'); });
+      });
+      return l;
+    });
+  }
+  return { fichiersDeuxSauvegardes: fichiersDeuxSauvegardes, fichiersPrescriptions: fichiersPrescriptions, prescriptionsPdf: prescriptionsPdf, fichiers: fichiers, fichiersParPatient: fichiersParPatient, PAR_PATIENT: PAR_PATIENT, NOMS_PAR_PATIENT: NOMS_PAR_PATIENT, NOMS: NOMS, pdf: pdf, degonfle: degonfle };
 });

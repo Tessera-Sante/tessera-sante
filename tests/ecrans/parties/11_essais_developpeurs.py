@@ -101,4 +101,13 @@ with parcours() as (a, ctx, nav):
     verifier(b.evaluate("() => { const t = document.querySelector('[data-bilan]').value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase(), E = SIC.analyseDpi.exemples; return E.NOMS_PAR_PATIENT.concat('loxapine', 'metformine', '2026').filter(n => t.includes(n)).join(); }") == '', 'prescriptions : aucune donnée de patient ni médicament dans le bilan'); capture(b, 'lecture-prescriptions-dpi')
     with b.expect_download() as d: b.get_by_role('button', name='Enregistrer le bilan').click()
     verifier(d.value.suggested_filename == 'essai-lecture-prescriptions.txt', 'prescriptions : bilan enregistré')
+
+    print('Comparaison du contenu des documents entre deux sauvegardes du DPI (0.182.0) : essai sur des documents fictifs')
+    b.get_by_role('button', name='Essayer avec deux sauvegardes fictives').click(); z = b.locator('[data-comparaison]'); z.wait_for(timeout=30000)
+    verifier('Pollens' in z.inner_text() and 'Seulement dans le second relevé' in z.inner_text(), 'comparaison : ligne ajoutée montrée')
+    z.get_by_label('Votre contrôle').select_option('juste'); bilan = b.locator('[data-bilan-comparaison]'); verifier('comparaison juste : 1' in bilan.input_value(), 'comparaison : contrôle repris dans le bilan')
+    b.get_by_label('Le papier est-il conforme').select_option('conforme à l’original'); verifier('Papier : conforme' in bilan.input_value(), 'comparaison : essai d’impression repris dans le bilan')
+    verifier(b.evaluate("() => { const t = document.querySelector('[data-bilan-comparaison]').value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase(), E = SIC.analyseDpi.exemples; return E.NOMS_PAR_PATIENT.concat('loxapine', 'pollens', '2026').filter(n => t.includes(n)).join(); }") == '', 'comparaison : aucune donnée de patient ni médicament dans le bilan'); capture(b, 'comparaison-documents-dpi')
+    with b.expect_download() as d: b.get_by_role('button', name='Enregistrer le bilan').click()
+    verifier(d.value.suggested_filename == 'essai-comparaison-documents.txt', 'comparaison : bilan enregistré')
     b.close()

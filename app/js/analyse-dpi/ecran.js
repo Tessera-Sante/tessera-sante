@@ -57,6 +57,16 @@
     A.ecranPrescriptions.montrer(h, suite, l, enregistrer, function () { suite.replaceChildren(); });
   }
 
+  // ---- Essai de la comparaison entre deux sauvegardes (0.182.0)
+  async function lireAvec(titre, faire) {
+    if (occupe) return null; occupe = true; arret = false; var r = null;
+    var barre = h('progress', { max: 1, value: 0, 'aria-label': 'Avancement de la lecture' }), t = h('p', { role: 'status', text: 'Lecture des documents…' });
+    suite.replaceChildren(h('section', { class: 'panneau pile' }, h('h2', { text: titre }), barre, t, h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { arret = true; } }, 'Arrêter'))));
+    try { r = await faire({ arret: function () { return arret; }, avancer: async function (n, sur) { barre.value = n / sur; t.textContent = n + ' sur ' + sur + ' documents'; await pause(); } }); } catch (e) { probleme('La lecture s’est arrêtée sur une erreur.'); }
+    occupe = false; return r;
+  }
+  var comparaison = A.ecranComparaison.creer(h, { zone: suite, choisir: choisir, lire: lireAvec, enregistrer: enregistrer, probleme: probleme });
+
   // ---- 2. Intitulés, 3. Rapport
   function relire() {
     // Un dossier par patient : la liste montre ce qui reste lisible, à décocher ; sinon ce qui est masqué, à cocher
@@ -91,6 +101,6 @@
     h('section', { class: 'panneau pile' }, h('h2', { text: '1. Choisir la sauvegarde' }),
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: function () { choisir(lancer); } }, 'Choisir le dossier'), h('button', { class: 'btn', type: 'button', onclick: function () { lancer(A.exemples.fichiersParPatient()); } }, 'Essayer avec une sauvegarde fictive'), h('button', { class: 'btn', type: 'button', onclick: function () { lancer(A.exemples.fichiers()); } }, 'Essayer avec des fichiers fictifs en vrac')),
       h('h3', { text: 'Essayer la lecture des prescriptions' }), h('p', { text: 'Lit seulement le document des prescriptions de chaque patient et montre, à côté du texte du DPI, ce que Tessera en comprend. Vous contrôlez, puis vous enregistrez un bilan sans donnée de patient.' }),
-      h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { choisir(prescriptions); } }, 'Lire les prescriptions d’un dossier'), h('button', { class: 'btn', type: 'button', onclick: function () { prescriptions(A.exemples.fichiersPrescriptions()); } }, 'Essayer avec des prescriptions fictives')), entree),
-    suite, h('p', { class: 'muted', text: 'Tessera Santé ' + self.SIC.VERSION + '. Dossiers par patient : tout est lu, sauf les dossiers « documents ». Autre rangement : au plus 200 documents lus par sorte.' }));
+      h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { choisir(prescriptions); } }, 'Lire les prescriptions d’un dossier'), h('button', { class: 'btn', type: 'button', onclick: function () { prescriptions(A.exemples.fichiersPrescriptions()); } }, 'Essayer avec des prescriptions fictives')), comparaison, entree),
+    suite, h('p', { class: 'muted', text: 'Tessera Santé ' + self.SIC.VERSION + '. Dossiers par patient : tout est lu, sauf les dossiers « documents » (lus seulement par la comparaison). Autre rangement : au plus 200 documents lus par sorte.' }));
 })();

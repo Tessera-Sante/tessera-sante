@@ -116,3 +116,13 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Journal** : une lecture inscrite par sauvegarde ouverte ; `SECOURS_SAUVEGARDE` de forme `imprime` sans `documents` : tableau imprimé.
 - **Fichiers** : `app/js/lecture-dpi.js` (`tableau`), `app/js/ui-tableau-dpi.js` (nouveau), `demo-secours.js` (deux sauvegardes fictives de plus). Tests : `tests/sauvegarde-dpi.test.js`, parcours des écrans partie 9.
 - **Choix de Claude, à confirmer** : une sauvegarde par jour par défaut ; patients sans changement masqués par défaut.
+
+## 0.182.0 — essai sur place : comparer le contenu des documents du DPI (29 décembre 2026)
+
+- **Demande du porteur** (29 décembre 2026) : comparer aussi le contenu des documents ; d'abord ajouter aux essais prévus sur place ce qu'il faut savoir avant de développer.
+- **Écran** : `app/analyse-dpi.html`, « Essayer la comparaison entre deux sauvegardes ». Le DPI remplace sa sauvegarde à chaque fois : premier relevé gardé en mémoire (page laissée ouverte, poste verrouillé), second relevé après l'arrivée de la sauvegarde suivante. Le premier donne déjà un bilan. Essai aussi sur deux sauvegardes fictives.
+- **Ce que l'essai mesure, par sorte de document** : fichiers identiques, refaits sans changement, changés seulement par la date d'édition, par des nombres, par l'ordre ou par le texte ; documents numérisés, protégés, abîmés ; stabilité des noms et des dates de fichiers ; temps de lecture ; prescriptions reconnaissables d'une sauvegarde à l'autre ; documents acceptés ou refusés par la réunion pour l'impression. Contrôle de quelques documents à l'écran et essai d'impression facultatif.
+- **Bilan** (`essai-comparaison-documents.txt`) : nombres et formes de lignes, sans patient, professionnel, médicament, date ni dose ; une forme de ligne seulement si trois patients au moins l'ont ; mots de la liste fixe seulement. À relire avant de transmettre, jamais dans le dépôt.
+- **Nouveau** : cette page ouvre maintenant les dossiers `documents` (numérisés compris), seulement pour cet essai ; le texte reste en mémoire jusqu'à la fermeture. À signaler au délégué à la protection des données et au service informatique avant l'essai.
+- **Fichiers** : `app/js/analyse-dpi/comparaison.js`, `app/js/analyse-dpi/ecran-comparaison.js` (nouveaux), `ecran.js`, `exemples.js`. Tests : `tests/comparaison-dpi.test.js`, parcours des écrans partie 11.
+- À reporter : `docs/fiche-technique.md`, `kit/14`, `docs/architecture.md`.
