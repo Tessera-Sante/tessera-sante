@@ -102,10 +102,18 @@
   async function noterImport(sv, copie) { await tracer(sv, { fichier: copie }, 'import'); }
 
   // ------------------------------------------------------------ Comparer deux sauvegardes
-  async function lireUnites(sv, g) {
+  /** `connus` : Map partagée ; fournie, le contenu des documents est relevé pour être comparé (comparaison-documents.js). */
+  async function lireUnites(sv, g, connus) {
     var r = [], l = lots(g);
-    for (var i = 0; i < l.length; i++) { var o = await lireCopie(sv, l[i]); await tracer(sv, l[i], 'lu'); r = r.concat(await SIC.lectureDpi.lire(SIC.lectureDpi.depuisArchive(o.octets))); }
+    for (var i = 0; i < l.length; i++) { var o = await lireCopie(sv, l[i]); await tracer(sv, l[i], 'lu'); var src = SIC.lectureDpi.depuisArchive(o.octets), un = await SIC.lectureDpi.lire(src); if (connus) await SIC.comparaisonDocuments.relever(src, un, connus); r = r.concat(un); }
     return r;
+  }
+  /** Ouvre un document d'une des sauvegardes comparées ; lecture inscrite au journal, avec le numéro de séjour. */
+  function ouvrirPiece(sv, g, fichier, iep) {
+    return montrer(fichier.split('/').pop(), async function (forme) {
+      for (var x of lots(g)) { var src = SIC.lectureDpi.depuisArchive((await lireCopie(sv, x)).octets); if (src.noms.indexOf(fichier) >= 0) { await tracer(sv, x, forme, iep); return { nom: fichier, octets: await src.lire(fichier) }; } }
+      throw new Error('Document introuvable dans cette sauvegarde.');
+    });
   }
   var ALERTES = {
     absents: function (x) { return x.n + ' patient(s) sur ' + x.sur + ' (' + x.part + ' %) ne sont plus dans la récente'; },
@@ -131,7 +139,7 @@
       groupe('Patients absents de la récente', e.partis, p), groupe('Patients nouveaux dans la récente', e.arrives, p),
       groupe('Lit différent', e.lits, function (x) { return x.patient.nomComplet + ' : ' + (x.avant || 'sans lit') + ' puis ' + (x.apres || 'sans lit'); }),
       groupe('Documents en plus ou en moins', e.documents, function (x) { return p(x.patient) + ' : ' + x.avant + ' document(s) puis ' + x.apres + (x.disparus.length ? ' ; absents de la récente : ' + x.disparus.slice(0, 10).join(', ') + (x.disparus.length > 10 ? '…' : '') : ''); }),
-      h('p', { class: 'se-etat se-ambre', text: 'Un écart peut être normal : sortie, entrée, changement de lit, document ajouté. L’absence d’écart ne prouve rien non plus : le contenu des documents (traitements, doses, allergies) n’est pas comparé. Ouvrez-les et vérifiez auprès du patient, du médecin ou de la pharmacie.' }));
+      h('p', { class: 'se-etat se-ambre', text: 'Un écart peut être normal : sortie, entrée, changement de lit, document ajouté. L’absence d’écart ne prouve rien non plus : le contenu des documents n’est pas comparé ici (voir « Tableau des changements… »). Ouvrez-les et vérifiez auprès du patient, du médecin ou de la pharmacie.' }));
   }
   async function dialogueComparer(sv) {
     var l; try { l = (await listeSauvegardes(sv)).filter(function (g) { return lots(g).length; }); } catch (e) { U.alerte(e.message || String(e)); return; }
@@ -386,5 +394,5 @@
   /** Clé remise aux postes au prochain enregistrement, ou null si la fonction est désactivée. */
   async function cleADeposer() { return active() ? s().cleSauvegardeDpi() : null; }
 
-  U.sauvegardeDpi = { lireUnites: lireUnites, lots: lots, incident: incident, peutChoisir: peutChoisir, dialogueChoisir: dialogueChoisir, ALERTES: ALERTES, listeSauvegardes: listeSauvegardes, resume: resume, deCote: deCote, lireCopie: lireCopie, tracer: tracer, choisie: choisie, dateCopie: dateCopie, choixActivation: choixActivation, enregistrerChoix: enregistrerChoix, noterImport: noterImport, tenirGarde: tenirGarde, derniereCopie: derniereCopie, active: active, services: services, vue: vue, panneauLecture: panneauLecture, reglagesPostes: reglagesPostes, cleADeposer: cleADeposer, bandeau: bandeau };
+  U.sauvegardeDpi = { ouvrirPiece: ouvrirPiece, lireUnites: lireUnites, lots: lots, incident: incident, peutChoisir: peutChoisir, dialogueChoisir: dialogueChoisir, ALERTES: ALERTES, listeSauvegardes: listeSauvegardes, resume: resume, deCote: deCote, lireCopie: lireCopie, tracer: tracer, choisie: choisie, dateCopie: dateCopie, choixActivation: choixActivation, enregistrerChoix: enregistrerChoix, noterImport: noterImport, tenirGarde: tenirGarde, derniereCopie: derniereCopie, active: active, services: services, vue: vue, panneauLecture: panneauLecture, reglagesPostes: reglagesPostes, cleADeposer: cleADeposer, bandeau: bandeau };
 })();

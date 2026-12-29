@@ -28,12 +28,12 @@
     var n = naissances || {};
     return [
       { id: 'P01', ipp: '900101', nom: 'ALPHA (fictif)', prenom: 'Camille', nomNaissance: 'ALPHA (fictif)', sexe: 2, naissance: n.P01 || '1985-01-03', lit: 'HD12-P', entree: t - 40 * J, medecin: 'Dr ARNAUD (fictif)', proches: [{ qualite: 'M.', nom: 'ALPHA (fictif)', prenom: 'Lou', lien: 'FRATRIE', tel1: '02 00 00 00 01', confiance: true, aprevenir: true }] },
-      { id: 'P02', ipp: '900102', nom: 'BRAVO (fictif)', prenom: 'Dominique', nomNaissance: 'BRAVO (fictif)', sexe: 1, naissance: n.P02 || '1993-06-07', lit: 'HD16-F', entree: t - 35 * J, medecin: 'Dr BENOIT (fictif)', proches: [] },
+      { id: 'P02', ipp: '900102', nom: 'BRAVO (fictif)', prenom: 'Dominique', nomNaissance: 'BRAVO (fictif)', sexe: 1, naissance: n.P02 || '1993-06-07', lit: 'HD16-F', entree: t - 35 * J, medecin: 'Dr BENOIT (fictif)', proches: [], textes: { 'allergies_et_antecedents.pdf': ['Arachide : allergie moderee (fictif)', 'Penicilline : allergie severe (fictif)', 'Saisi le 24/12/2026 par une soignante fictive'] } },
       { id: 'P05', ipp: '900105', nom: 'ECHO (fictif)', prenom: 'Noa', nomNaissance: 'ECHO (fictif)', sexe: 2, naissance: n.P05 || '2010-09-19', lit: 'HD10-P', entree: t - 8 * J, medecin: '', absent: true, proches: [{ qualite: 'Mme', nom: 'ECHO (fictif)', prenom: 'Andrea', lien: 'MERE', tel1: '02 00 00 00 02', representantLegal: true, aprevenir: true }] },
       { id: 'K', ipp: '900121', nom: 'KILO (fictif)', prenom: 'Jean Charles', nomNaissance: 'LIMA (fictif)', sexe: 1, naissance: '1961-02-14', lit: 'HD3-P', entree: t - J, medecin: 'Dr CHEN (fictif)', proches: [] }
     ];
   }
-  /** Fichiers : [{ nom, contenu }]. o : { t, naissances, patients, base }. */
+  /** Fichiers : [{ nom, contenu }]. `textes` d'un patient : lignes ajoutées à un document, par nom de fichier sans numéro. o : { t, naissances, patients, base }. */
   function fichiers(o) {
     o = o || {};
     var t = o.t || Date.now(), base = o.base || '', l = [], lignes = [];
@@ -43,7 +43,7 @@
       var complet = p.nom + ' ' + p.prenom + (p.sexe === 2 ? ' née ' : ' né ') + p.nomNaissance, ne = jour(Date.parse(p.naissance + 'T12:00:00'));
       function doc(libelle, url, type) { return [libelle, heure(t), '4-EVT', url, '.PDF', '', jour(t) + ' - 06:00:00', type || libelle]; }
       var docs = [doc('Allergies et antécédents', 'autres/allergies_et_antecedents.pdf'), doc('Historique prescriptions/réalisations', 'autres/prescriptionsRealisation.pdf'), doc('Courrier d’entrée (fictif)', 'documents/Courrier_entree_' + p.ipp + '.pdf', 'Courrier')];
-      docs.forEach(function (d) { mettre(rep + '/' + d[3], pdf([d[0], complet, 'Document entierement fictif'])); });
+      docs.forEach(function (d) { mettre(rep + '/' + d[3], pdf([d[0], complet, 'Document entierement fictif'].concat((p.textes || {})[d[3].split('/').pop().replace(/_\d+/g, '')] || []))); });
       mettre(rep + '/donneesPatient.js', "var dateExtrac='" + jour(t) + " - 06:00:00';\nvar sexePat='" + p.sexe + "';\nvar nomPrenom=" + js(complet) + ";\nvar dateNaissance='" + ne + "';\nvar numIPP='" + p.ipp + "';\nvar numIEP='" + iep + "';\nvar listePersonnesConcernees = " +
         js((p.proches || []).map(function (x) { return Object.assign({ adresse: { rue: '1 rue Fictive', codePostal: '00000', ville: 'Fictiville' }, tel2: '', mail1: '', confiance: false, aprevenir: false, nePasPrevenir: false, representantLegal: false, decede: false, supprime: false }, x); })) + ';\n');
       mettre(rep + '/listeAutres.js', 'var donneesListAutresPatient = ' + js(docs.slice(0, 2)) + ';\n'); mettre(rep + '/listeDocuments.js', 'var donneesListDocPatient = ' + js(docs.slice(2)) + ';\n');

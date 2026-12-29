@@ -3,11 +3,12 @@
  * Tableau des changements entre les sauvegardes du DPI (0.181.0, demandes du porteur des 28 et 29 décembre 2026) : une colonne par
  * sauvegarde des 7 derniers jours, une ligne par patient, avec les entrées, les sorties, l'identité, le lit et les documents. Sert à
  * repérer à partir de quelle sauvegarde les données ont changé. Calcul : lecture-dpi.js (`tableau`). Tessera montre, l'agent conclut.
- * Chaque sauvegarde lue est inscrite au journal. Les prescriptions n'y sont pas : leur lecture attend l'essai sur de vrais PDF.
+ * Chaque sauvegarde lue est inscrite au journal. Le contenu des documents est comparé depuis la 0.184.0 (comparaison-documents.js), sauf les
+ * prescriptions et la feuille d'administration, refaites à chaque sauvegarde.
  */
 (function () {
   'use strict';
-  var SIC = self.SIC, U = SIC.ui, h = U.h, S = U.sauvegardeDpi, L = SIC.lectureDpi, JOURS = 7;
+  var SIC = self.SIC, U = SIC.ui, h = U.h, S = U.sauvegardeDpi, L = SIC.lectureDpi, K = SIC.comparaisonDocuments, JOURS = 7;
   function s() { return U.App.session; }
   function deux(n) { return String(n).padStart(2, '0'); }
   function jour(t) { var d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
@@ -26,7 +27,8 @@
     return r;
   }
 
-  function cellule(l, x, ouvert) {
+  /** `voir` : ouvre le détail des lignes changées (absent à l'impression). */
+  function cellule(l, x, ouvert, voir) {
     var c = x.c;
     if (x.etat === 'meme') return h('td', { class: 'td-meme', text: 'Inchangé' });
     if (x.etat === 'present') return h('td', { text: 'Présent' });
@@ -37,9 +39,27 @@
     var det = [];
     c.champs.forEach(function (y) { det.push(y.libelle + ' : « ' + (y.avant || 'vide') + ' » puis « ' + (y.apres || 'vide') + ' »'); });
     if (c.documents) { if (c.documents.disparus.length) det.push('Disparus : ' + c.documents.disparus.join(', ')); if (c.documents.ajoutes.length) det.push('Ajoutés : ' + c.documents.ajoutes.join(', ')); }
-    return h('td', { class: c.champs.length ? 'td-alerte' : c.documents && c.documents.disparus.length ? 'td-attention' : 'td-change' },
+    var ct = c.contenus || [], remplace = ct.some(function (y) { return y.etat === 'remplace'; });
+    return h('td', { class: c.champs.length || remplace ? 'td-alerte' : c.documents && c.documents.disparus.length ? 'td-attention' : 'td-change' },
       c.champs.length ? h('b', { text: 'Identité modifiée' }) : null, c.lit ? h('span', { text: 'Lit ' + (c.lit.avant || 'vide') + ' puis ' + (c.lit.apres || 'vide') }) : null, c.documents ? h('span', { text: 'Documents : ' + c.documents.avant + ' puis ' + c.documents.apres }) : null,
+      ct.length ? h('span', { 'data-dpi-contenu': ct.length, text: 'Contenu modifié : ' + ct.map(function (y) { return y.libelle + (y.etat === 'remplace' ? ' (fichier remplacé)' : ''); }).join(', ') }) : null,
+      ct.length && voir ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Voir les lignes modifiées, ' + l.patient.nomComplet, onclick: voir }, 'Voir les lignes…') : null,
       det.length ? h('details', { open: !!ouvert }, h('summary', { text: 'Détail' }), h('ul', {}, det.map(function (y) { return h('li', { text: y }); }))) : null);
+  }
+
+  /** Lignes changées des documents d'un patient, entre deux sauvegardes ; ouverture inscrite au journal. */
+  async function detail(sv, l, x, ga, gb) {
+    var p = l.patient; try { await S.tracer(sv, { fichier: gb.copie }, 'lu', p.iep); } catch (e) { U.alerte(e.message || String(e)); return; }
+    function cote(u) { return h('td', {}, u ? [h('small', { class: 'muted', text: 'Page ' + u.page }), h('span', { text: u.t })] : h('small', { class: 'muted', text: '–' })); }
+    U.modale('Documents modifiés : ' + p.nomComplet, h('div', { class: 'pile', 'data-dpi-lignes': '' },
+      h('p', { class: 'se-etat se-ambre', text: 'Entre la sauvegarde du ' + court(ga.t) + ' et celle du ' + court(gb.t) + '. Tessera montre les lignes telles qu’elles sont écrites, sans dire laquelle est juste. En cas de doute, ouvrez les deux documents.' }),
+      S.deCote(sv, gb.copie) || S.deCote(sv, ga.copie) ? h('p', { class: 'se-etat se-rouge', text: 'Une de ces sauvegardes est mise de côté : ne vous en servez pas pour soigner.' }) : null,
+      x.c.contenus.map(function (d) {
+        var rangs = d.paires.concat(d.moins.map(function (u) { return [u, null]; }), d.plus.map(function (u) { return [null, u]; })).sort(function (a, b) { var i = a[0] || a[1], j = b[0] || b[1]; return i.page - j.page; });
+        return h('section', { class: 'pile' }, h('h3', { text: d.libelle }), h('p', { text: K.ETATS[d.etat] + '.' }),
+          rangs.length ? h('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': 'Lignes modifiées, ' + d.libelle }, h('table', { class: 'lignes-dpi' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Avant (' + court(ga.t) + ')' }), h('th', { scope: 'col', text: 'Après (' + court(gb.t) + ')' }))), h('tbody', {}, rangs.map(function (r) { return h('tr', {}, cote(r[0]), cote(r[1])); })))) : null,
+          h('div', { class: 'actions gauche' }, h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Ouvrir l’ancien document, ' + d.libelle, onclick: function () { S.ouvrirPiece(sv, ga, d.avant, p.iep); } }, 'Ouvrir l’ancien'), h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Ouvrir le nouveau document, ' + d.libelle, onclick: function () { S.ouvrirPiece(sv, gb, d.apres, p.iep); } }, 'Ouvrir le nouveau')));
+      })), [{ texte: 'Fermer' }], { large: true });
   }
 
   /** `o` : { tout (patients sans changement compris), imprime, lire(g) (choisir cette sauvegarde), sv }. */
@@ -53,19 +73,19 @@
         c.incomplete ? h('small', { text: 'Incomplète, non comparée' }) : null, c.alertes.length ? h('small', { text: 'Changement important' }) : null,
         S.deCote(o.sv, g.copie) ? h('small', { text: 'Mise de côté' }) : g === lue ? h('small', { text: choix ? 'Choisie' : 'Lue en ce moment' }) : null,
         o.lire && g !== lue && !c.incomplete ? h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Lire la sauvegarde du ' + court(g.t), onclick: function () { o.lire(g); } }, 'Lire celle-ci…') : null);
-    }))), h('tbody', {}, lignes.length ? lignes.map(function (l) { return h('tr', {}, h('th', { scope: 'row' }, h('b', { text: (l.patient.nom + ' ' + l.patient.prenom).trim() || l.patient.nomComplet }), h('small', { text: (l.patient.lit ? l.patient.lit + ', ' : '') + 'IPP ' + l.patient.ipp })), l.cellules.map(function (x) { return cellule(l, x, o.imprime); })); })
+    }))), h('tbody', {}, lignes.length ? lignes.map(function (l) { return h('tr', {}, h('th', { scope: 'row' }, h('b', { text: (l.patient.nom + ' ' + l.patient.prenom).trim() || l.patient.nomComplet }), h('small', { text: (l.patient.lit ? l.patient.lit + ', ' : '') + 'IPP ' + l.patient.ipp })), l.cellules.map(function (x, n) { return cellule(l, x, o.imprime, o.imprime ? null : function () { detail(o.sv, l, x, cols[x.depuis], cols[n]); }); })); })
       : h('tr', {}, h('td', { colspan: cols.length + 1, text: 'Aucun changement entre ces sauvegardes.' }))));
   }
   function alertes(cols, r) {
     var l = []; cols.forEach(function (g, n) { r.colonnes[n].alertes.forEach(function (a) { l.push(court(g.t) + ' : ' + S.ALERTES[a.cle](a) + '.'); }); });
     return l.length ? h('div', { class: 'se-etat se-rouge', role: 'alert', 'data-dpi-tableau-alertes': l.length }, h('p', {}, h('b', { text: 'Changements importants, par rapport à la sauvegarde précédente' })), h('ul', {}, l.map(function (x) { return h('li', { text: x }); })), h('p', { text: 'Cela peut être normal, ou venir d’une sauvegarde incomplète ou falsifiée. Vérifiez avec l’équipe et le service informatique.' })) : null;
   }
-  var NOTE = 'Chaque colonne est comparée à la sauvegarde complète précédente. Le contenu des documents (traitements, doses, allergies) n’est pas comparé : l’absence de changement ici ne garantit rien.';
+  var NOTE = 'Chaque colonne est comparée à la sauvegarde complète précédente. Le contenu des documents est comparé, sauf celui des prescriptions et de la feuille d’administration, que le DPI refait à chaque sauvegarde : ouvrez-les pour vérifier traitements et doses. L’absence de changement ici ne garantit rien.';
 
   async function dialogue(sv) {
     var l; try { l = (await S.listeSauvegardes(sv)).filter(function (g) { return S.lots(g).length; }); } catch (e) { U.alerte(e.message || String(e)); return; }
     if (l.length < 2) { U.alerte('Il faut au moins deux sauvegardes entières pour voir les changements.'); return; }
-    var lues = {}, ratees = {}, tour = 0, cols = [], r = null, zone = h('div', { class: 'pile' }), etat = h('p', { class: 'muted', role: 'status' });
+    var connus = new Map(), lues = {}, ratees = {}, tour = 0, cols = [], r = null, zone = h('div', { class: 'pile' }), etat = h('p', { class: 'muted', role: 'status' });
     var quoi = h('select', { onchange: charger, 'data-dpi-colonnes': '' }, h('option', { value: '', text: 'Une par jour (la dernière du jour)' }), h('option', { value: 'toutes', text: 'Toutes les sauvegardes' })), tout = h('input', { type: 'checkbox', onchange: dessiner });
     function choisir(g) { return S.dialogueChoisir(sv, g.copie).then(function () { if (zone.isConnected) charger(); }); }
     function dessiner() {
@@ -79,12 +99,12 @@
       for (var i = 0; i < voulues.length; i++) {
         var g = voulues[i]; if (lues[g.copie] || ratees[g.copie]) continue;
         etat.textContent = 'Lecture de la sauvegarde ' + (i + 1) + ' sur ' + voulues.length + '…';
-        try { lues[g.copie] = await S.lireUnites(sv, g); } catch (e) { console.error(e); ratees[g.copie] = 1; }
+        try { lues[g.copie] = await S.lireUnites(sv, g, connus); } catch (e) { console.error(e); ratees[g.copie] = 1; }
         if (moi !== tour || !zone.isConnected) return;
       }
       cols = voulues.filter(function (g) { return lues[g.copie]; });
       if (cols.length < 2) { etat.textContent = ''; zone.appendChild(h('p', { class: 'texte-bad', role: 'alert', text: 'Moins de deux sauvegardes lisibles sur ces 7 jours : rien à comparer.' })); return; }
-      r = L.tableau(cols.map(function (g) { return { unites: lues[g.copie] }; }), SIC.secours.options(U.config()).ecarts); dessiner();
+      r = L.tableau(cols.map(function (g) { return { unites: lues[g.copie] }; }), SIC.secours.options(U.config()).ecarts, K.comparer); dessiner();
     }
     async function imprimer() {
       if (!r) throw new Error('Attendez la fin de la lecture.');

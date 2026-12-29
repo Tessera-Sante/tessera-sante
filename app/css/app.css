@@ -2064,6 +2064,8 @@ dialog.fenetre-tableau-dpi { width: min(1400px, 96vw); max-width: 96vw; }
 .tableau-dpi .td-attention { background: var(--warn-soft); color: var(--warn); }
 .tableau-dpi .td-alerte { background: var(--bad-soft); color: var(--bad); }
 @media (max-width: 640px) { .tableau-dpi tr > th:first-child { min-width: 110px; max-width: 110px; } }
+.lignes-dpi td, .lignes-dpi th { width: 50%; white-space: normal; vertical-align: top; overflow-wrap: anywhere; }
+.lignes-dpi td small, .lignes-dpi td span { display: block; }
 .tableau-dpi-imprime { page: im-plan; }
 .tableau-dpi-imprime .tableau-dpi th, .tableau-dpi-imprime .tableau-dpi td { min-width: 0; position: static; }
 .tableau-dpi-imprime tr { break-inside: avoid; }

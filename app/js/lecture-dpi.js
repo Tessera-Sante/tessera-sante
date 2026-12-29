@@ -97,13 +97,15 @@
   var IDENTITE = [['nom', 'nom'], ['prenom', 'prénom'], ['nomNaissance', 'nom de naissance'], ['naissance', 'date de naissance'], ['sexe', 'sexe'], ['ipp', 'IPP']];
   function ranger(l) { var m = new Map(); l.forEach(function (u) { u.patients.forEach(function (p) { m.set(p.iep || 'ipp ' + p.ipp, p); }); }); return m; }
   function nomSexe(v) { return v === '1' ? 'masculin' : v === '2' ? 'féminin' : v; }
-  /** Ce qui change d'une sauvegarde à l'autre pour un même séjour : { champs, lit: { avant, apres } | null, documents: { avant, apres, disparus, ajoutes } | null, communs }. */
-  function changements(p, q) {
+  /** Ce qui change d'une sauvegarde à l'autre pour un même séjour : { champs, lit: { avant, apres } | null, documents: { avant, apres, disparus, ajoutes } | null, communs, contenus: [{ libelle, etat, moins, plus, paires }] }. */
+  function changements(p, q, comparer) {
     function presents(x) { return x.documents.filter(function (d) { return d.fichier; }); }
     function absents(l, autre) { var la = {}; autre.forEach(function (d) { la[chemin(d.url).toLowerCase()] = 1; }); return l.filter(function (d) { return !la[chemin(d.url).toLowerCase()]; }).map(function (d) { return d.libelle || d.type || 'Document'; }); }
     var da = presents(p), db = presents(q), disparus = absents(da, db), ajoutes = absents(db, da);
+    // Contenu des documents présents dans les deux (0.184.0) : `comparer` vient de comparaison-documents.js
+    var contenus = []; if (comparer) { var parUrl = {}; da.forEach(function (d) { parUrl[chemin(d.url).toLowerCase()] = d; }); db.forEach(function (d) { var a = parUrl[chemin(d.url).toLowerCase()], x = a && comparer(a, d); if (x) contenus.push(Object.assign({ libelle: d.libelle || d.type || 'Document', avant: a.fichier, apres: d.fichier, numerise: d.numerise }, x)); }); }
     return { champs: IDENTITE.filter(function (c) { return p[c[0]] !== q[c[0]]; }).map(function (c) { var x = c[0] === 'sexe'; return { libelle: c[1], avant: x ? nomSexe(p.sexe) : p[c[0]], apres: x ? nomSexe(q.sexe) : q[c[0]] }; }),
-      lit: p.lit !== q.lit ? { avant: p.lit, apres: q.lit } : null, documents: disparus.length || ajoutes.length || da.length !== db.length ? { avant: da.length, apres: db.length, disparus: disparus, ajoutes: ajoutes } : null, communs: da.length };
+      lit: p.lit !== q.lit ? { avant: p.lit, apres: q.lit } : null, documents: disparus.length || ajoutes.length || da.length !== db.length ? { avant: da.length, apres: db.length, disparus: disparus, ajoutes: ajoutes } : null, communs: da.length, contenus: contenus };
   }
   function ecarts(avant, apres) {
     var a = ranger(avant), b = ranger(apres), r = { avant: a.size, apres: b.size, partis: [], arrives: [], identites: [], lits: [], documents: [], communs: 0 };
@@ -143,11 +145,11 @@
   /**
    * Tableau des changements sur plusieurs sauvegardes (0.181.0), de la plus ancienne à la plus récente. `liste` : [{ unites }] lues par
    * `lire` ; `seuils` : ceux d'`alertes`. Rend { colonnes: [{ patients, entrees, sorties, modifies, incomplete, alertes }], lignes: [{ patient,
-   * cellules: [{ etat, c }], change }] }. États : `present` (rien à comparer avant), `meme`, `change` (c : changements), `entree`, `retour`,
+   * cellules: [{ etat, c, depuis (rang de la sauvegarde comparée) }], change }] }. États : `present` (rien à comparer avant), `meme`, `change` (c : changements), `entree`, `retour`,
    * `sortie` (n'y est plus), `absent`, `inconnu` (unité non lue ou sauvegarde incomplète). Une sauvegarde incomplète n'est jamais comparée : la
    * suivante l'est à la dernière complète. Un patient n'est dit parti que si son unité est bien dans la sauvegarde.
    */
-  function tableau(liste, seuils) {
+  function tableau(liste, seuils, comparer) {
     var cols = liste.map(function (x) {
       var inc = !x.unites.length || x.unites.some(function (u) { return u.sansDossier.length; }), codes = {}, m = new Map();
       if (!inc) x.unites.forEach(function (u) { codes[u.code] = 1; ranger([u]).forEach(function (p, k) { m.set(k, { p: p, unite: u.code }); }); });
@@ -162,16 +164,16 @@
       dernieres[k] = c;
     });
     var lignes = Array.from(cles.entries()).map(function (e) {
-      var avant = null, parti = false, change = false, vue = {};   // vue : unités déjà lues avant cette sauvegarde
-      var cel = cols.map(function (c) {
+      var avant = null, vuAu = -1, parti = false, change = false, vue = {};   // vue : unités déjà lues avant cette sauvegarde
+      var cel = cols.map(function (c, rang) {
         if (c.sortie.incomplete) return { etat: 'inconnu' };
         var x = c.m.get(e[0]), r;
         if (x) {
-          if (avant && !parti) { var d = changements(avant.p, x.p); r = d.champs.length || d.lit || d.documents ? { etat: 'change', c: d } : { etat: 'meme' }; if (r.c) c.sortie.modifies++; }
+          if (avant && !parti) { var d = changements(avant.p, x.p, comparer); r = d.champs.length || d.lit || d.documents || d.contenus.length ? { etat: 'change', c: d, depuis: vuAu } : { etat: 'meme' }; if (r.c) c.sortie.modifies++; }
           else if (parti) { r = { etat: 'retour' }; c.sortie.entrees++; }
           else if (vue[x.unite]) { r = { etat: 'entree' }; c.sortie.entrees++; }
           else r = { etat: 'present' };
-          avant = x; parti = false;
+          avant = x; vuAu = rang; parti = false;
         } else if (!c.codes[(avant || e[1]).unite]) r = { etat: 'inconnu' };
         else if (avant && !parti) { r = { etat: 'sortie' }; parti = true; c.sortie.sorties++; }
         else r = { etat: 'absent' };
