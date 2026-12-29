@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.194.0', date: '2026-12-29', lignes: [
+      { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'sauvegardes', fonction: 'copie-sauvegarde-dpi', texte: 'Sauvegarde du DPI : l’alerte « aucune nouvelle sauvegarde » est réglée à 12 heures par défaut, au lieu de 36. Un délai déjà enregistré ne change pas : vérifiez-le dans Gardien des postes.' }
+    ] },
     { version: '0.191.0', date: '2026-12-29', lignes: [
       { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : une prescription écrite en deux parties (« … ET … ») donne maintenant deux lignes, à contrôler et à reprendre toutes les deux.' }
     ] },

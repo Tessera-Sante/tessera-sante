@@ -28,7 +28,7 @@ test('Réglages du gardien : chemins du dossier de secours', () => {
 
 test('Fichier des postes : contenu attendu, sans rien d’autre du paramétrage', () => {
   const f = JSON.parse(G.fichier({ etablissement: 'CH (fictif)', exports: { dossier: 'sorties' }, gardien: { actif: true, frequences: { locale: 60 }, secours: { chemin: 'D:\\Secours\\', seuil: 50 }, enregistreLe: '2026-12-24T18:00:00.000Z' } }));
-  assert.deepEqual(f, { format: 'tessera-gardien', v: 1, enregistreLe: '2026-12-24T18:00:00.000Z', actif: true, frequences: { locale: 60, secours: 15, integrite: 60 }, secours: { chemin: 'D:\\Secours', seuil: 50 }, echanges: { relais: '', navette: false, delai: 2, frequence: 2, cles: [] }, usb: { actif: false, delai: 72, frequence: 240, chiffree: false, cles: [] }, dpi: { actif: false, frequence: 60, garde: 7, delai: 36, cle: null, sources: [] }, exports: 'sorties' });
+  assert.deepEqual(f, { format: 'tessera-gardien', v: 1, enregistreLe: '2026-12-24T18:00:00.000Z', actif: true, frequences: { locale: 60, secours: 15, integrite: 60 }, secours: { chemin: 'D:\\Secours', seuil: 50 }, echanges: { relais: '', navette: false, delai: 2, frequence: 2, cles: [] }, usb: { actif: false, delai: 72, frequence: 240, chiffree: false, cles: [] }, dpi: { actif: false, frequence: 60, garde: 7, delai: 12, cle: null, sources: [] }, exports: 'sorties' });
 });
 
 test('Script du gardien : mêmes valeurs par défaut et mêmes bornes que Tessera', () => {
@@ -36,6 +36,7 @@ test('Script du gardien : mêmes valeurs par défaut et mêmes bornes que Tesser
   ['locale', 'secours', 'integrite'].forEach((k) => assert.ok(PS.includes('(Nombre $f.' + k + ' ' + d.frequences[k] + ' 5 1440)'), k));
   assert.ok(PS.includes('(Nombre $s.seuil ' + d.secours.seuil + ' 1 1000)'));
   assert.ok(PS.includes('(Nombre $e.delai ' + d.echanges.delai + ' 0 60)') && PS.includes('(Nombre $e.frequence ' + d.echanges.frequence + ' 1 60)'));
+  assert.ok(PS.includes('(Nombre $d.delai ' + d.dpi.delai + ' 0 720)'));
   assert.ok(PS.includes(G.DOSSIER + '\\' + G.FICHIER) && PS.includes("'tessera-gardien'"));
 });
 
@@ -86,10 +87,16 @@ const CLE_DPI = { g: 3, publique: 'B'.repeat(87) + '=' };
 
 test('Sauvegarde du DPI : désactivée par défaut, ni poste ni clé dans le fichier des postes', () => {
   const src = [{ poste: 'POSTE-1', service: 'U1', dossier: 'C:\\SauvegardeDPI\\' }], g = { dpi: { sources: src, garde: 5 }, dpiDepose: CLE_DPI };
-  assert.deepEqual(JSON.parse(G.fichier({ gardien: g })).dpi, { actif: false, frequence: 60, garde: 5, delai: 36, cle: null, sources: [] });
+  assert.deepEqual(JSON.parse(G.fichier({ gardien: g })).dpi, { actif: false, frequence: 60, garde: 5, delai: 12, cle: null, sources: [] });
   const oui = { validations: { etats: { 'copie-sauvegarde-dpi': { etat: 'accord', date: '2026-12-24', auteur: 'Direction (fictif)', dpoInforme: '2026-12-23' } } } };
-  assert.deepEqual(JSON.parse(G.fichier(Object.assign({ gardien: g }, oui))).dpi, { actif: true, frequence: 60, garde: 5, delai: 36, cle: CLE_DPI, sources: [{ poste: 'POSTE-1', service: 'U1', dossier: 'C:\\SauvegardeDPI', rangement: 'U1' }] });
+  assert.deepEqual(JSON.parse(G.fichier(Object.assign({ gardien: g }, oui))).dpi, { actif: true, frequence: 60, garde: 5, delai: 12, cle: CLE_DPI, sources: [{ poste: 'POSTE-1', service: 'U1', dossier: 'C:\\SauvegardeDPI', rangement: 'U1' }] });
   assert.equal(JSON.parse(G.fichier(Object.assign({ gardien: { dpi: { sources: src } } }, oui))).dpi.actif, false, 'sans clé enregistrée : rien');
+});
+
+test('Sauvegarde du DPI : alerte à 12 heures par défaut, un délai déjà enregistré est gardé', () => {
+  assert.equal(G.options({}).dpi.delai, 12);
+  assert.equal(SIC.model.CONFIG_DEFAUT.gardien.dpi.delai, 12);
+  [36, 24, 1, 0].forEach((n) => assert.equal(G.options({ gardien: { dpi: { delai: n } } }).dpi.delai, n));
 });
 
 test('Sauvegarde du DPI : saisies refusées, mêmes bornes que le script', () => {

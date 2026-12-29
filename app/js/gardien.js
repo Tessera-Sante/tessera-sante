@@ -10,7 +10,7 @@
   'use strict';
   var SIC = racine.SIC = racine.SIC || {};
   var FICHIER = 'reglages-gardien.json', DOSSIER = 'gardien';
-  var DEFAUT = { actif: false, frequences: { locale: 30, secours: 15, integrite: 60 }, secours: { chemin: '', seuil: 20 }, echanges: { relais: '', navette: false, delai: 2, frequence: 2, cles: [] }, usb: { delai: 72, frequence: 240, chiffree: false, cles: [] }, dpi: { frequence: 60, garde: 7, delai: 36, sources: [] } };
+  var DEFAUT = { actif: false, frequences: { locale: 30, secours: 15, integrite: 60 }, secours: { chemin: '', seuil: 20 }, echanges: { relais: '', navette: false, delai: 2, frequence: 2, cles: [] }, usb: { delai: 72, frequence: 240, chiffree: false, cles: [] }, dpi: { frequence: 60, garde: 7, delai: 12, sources: [] } };
   var FONCTION_USB = 'copie-cle-usb';   // onglet « Validations » : livrée désactivée
   var ECHANGE = [[1, 'minute'], [2, '2 minutes'], [5, '5 minutes'], [10, '10 minutes'], [30, '30 minutes'], [60, '60 minutes']], FREQUENCES = [[5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, 'heure'], [120, '2 heures'], [240, '4 heures'], [480, '8 heures'], [1440, '24 heures']];
 

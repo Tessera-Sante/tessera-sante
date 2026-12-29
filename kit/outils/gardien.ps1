@@ -105,7 +105,7 @@ function Normaliser($o) {
     usb = ($u.actif -eq $true); usbDelai = (Nombre $u.delai 72 1 720); usbFrequence = (Nombre $u.frequence 240 30 1440); usbChiffree = ($u.chiffree -eq $true)
     usbCles = @($u.cles | Where-Object { [string]$_ -match '^[0-9A-Fa-f]{8}$' } | ForEach-Object { ([string]$_).ToUpperInvariant() })
     dpiActif = ($d.actif -eq $true -and [string]$d.cle.publique -match '^[A-Za-z0-9+/]{87}=$'); dpiCle = [string]$d.cle.publique; dpiGeneration = (Nombre $d.cle.g 0 1 1000000); dpiSources = @(Sources-Dpi $d.sources); dpiRacines = (Racines-Dpi $d.sources)
-    dpi = (Nombre $d.frequence 60 15 1440); dpiGarde = (Nombre $d.garde 7 1 30); dpiDelai = (Nombre $d.delai 36 0 720)
+    dpi = (Nombre $d.frequence 60 15 1440); dpiGarde = (Nombre $d.garde 7 1 30); dpiDelai = (Nombre $d.delai 12 0 720)
     cles = @($e.cles | Where-Object { [string]$_ -match '^[0-9A-Fa-f]{8}$' } | ForEach-Object { ([string]$_).ToUpperInvariant() })
   }
 }
