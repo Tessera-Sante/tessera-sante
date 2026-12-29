@@ -122,7 +122,7 @@
     if (o.intervalle) r.push(['Entre deux prises', fr(o.intervalle) + ' h au moins']); if (o.max) r.push(['Maximum', fr(o.max.q) + ' ' + (o.max.unite || o.max.dit) + ' en ' + o.max.heures + ' h']);
     if (o.duree) r.push(['Durée', o.duree]); if (o.debut) r.push(['Dates', o.fin ? 'du ' + borne(o.debut) + ' au ' + borne(o.fin) : 'à partir du ' + borne(o.debut)]);
     if (o.consigne) r.push(['Consigne, recopiée', o.consigne]);
-    if (p.soin && p.soin.champs) r.push(['Champs à remplir dans le DPI', p.soin.champs]);
+    if (p.soin && p.soin.champs) r.push(['Rubriques à remplir quand le soin est coché', p.soin.champs]);
     return r;
   }
   return { lireTout: lireTout, alertes: alertes, bilan: bilan, compris: compris, forme: forme, VERDICTS: VERDICTS };

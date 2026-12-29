@@ -28,7 +28,7 @@
   /** Ce qui empêche de tenir la phrase pour comprise en entier : le médecin signe avant toute prise. */
   var DOUTE = ['condition', 'relatif', 'consigne', 'examen', 'titre', 'motif', 'besoin-ajout'];
   var DIRE = {
-    champs: 'Le DPI coupe la liste des champs de ce soin : relisez la consigne avec le PDF.', signe: 'Un signe du DPI est illisible (« ¿ ») dans la consigne : relisez le PDF.',
+    champs: 'Le DPI coupe la liste des rubriques de ce soin : relisez la consigne avec le PDF.', signe: 'Un signe du DPI est illisible (« ¿ ») dans la consigne : relisez le PDF.',
     'sans-horaire': 'Le DPI ne donne ni heure ni moment : choisissez les heures ; le médecin signera avant toute prise.',
     relatif: 'Heures comptées depuis la prescription (H0) : choisissez les heures.', condition: 'Moment fixe et condition à la fois : la condition est dans la consigne.',
     consigne: 'La consigne contient un nombre, une étape ou une exception : relisez-la.', dosage: 'Dosage non compris : à saisir.', forme: 'Forme non reconnue : à choisir.',
@@ -65,7 +65,7 @@
   var PAR_JOUR = { 1: ['08:00'], 2: ['08:00', '18:00'], 3: ['08:00', '12:00', '18:00'], 4: ['08:00', '12:00', '18:00', '22:00'] };
   // Nom d'une constante → mesures de la pancarte ; nom entier seulement : « pression artérielle debout » n'est pas reconnue
   var MESURES = [[/^(pression|tension) arterielle$|^ta$|^pa$/, ['pas', 'pad'], 'Pression artérielle'], [/^pouls$|^(frequence|rythme) cardiaque$/, ['fc'], 'Pouls'], [/^temperature( corporelle)?$/, ['temp'], 'Température'], [/^saturation( en (oxygene|o2))?$|^spo2$|^sao2$/, ['spo2'], 'Saturation en oxygène'], [/^(frequence|rythme) respiratoire$/, ['fr'], 'Fréquence respiratoire'],
-    [/^glycemie capillaire$|^dextro$/, ['gly'], 'Glycémie capillaire'], [/^(evaluation de la )?douleur$/, ['dou'], 'Douleur'], [/^score de glasgow$|^glasgow$/, ['gcs'], 'Score de Glasgow'], [/^poids$/, ['poids'], 'Poids'], [/^taille$/, ['taille'], 'Taille'], [/^diurese$/, ['sor'], 'Diurèse'], [/^selles$/, ['sel'], 'Selles']];
+    [/^glycemie capillaire$|^dextro$/, ['gly'], 'Glycémie capillaire'], [/^(evaluation de la )?douleur$/, ['dou'], 'Douleur'], [/^douleur ?:? ?evaluation$/, ['dou'], 'Douleur : évaluation'], [/^score de glasgow$|^glasgow$/, ['gcs'], 'Score de Glasgow'], [/^poids$/, ['poids'], 'Poids'], [/^taille$/, ['taille'], 'Taille'], [/^diurese$/, ['sor'], 'Diurèse'], [/^selles$/, ['sel'], 'Selles']];
   /** 'traitement', 'examen' ou 'soin' (soins et surveillances). */
   function genre(rx) { return rx.traitement ? 'traitement' : /^examen/.test(plat(rx.categorie)) || /^\d+ examens?(?!\p{L})/iu.test(rx.texte || '') ? 'examen' : 'soin'; }
   /** Nom du DPI sans le détail entre crochets (« PRESSION ARTERIELLE [Systolique / Diastolique…] »). */

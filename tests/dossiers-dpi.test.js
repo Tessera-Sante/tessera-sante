@@ -52,6 +52,8 @@ test('soins : liste des champs du DPI coupée, consigne en étapes (0.192.0)', a
   const lu = async (nom, corps) => R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], [['voie', 'Soins'], { nom: [nom], corps: [corps] }]), { pages: 200 })).prescriptions[0];
   assert.ok((await lu('SOIN FICTIF [Site / Aspect', '1 soin, matin, à partir du 20/12/2026, laver')).raisons.includes('champs'), 'fin de la liste introuvable : à relire');
   assert.ok((await lu('SOIN FICTIF [Site]', '1 soin, matin, à partir du 20/12/2026, prévenir : TA ¿ 160')).raisons.includes('signe'), '« ¿ » devant un nombre n’est jamais une puce');
+  const d = await lu('DOULEUR : ÉVALUATION [Echelle / Intensité , Commentaire]', '1 suivi, matin, à partir du 20/12/2026'), q = RD.placer(d, {});
+  assert.deepEqual([d.soin.nom, d.soin.champs, q.libelle, q.mesures], ['DOULEUR : ÉVALUATION', 'Echelle / Intensité , Commentaire', 'Douleur : évaluation', ['dou']]);
   assert.deepEqual((await lu('SOIN FICTIF [Site]', '1 soin, matin, à partir du 20/12/2026, laver [eau]')).posologie.consigne, 'laver [eau]');
 });
 
