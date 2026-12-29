@@ -122,13 +122,15 @@
     documentsMoins: function (x) { return x.n + ' document(s) en moins, pour ' + x.sur + ' dans l’ancienne (' + x.part + ' %), chez les patients présents dans les deux'; },
     documentsPlus: function (x) { return x.n + ' document(s) en plus, pour ' + x.sur + ' dans l’ancienne (' + x.part + ' %), chez les patients présents dans les deux'; }
   };
+  ALERTES.traitements = function (x) { return x.n + ' traitement(s) en cours changé(s) ou disparu(s), sur ' + x.sur + ' (' + x.part + ' %)'; };
+  ALERTES.signatures = function (x) { return x.n + ' traitement(s) au texte changé, avec les mêmes dates de création et de signature'; };
   /** Changements au-dessus des seuils (0.180.0) : signalés, jamais bloquants, sans conclure. `jours` : temps entre les deux sauvegardes. */
   function blocAlertes(e, jours) {
     var seuils = S.options(cfg()).ecarts, l = SIC.lectureDpi.alertes(e, seuils);
     if (!Object.keys(seuils).some(function (k) { return seuils[k]; })) return null;
     if (!l.length) return h('p', { class: 'se-etat', 'data-dpi-alertes': '0', text: 'Aucun changement au-dessus des seuils de l’établissement. Ce n’est pas une garantie : quelques lignes falsifiées peuvent passer sous les seuils.' });
     return h('div', { class: 'se-etat se-rouge', role: 'alert', 'data-dpi-alertes': l.length }, h('p', {}, h('b', { text: 'Changements importants entre ces deux sauvegardes' })),
-      h('ul', {}, l.map(function (x) { return h('li', { text: ALERTES[x.cle](x) + ' (signalé à partir de ' + x.seuil + (x.cle === 'identites' ? '' : ' %') + ').' }); })),
+      h('ul', {}, l.map(function (x) { return h('li', { text: ALERTES[x.cle](x) + ' (signalé à partir de ' + x.seuil + (x.cle === 'identites' || x.cle === 'signatures' ? '' : ' %') + ').' }); })),
       h('p', { text: (jours >= 2 ? jours + ' jours séparent ces sauvegardes : plus ce temps est long, plus des changements sont normaux. ' : '') + 'Cela peut s’expliquer (entrées, sorties, correction d’une identité) ou venir d’une sauvegarde incomplète ou falsifiée. Vérifiez avec l’équipe et le service informatique avant de vous fier à la récente. Rien n’est bloqué.' }));
   }
   function tableauEcarts(e, jours) {
@@ -318,7 +320,7 @@
   /** Réglage du module : quand la sauvegarde se lit. */
   function panneauLecture() {
     var o = S.options(cfg()).sauvegarde, sel = h('select', {}, [['incident', 'Seulement quand le mode secours est activé dans le service'], ['toujours', 'À tout moment']].map(function (x) { return h('option', { value: x[0], text: x[1], selected: x[0] === o }); }));
-    var e = S.options(cfg()).ecarts, seuils = [['absents', 'Patients absents de la récente (% de l’ancienne)'], ['nouveaux', 'Patients nouveaux dans la récente (% de la récente)'], ['identites', 'Identités différentes (nombre de patients)'], ['documents', 'Documents en plus ou en moins (% de l’ancienne)']]
+    var e = S.options(cfg()).ecarts, seuils = [['absents', 'Patients absents de la récente (% de l’ancienne)'], ['nouveaux', 'Patients nouveaux dans la récente (% de la récente)'], ['identites', 'Identités différentes (nombre de patients)'], ['documents', 'Documents en plus ou en moins (% de l’ancienne)'], ['traitements', 'Traitements en cours changés ou disparus (% de l’ancienne)'], ['signatures', 'Traitements changés sans nouvelle signature (nombre)']]
       .map(function (x) { return { cle: x[0], libelle: x[1], el: h('input', { type: 'number', min: 0, max: S.ECARTS[x[0]].max, step: 1, value: String(e[x[0]]), 'data-seuil': x[0] }) }; });
     function enregistrer() {
       var v = {};
@@ -326,7 +328,7 @@
       return U.secours.ecrire({ sauvegarde: sel.value, ecarts: v });
     }
     return h('section', { class: 'panneau pile' }, h('h2', { text: 'Lecture de la sauvegarde du DPI' }), h('p', { class: 'muted', text: 'Fonction « ' + (SIC.validations.fonction(D.FONCTION) || {}).libelle + ' » de l’onglet Validations' + (active() ? '.' : ', désactivée.') + ' Les rôles autorisés se règlent dans Rôles et accès ; les postes et les dossiers, dans Sauvegardes et exports → Gardien des postes.' }), h('label', {}, 'La sauvegarde se lit', sel),
-      h('h3', { text: 'Changements à signaler entre deux sauvegardes' }), h('p', { class: 'muted', text: 'Quand un agent compare deux sauvegardes, Tessera signale un changement à partir de ces valeurs (0 : jamais). C’est une alerte, jamais un blocage. Dans une petite unité, un seul départ pèse beaucoup : augmentez les pourcentages si l’alerte apparaît trop souvent.' }),
+      h('h3', { text: 'Changements à signaler entre deux sauvegardes' }), h('p', { class: 'muted', text: 'Quand un agent compare des sauvegardes, Tessera signale un changement à partir de ces valeurs (0 : jamais). Les traitements sont comparés dans le tableau des changements. C’est une alerte, jamais un blocage. Dans une petite unité, un seul départ pèse beaucoup : augmentez les pourcentages si l’alerte apparaît trop souvent.' }),
       h('div', { class: 'grille-2' }, seuils.map(function (x) { return h('label', {}, x.libelle, x.el); })),
       h('div', { class: 'actions gauche' }, h('button', { class: 'btn primaire', type: 'button', onclick: enregistrer }, 'Enregistrer')));
   }
@@ -394,5 +396,5 @@
   /** Clé remise aux postes au prochain enregistrement, ou null si la fonction est désactivée. */
   async function cleADeposer() { return active() ? s().cleSauvegardeDpi() : null; }
 
-  U.sauvegardeDpi = { ouvrirPiece: ouvrirPiece, lireUnites: lireUnites, lots: lots, incident: incident, peutChoisir: peutChoisir, dialogueChoisir: dialogueChoisir, ALERTES: ALERTES, listeSauvegardes: listeSauvegardes, resume: resume, deCote: deCote, lireCopie: lireCopie, tracer: tracer, choisie: choisie, dateCopie: dateCopie, choixActivation: choixActivation, enregistrerChoix: enregistrerChoix, noterImport: noterImport, tenirGarde: tenirGarde, derniereCopie: derniereCopie, active: active, services: services, vue: vue, panneauLecture: panneauLecture, reglagesPostes: reglagesPostes, cleADeposer: cleADeposer, bandeau: bandeau };
+  U.sauvegardeDpi = { montrer: montrer, ouvrirPiece: ouvrirPiece, lireUnites: lireUnites, lots: lots, incident: incident, peutChoisir: peutChoisir, dialogueChoisir: dialogueChoisir, ALERTES: ALERTES, listeSauvegardes: listeSauvegardes, resume: resume, deCote: deCote, lireCopie: lireCopie, tracer: tracer, choisie: choisie, dateCopie: dateCopie, choixActivation: choixActivation, enregistrerChoix: enregistrerChoix, noterImport: noterImport, tenirGarde: tenirGarde, derniereCopie: derniereCopie, active: active, services: services, vue: vue, panneauLecture: panneauLecture, reglagesPostes: reglagesPostes, cleADeposer: cleADeposer, bandeau: bandeau };
 })();

@@ -32,7 +32,7 @@
   var INDICATIONS = ['Anxiété', 'Agitation', 'Insomnie', 'Douleur légère à modérée', 'Douleur intense', 'Fièvre', 'Nausées ou vomissements', 'Constipation'];
   var CONSIGNES = ['À prendre au cours d’un repas', 'À jeun', 'Au moment du coucher', 'Avec un grand verre d’eau', 'À distance des autres traitements', 'Prise à surveiller'];
   // Tranche d'un moment écrit en toutes lettres : à l'intérieur, l'heure exacte est un réglage du service, pas un écart
-  var TRANCHES = { matin: ['05:00', '11:00'], 'réveil': ['05:00', '11:00'], midi: ['11:00', '15:00'], 'goûter': ['15:00', '17:30'], soir: ['17:00', '21:00'], coucher: ['20:30', '23:59'] };
+  var TRANCHES = { matin: ['05:00', '11:00'], 'réveil': ['05:00', '11:00'], midi: ['11:00', '15:00'], 'goûter': ['15:00', '17:30'], soir: ['17:00', '21:00'], coucher: ['20:30', '23:59'], 'matinée': ['05:00', '12:00'] };
   // Unités dont le contenu ne se déduit pas d'un dosage « par unité »
   var SANS_CONTENU = ['goutte', 'ml', 'application', 'cuillère à café', 'cuillère à soupe', 'l/min', 'injection', ''];
 
@@ -143,7 +143,8 @@
   function lireSource(s) {
     if (!s || typeof s !== 'object') return null;
     var l = s.lu && typeof s.lu === 'object' ? s.lu : null, ry = (l && l.rythme) || {};
-    return { texte: texte(s.texte, 1000), date: texte(s.date, 16), lu: l ? { dosages: lireDosages(l.dosages), forme: texte(l.forme, 80), voie: texte(l.voie, 8), unite: texte(l.unite, 30), quantite: texte(l.quantite, 12), sansHoraire: l.sansHoraire === true,
+    function repere(v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; }
+    return { texte: texte(s.texte, 1000), titre: texte(s.titre, 200), date: texte(s.date, 16), creee: texte(s.creee, 16), copie: repere(s.copie, 200), iep: texte(s.iep, 40), fichier: repere(s.fichier, 400), page: +s.page > 0 ? Math.floor(+s.page) : 0, lu: l ? { dosages: lireDosages(l.dosages), forme: texte(l.forme, 80), voie: texte(l.voie, 8), unite: texte(l.unite, 30), quantite: texte(l.quantite, 12), sansHoraire: l.sansHoraire === true, fin: typeof l.fin === 'string' ? texte(l.fin, 16) : null,
       rythme: { type: texte(ry.type, 10), intervalle: nombre(ry.intervalle) || 0, minimum: nombre(ry.minimum) || 0, maximum: nombre(ry.maximum) || 0 },
       prises: (Array.isArray(l.prises) ? l.prises : []).slice(0, 24).map(function (p) { p = p || {}; return { h: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.h) ? p.h : '', mot: TRANCHES[p.mot] ? p.mot : '', q: texte(p.q, 12) }; }) } : null };
   }
@@ -154,6 +155,7 @@
     function dose(t, c, q) { return t.unite === c.u ? nombre(q) : nombre(q) * c.v; }
     return !!x && !!y && x.u === y.u && proche(dose(a, x, qa), dose(b, y, qb));
   }
+  function jourHeure(v) { return v ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) + ' à ' + v.slice(11, 16) : ''; }
   function cleDosages(l) { return (l || []).map(function (d) { return sansAccent(d.s) + '|' + nombre(d.v) + '|' + d.u + '|' + d.pu + '|' + (d.pu ? nombre(d.pv) : ''); }).join('+'); }
   /** Écarts entre une prescription et ce que dit le DPI : [{ quoi, dpi, tessera }]. L'indication et la consigne n'en sont pas. */
   function ecarts(t, lu) {
@@ -163,6 +165,7 @@
     if (cleDosages(lu.dosages) !== cleDosages(t.dosages)) noter('Dosage', lu.dosages.map(libDosage).join(' + '), (t.dosages || []).map(libDosage).join(' + '));
     if (lu.forme && lu.forme !== t.forme) noter('Forme', lu.forme, t.forme);
     if (lu.voie && lu.voie !== t.voie) noter('Voie', lu.voie, t.voie);
+    if (typeof lu.fin === 'string' && lu.fin !== (t.fin || '')) noter('Fin', jourHeure(lu.fin) || 'sans date de fin', jourHeure(t.fin) || 'sans date de fin');
     var ry = t.rythme || {}, type = ry.type === 'jours' && ry.intervalle === 1 ? 'heures' : ry.type, noms = { heures: 'chaque jour', toutes: 'toutes les X heures', jours: 'tous les X jours', une: 'une seule fois', besoin: 'si besoin', continu: 'en continu' };
     if (lu.rythme.type !== type) { noter('Rythme', noms[lu.rythme.type], noms[ry.type]); return r; }
     if ((type === 'toutes' || type === 'jours') && lu.rythme.intervalle !== ry.intervalle) noter('Intervalle', String(lu.rythme.intervalle), String(ry.intervalle));

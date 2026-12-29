@@ -37,7 +37,7 @@
   var RAPPELS = [0, 90, 180, 365], RAPPEL_DEFAUT = 180, BILAN_JOURS = 30;
   var DIFFICULTES = ['Équipe pas assez informée', 'Compte ou mot de passe', 'Poste ou réseau', 'Impression des plans', 'Prescription par le médecin', 'Reprise dans le DPI trop longue'];
   // Sauvegardes du DPI comparées (0.180.0) : seuils au-delà desquels un changement est signalé (0 : jamais) ; parts en %, identités en nombre
-  var ECARTS = { absents: { defaut: 30, max: 100 }, nouveaux: { defaut: 30, max: 100 }, identites: { defaut: 1, max: 99 }, documents: { defaut: 30, max: 100 } };
+  var ECARTS = { absents: { defaut: 30, max: 100 }, nouveaux: { defaut: 30, max: 100 }, identites: { defaut: 1, max: 99 }, documents: { defaut: 30, max: 100 }, traitements: { defaut: 30, max: 100 }, signatures: { defaut: 1, max: 99 } };
   /** Modules qui peuvent n'être ouverts que pendant un incident, avec leur état par défaut (décision du 19 décembre 2026). */
   var MODULES = [{ id: 'prescriptions', libelle: 'Prescriptions et surveillance', defaut: 'incident' }, { id: 'transmissions', libelle: 'Transmissions', defaut: 'incident' }, { id: 'observations', libelle: 'Observations médicales', defaut: 'incident' }, { id: 'social', libelle: 'Suivi social', defaut: 'incident' }];
   var ETATS_MODULE = { toujours: 'Toujours ouvert', incident: 'Seulement pendant un incident' };

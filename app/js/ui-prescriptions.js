@@ -380,10 +380,10 @@
       h('ul', { class: 'rx-lignes' }, l.map(function (p) {
         var k = constat(p), at = P.attenteSignature(p, cfg()), agir = ecrit && P.peutAgir(p, roles, cfg());
         return h('li', { class: 'rx-ligne rx-face' + (at ? ' rx-suspendue' : ''), 'data-signer': p.id }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), at ? h('span', { class: 'badge warn', text: 'Signature d’abord' }) : h('span', { class: 'badge', text: 'Non signée' })),
-          h('div', { class: 'grille-2' }, h('div', {}, h('small', { class: 'muted', text: 'Écrit dans le DPI' + (p.source && p.source.date ? ', sauvegarde du ' + P.libDate(p.source.date) : '') }), h('div', { text: (p.source && p.source.texte) || '' })),
+          h('div', { class: 'grille-2' }, h('div', {}, h('small', { class: 'muted', text: 'Écrit dans le DPI' + (p.source && p.source.date ? ', sauvegarde du ' + P.libDate(p.source.date) : '') }), p.source && p.source.titre ? h('div', { text: p.source.titre }) : null, h('div', { text: (p.source && p.source.texte) || '' })),
             h('div', {}, h('small', { class: 'muted', text: 'Dans Tessera' }), h('div', { text: [p.dosage, p.voie ? L.voie(p.voie).libelle : '', resume(p)].filter(Boolean).join(' · ') }), p.consigne ? h('div', { text: 'Consigne : ' + p.consigne }) : null)),
           h('div', { class: k.ecart ? 'rx-attention' : 'rx-conforme', text: k.texte }), k.l ? h('ul', { class: 'rx-ecarts' }, k.l.map(function (x) { return h('li', { text: x.quoi + ' : ' + valeur(x, x.dpi) + ' dans le DPI, ' + valeur(x, x.tessera) + ' dans Tessera' }); })) : null,
-          agir ? h('div', { class: 'rx-actions' }, medecin ? h('button', { class: 'btn primaire petit', type: 'button', 'aria-label': 'Signer ' + p.libelle, onclick: function () { signer([p]); } }, 'Signer') : null, h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Modifier ' + p.libelle, onclick: function () { modaleModifier(f, p); } }, 'Modifier'), h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Arrêter ' + p.libelle, onclick: function () { modaleEtat(p, 'arretee'); } }, 'Arrêter')) : null);
+          h('div', { class: 'rx-actions' }, U.repriseDpi ? U.repriseDpi.boutonPdf(p) : null, agir ? [medecin ? h('button', { class: 'btn primaire petit', type: 'button', 'aria-label': 'Signer ' + p.libelle, onclick: function () { signer([p]); } }, 'Signer') : null, h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Modifier ' + p.libelle, onclick: function () { modaleModifier(f, p); } }, 'Modifier'), h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Arrêter ' + p.libelle, onclick: function () { modaleEtat(p, 'arretee'); } }, 'Arrêter')] : null));
       })));
   }
 
@@ -400,7 +400,7 @@
       h('small', { class: 'muted', text: 'Du ' + P.libDate(p.debut) + (p.fin ? ' au ' + P.libDate(p.fin) : ', sans date de fin') + ' · ' + P.ORIGINES[p.origine] + (p.protocole ? ' (' + p.protocole + ')' : '') + ' · ' + auteur(p.modifiePar || p.par, p.modifieNom || p.nom) + ', ' + quand(p.modifieLe || p.le) + (p.signature ? ' · signée par ' + auteur(p.signature.par, p.signature.nom) + ', ' + quand(p.signature.le) : '') }),
       h('div', { class: 'rx-actions' }, agir ? [bouton('Modifier', function () { modaleModifier(f, p); }, 'Modifier'),
         P.aSigner(p) && !P.peutMedecin(roles, cfg()) ? null : p.suspension ? bouton('Reprendre', async function () { try { await s().enregistrer('PRESCRIPTION_ETAT', Object.assign({ id: p.id, saisie: p.saisie, patientId: p.patientId, sejour: p.sejour, service: p.service, etat: 'reprise', nom: moi() }, signe(p))); } catch (e) { U.alerte(e.message); } }, 'Reprendre') : bouton('Suspendre', function () { modaleEtat(p, 'suspendue'); }, 'Suspendre'),
-        bouton('Arrêter', function () { modaleEtat(p, 'arretee'); }, 'Arrêter')] : null, p.versions.length || p.etats.length ? bouton('Historique', function () { modaleHistorique(p); }, 'Historique de') : null, U.transmissionsCiblees.boutonLien(f, { type: 'rx', element: p.id, rx: p.id, libelle: 'Prescription : ' + [p.libelle, p.dosage].filter(Boolean).join(' ') }, true)),
+        bouton('Arrêter', function () { modaleEtat(p, 'arretee'); }, 'Arrêter')] : null, U.repriseDpi && !P.aSigner(p) ? U.repriseDpi.boutonPdf(p) : null, p.versions.length || p.etats.length ? bouton('Historique', function () { modaleHistorique(p); }, 'Historique de') : null, U.transmissionsCiblees.boutonLien(f, { type: 'rx', element: p.id, rx: p.id, libelle: 'Prescription : ' + [p.libelle, p.dosage].filter(Boolean).join(' ') }, true)),
       U.transmissionsCiblees.reperes(f, function (l) { return l.lien.rx === p.id || l.id === p.transmission; }, p.transmission));
   }
   var trace = null;
@@ -427,7 +427,7 @@
       relit ? h('p', { class: 'alerte', text: 'Mode secours arrêté : lecture seule, le temps de tout ressaisir dans le DPI. Les nouvelles saisies se font dans le DPI.' }) : null, corps(c));
   }
   function boutonNouvelle(c) { return c.ecrit && P.peutPrescrire(c.roles, cfg()) ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { modaleNouvelle(c.f, c.sj); } }, 'Nouvelle prescription') : null; }
-  function ordonnance(f) { return dossier(f, boutonNouvelle, lignesOrdonnance); }
+  function ordonnance(f) { return dossier(f, function (c) { return [boutonNouvelle(c), U.repriseDpi ? U.repriseDpi.bouton(c) : null]; }, lignesOrdonnance); }
   function lignesOrdonnance(c0) {
     var f = c0.f, roles = c0.roles, ecrit = c0.ecrit, l = P.dePatient(st(), idsDe(f), c0.sj.id), t = Date.now();
     var actives = l.filter(function (p) { var x = P.statut(p, t); return x !== 'arretee' && x !== 'terminee'; }), passees = l.filter(function (p) { return actives.indexOf(p) < 0; });
@@ -530,5 +530,5 @@
       effetAnnulation: function (e) { return e.type === 'PRESCRIPTION' ? 'La prescription disparaît de l’ordonnance ; elle reste au journal.' : 'Le changement est annulé.'; }
     }
   });
-  U.prescriptions = { resume: resume, resumeV: resumeV, modaleNouvelle: modaleNouvelle, acces: acces, ecranPatient: ecranPatient, choixPatient: choixPatient, comparer: comparer, choixVersDossier: choixVersDossier, patientGarde: patientGarde, dossier: dossier, boutonNouvelle: boutonNouvelle, patients: patients, choix: choix, etat: st, idsDe: idsDe, sejourEnCours: sejourEnCours, rolesDans: rolesDans, nomP: nomP, moi: moi, auteur: auteur, quand: quand, champDate: champDate, modaleHistorique: modaleHistorique, fiches: fiches, ouverture: ouverture };
+  U.prescriptions = { formulaire: formulaire, resume: resume, resumeV: resumeV, modaleNouvelle: modaleNouvelle, acces: acces, ecranPatient: ecranPatient, choixPatient: choixPatient, comparer: comparer, choixVersDossier: choixVersDossier, patientGarde: patientGarde, dossier: dossier, boutonNouvelle: boutonNouvelle, patients: patients, choix: choix, etat: st, idsDe: idsDe, sejourEnCours: sejourEnCours, rolesDans: rolesDans, nomP: nomP, moi: moi, auteur: auteur, quand: quand, champDate: champDate, modaleHistorique: modaleHistorique, fiches: fiches, ouverture: ouverture };
 })();

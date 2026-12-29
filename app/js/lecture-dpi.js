@@ -107,11 +107,16 @@
     return { champs: IDENTITE.filter(function (c) { return p[c[0]] !== q[c[0]]; }).map(function (c) { var x = c[0] === 'sexe'; return { libelle: c[1], avant: x ? nomSexe(p.sexe) : p[c[0]], apres: x ? nomSexe(q.sexe) : q[c[0]] }; }),
       lit: p.lit !== q.lit ? { avant: p.lit, apres: q.lit } : null, documents: disparus.length || ajoutes.length || da.length !== db.length ? { avant: da.length, apres: db.length, disparus: disparus, ajoutes: ajoutes } : null, communs: da.length, contenus: contenus };
   }
-  function ecarts(avant, apres) {
-    var a = ranger(avant), b = ranger(apres), r = { avant: a.size, apres: b.size, partis: [], arrives: [], identites: [], lits: [], documents: [], communs: 0 };
+  /** Traitements en cours lus dans les documents d'un patient (comparaison-documents.js), et ce qui y a changé. */
+  function compterTraitements(t, p, contenus) {
+    p.documents.forEach(function (d) { if (d.contenu && d.contenu.traitements) t.total += d.contenu.traitements.enCours.length; });
+    contenus.forEach(function (x) { if (x.etat === 'traitements') { t.changes += x.paires.length; t.disparus += x.moins.length; t.sansSignature += x.sansSignature; } });
+  }
+  function ecarts(avant, apres, comparer) {
+    var a = ranger(avant), b = ranger(apres), r = { avant: a.size, apres: b.size, partis: [], arrives: [], identites: [], lits: [], documents: [], communs: 0, traitements: { changes: 0, disparus: 0, total: 0, sansSignature: 0 } };
     a.forEach(function (p, k) {
       var q = b.get(k); if (!q) { r.partis.push(p); return; }
-      var c = changements(p, q); r.communs += c.communs;
+      var c = changements(p, q, comparer); r.communs += c.communs; compterTraitements(r.traitements, p, c.contenus);
       if (c.champs.length) r.identites.push({ patient: q, champs: c.champs });
       if (c.lit) r.lits.push({ patient: q, avant: c.lit.avant, apres: c.lit.apres });
       if (c.documents) r.documents.push({ patient: q, avant: c.documents.avant, apres: c.documents.apres, disparus: c.documents.disparus });
@@ -134,6 +139,9 @@
     if (seuils.identites && e.identites.length >= seuils.identites) r.push({ cle: 'identites', n: e.identites.length, seuil: seuils.identites });
     part('documentsMoins', moins, e.communs, seuils.documents);
     part('documentsPlus', plus, e.communs, seuils.documents);
+    // Traitements (0.187.0) : seulement quand le contenu des documents a été lu
+    var t = e.traitements;
+    if (t) { part('traitements', t.changes + t.disparus, t.total, seuils.traitements); if (seuils.signatures && t.sansSignature >= seuils.signatures) r.push({ cle: 'signatures', n: t.sansSignature, seuil: seuils.signatures }); }
     return r;
   }
 
@@ -160,7 +168,7 @@
       c.m.forEach(function (x, k) { cles.set(k, x); });
       if (c.sortie.incomplete) return;
       var k = Object.keys(c.codes).sort().join(' ');
-      if (dernieres[k]) c.sortie.alertes = alertes(ecarts(dernieres[k].unites, c.unites), seuils || {});
+      if (dernieres[k]) c.sortie.alertes = alertes(ecarts(dernieres[k].unites, c.unites, comparer), seuils || {});
       dernieres[k] = c;
     });
     var lignes = Array.from(cles.entries()).map(function (e) {
