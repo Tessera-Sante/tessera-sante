@@ -50,7 +50,7 @@ test('produit : dosage, mesure et forme séparés ; un dosage ambigu n’est pas
 test('document : prescriptions de la sauvegarde fictive, pages coupées, mélange, arrêt', async () => {
   const l = await B.lireTout(E.fichiersPrescriptions()), tout = l.flatMap((x) => x.doc.prescriptions), par = (n) => tout.find((p) => p.titre.startsWith(n));
   assert.equal(l.length, 4); l.forEach((x) => assert.deepEqual(B.alertes(x), [], x.patient));
-  assert.equal(tout.filter((p) => p.traitement).length, 18);
+  assert.equal(tout.filter((p) => p.traitement).length, 20);
   assert.equal(par('LOXAPINE 25 MG (').texte, 'Voie orale : 1 cpr, matin, midi, soir, 10 jours, du 22/12/2026 matin au 31/12/2026 soir', 'les colonnes de réalisation ne se mêlent pas à la phrase');
   assert.deepEqual([par('QUETIAPINE').raisons, par('QUETIAPINE').texte], [['coupee'], 'Voie orale : 1 cpr, à 22h, à partir du 21/12/2026 22h']);
   assert.deepEqual([par('AMOXICILLINE').etat, par('MACROGOL').etat, par('LEVODOPA').etat], ['terminee', 'arretee', 'encours']);
@@ -72,7 +72,7 @@ test('bilan : ni patient, ni professionnel, ni médicament, ni date', async () =
   const l = await B.lireTout(E.fichiersPrescriptions()), p = l[0].doc.prescriptions.find((x) => x.traitement);
   p.texte += ' voir Mme Quintefeuille'; const t = B.bilan(l, new Map([[p, 'juste']]), 'essai'), plat = t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   for (const n of E.NOMS_PAR_PATIENT.concat('loxapine', 'oxazepam', 'metformine', 'levodopa', '2026', ...E.PAR_PATIENT.map((x) => x.sejour))) assert.ok(!plat.includes(n), n);
-  assert.match(t, /TRAITEMENTS : 18/); assert.match(t, /lecture juste, dite comprise : 1/); assert.match(t, /9 cpr, matin, midi, soir, 9 jours, du \[date\] matin au \[date\] soir/);
+  assert.match(t, /TRAITEMENTS : 20/); assert.match(t, /lecture juste, dite comprise : 1/); assert.match(t, /9 cpr, matin, midi, soir, 9 jours, du \[date\] matin au \[date\] soir/);
 });
 
 test('sauvegarde : seul le document des prescriptions est lu ; un document illisible est signalé', async () => {
@@ -104,8 +104,8 @@ test('posologie (0.185.0) : jours abrégés, toutes les heures, seconde posologi
 });
 
 test('retours du porteur (0.190.0) : double dosage, pot, filmogène, seringue préremplie, noms mal séparés', () => {
-  const d = R.lireProduit('FICTIVOL 80.000 OU 100.000 UI SOL BUV AMP 2 ML'); assert.deepEqual([d.nom, d.dosages, d.alternatives.map((x) => x.v), d.raisons], ['FICTIVOL', [], [80000, 100000], ['dosages']]);
-  const pot = R.lireProduit('PRODUIT FICTIF CREME (190KCAL, 12.5GDE PROTEINES 125G) VANILLE'); assert.deepEqual([pot.forme, pot.unites, pot.raisons], ['crème hyperprotéinée', ['pot'], []]);
+  const d = R.lireProduit('FICTIVOL 80.000 OU 100.000 UI SOL BUV AMP 2 ML'); assert.deepEqual([d.nom, d.dosages, d.alternatives.map((x) => x.v), d.raisons], ['FICTIVOL', [], [80000, 100000], []]); assert.deepEqual(R.lireProduit('FICTIF 5 MG OU 10 MG CPR').raisons, ['dosages'], 'hors UI : à relire');
+  const pot = R.lireProduit('PRODUIT FICTIF CREME (190KCAL, 12.5GDE PROTEINES 125G) VANILLE'); assert.equal(pot.nom, 'PRODUIT FICTIF CREME (190KCAL, 12.5GDE PROTEINES 125G) VANILLE', 'poids et teneur gardés dans le nom'); assert.deepEqual([pot.forme, pot.unites, pot.raisons], ['crème hyperprotéinée', ['pot'], []]);
   assert.equal(R.lireProduit('FICTIF 8% (MARQUE) SOL FILMOGENE FL 3 ML').forme, 'solution filmogène');
   const s = R.lireProduit('FICTIVINE LP 11,25 MG (MARQUE) SUSP INJ SRG 1 ML'); assert.deepEqual([s.forme, s.dosages[0].v, s.dosages[0].par, s.raisons], ['suspension injectable', 11.25, '1 ml', []]);
   assert.ok(R.lireProduit('FICTIF 25 MG CPR AUTRE 25 MG CPR').raisons.includes('titre')); assert.deepEqual(R.lireProduit('LEVODOPA 100 MG / CARBIDOPA 10 MG CPR').raisons, []);
@@ -117,8 +117,19 @@ test('retours du porteur (0.190.0) : patch porté 24 h, pastille, mentions de la
   const q = R.lirePosologie('Voie buccale : 1 pastil; intervalle entre 2 prises : 2h (mini), dose max cumulée : 12 pastil / 24h, à partir du 11/12/2026 7h, à sucer lentement (environ 30 minutes)'); assert.deepEqual([q.rythme, q.intervalle, q.max.q, q.raisons], ['besoin', 2, 12, []]);
   const f = R.lirePosologie('Voie sous-cutanee : 1 serprr, à 15h, à partir du 08/12/2026 15h Dispensé par la pharmacie (Seringue)'); assert.deepEqual([f.consigne, f.mentions, f.raisons], ['', ['Dispensé par la pharmacie', '(Seringue)'], []]);
   const dit = (t) => R.lirePosologie('1 cpr, matin, à partir du 01/12/2026 matin, ' + t).raisons;
-  assert.deepEqual([dit('douleur'), dit('en rupture : gélules ouvrables si besoin'), dit('à prendre au cours d’un repas')], [['motif'], ['consigne'], []]);
+  assert.deepEqual([dit('douleur'), dit('en rupture : gélules ouvrables si besoin'), dit('à prendre au cours d’un repas')], [['motif'], [], []]); assert.deepEqual([dit('ne pas administrer avec du jus de pamplemousse.'), dit('ne pas dépasser 3 jours')], [[], ['consigne']]);
   assert.deepEqual(R.lirePosologie('2 gelule; intervalle entre 2 prises : 6h (mini), à partir du 01/12/2026 9h, si douleur (EVA ou EN entre 1 et 4) ou hyperthermie &gt; ou = à 38·C').raisons, []);
+});
+
+test('deux prescriptions en une, reliées par « ET » (0.191.0) : deux lignes, prises rendues à la bonne partie, rien d’inventé', async () => {
+  const signe = ['Prescription signée le 01/12/2026 à 09:00 par', 'QUINTEFEUILLE'], un = (corps, cases, nom) => lire([['voie', 'Voie orale'], { nom: [nom || 'FICTIF 10 MG CPR'], corps: corps.concat(signe), cases: cases || [] }]);
+  const a = await un(['Voie orale : 1 cpr, matin, midi, soir, 20 jours, du', '05/12/2026 matin au 24/12/2026 soir ET 1 cpr,', 'goûter, à partir du 10/12/2026 goûter'], [[0, 69, '23/12 12:00'], [0, 91, 'Mme RAGONDEAU'], [1, 91, '(23/12 12:05)'], [3, 69, '23/12 16:00'], [6, 69, '23/12 19:00']]);
+  assert.deepEqual([a.prescriptions.length, a.ecart], [2, false]); const [p, q] = a.prescriptions;
+  assert.deepEqual([p.posologie.prises[0].quand.length, p.posologie.fin.date, p.raisons], [3, '24/12/2026', ['parties']]); assert.deepEqual([q.posologie.prises[0].quand, q.posologie.voie, q.posologie.fin, q.raisons], [[{ m: 'goûter' }], 'orale', null, ['parties', 'fin-partie']]);
+  assert.deepEqual([p, q].map((x) => x.faits.map((f) => f.prevu)), [['23/12 12:00', '23/12 19:00'], ['23/12 16:00']]); assert.equal(p.partie.entier, q.partie.entier); assert.match(q.partie.entier, /soir ET 1 cpr, goûter/);
+  const b = await un(['Voie orale : 25 mg, matin, midi, soir, à partir', 'du 20/12/2026 soir', 'Dispensé par la pharmacie', 'ET', '25 mg; intervalle entre 2 prises : 6h (mini),', 'dose max cumulée : 75 mg / 24h, à partir du', '20/12/2026 18h54'], [], 'FICTIF 25 MG/ML SOL BUV FL 60 ML');
+  assert.deepEqual(b.prescriptions.map((x) => [x.posologie.rythme, x.posologie.intervalle, x.raisons]), [['moments', 0, ['parties']], ['besoin', 6, ['parties', 'besoin-ajout']]]); assert.equal(b.prescriptions[1].posologie.max.q, 75);
+  const c = await un(['Voie orale : 1 cpr, matin ET 2 cpr, soir, à partir du', '20/12/2026 matin']); assert.equal(c.prescriptions.length, 1, 'sans date propre à chaque partie : non séparées'); assert.equal(c.prescriptions[0].niveau, 'non');
 });
 
 test('document (0.190.0) : phrase répétée après la page, nom en double, nom de trois lignes, un seul composant', async () => {

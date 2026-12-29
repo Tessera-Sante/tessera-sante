@@ -74,7 +74,8 @@
       ['Injections'], ['MELANGE FICTIF SERINGUE', ['Composants:', '- LOXAPINE 50 MG (FICTIVE) SOL INJ AMP 2 ML', '- EAU POUR PREPARATION INJECTABLE 8 ML', 'Voie intramusculaire : 1 injection, à H0, 1 jour,', 'si agitation']],
       ['Voies diverses (autres)'], ['NICOTINE 21 MG/24 H (FICTIVE) DISPOSITIF', ['Voie transdermique : 1 dispositif, matin, à partir', 'du ' + d(-5) + ' matin'], ancien ? [] : ['Prescription arrêtée à partir du ' + d(-1) + ' à 8h00 par', 'MEDECIN Fictif']]]);
     if (p.id === 'P02') return suivi.concat([['Voie orale'], ['MACROGOL 4000 10 G (FICTIF) PDR PR SOL BUV SACHET', ['Voie orale : ' + (ancien ? 2 : 1) + ' sachet, matin, à partir du', d(-5) + ' matin'], [], ancien ? '' : d(-1)], ['PARACETAMOL 1 G (FICTIF) CPR', ['Voie orale : 1 cpr, à 8h, 1 cpr, à 14h, 1 cpr, à 20h,', 'à partir du ' + d(-5) + ' 08h00']],
-      ['ALIMEMAZINE 40 MG/ML (FICTIVE) SOL BUV FL 30 ML', ['Voie orale : 20 mg, goûter, à partir du ' + d(-5), 'goûter, si anxiété']], ['Voies diverses (autres)'],
+      ['ALIMEMAZINE 40 MG/ML (FICTIVE) SOL BUV FL 30 ML', ['Voie orale : 20 mg, goûter, à partir du ' + d(-5), 'goûter, si anxiété']],
+      ['HYDROXYZINE 25 MG (FICTIVE) CPR SECABLE', ['Voie orale : 1 cpr, matin, soir, à partir du ' + d(-5), 'matin ET 1 cpr; intervalle entre 2 prises : 6h (mini),', 'dose max cumulée : 3 cpr / 24h, à partir du', d(-5) + ' 18h30']], ['Voies diverses (autres)'],
       ['NICOTINE 7 MG/24 H (FICTIVE) DISPOSITIF TRANSDERMIQUE', ['Voie transdermique : 1 patch sur 24h en continu, à', 'partir du ' + d(-5) + ' 7h'], [], '', prises(['07'], '1 patch')]]);
     return suivi;
   }

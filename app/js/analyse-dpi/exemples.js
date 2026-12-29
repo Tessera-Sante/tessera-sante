@@ -133,6 +133,8 @@
         { nom: ['ALIMEMAZINE 40 MG/ML (FICTIVE) SOL BUV FL 30 ML'], corps: ['Voie orale : 20 mg, goûter, à partir du 20/12/2026', 'goûter, si anxiété'].concat(SIGNEE) },
         { nom: ['NICOTINE 1,5 MG (FICTIVE) PASTILLE'], corps: ['Voie buccale : 1 pastil; intervalle entre 2 prises :', '2h (mini), dose max cumulée : 12 pastil / 24h,', 'à partir du 20/12/2026 9h, La pastille doit être sucée', 'lentement (environ 30 minutes)'].concat(SIGNEE) },
         { nom: ['NICOTINE 7 MG/24 H (FICTIVE) DISPOSITIF TRANSDERMIQUE'], corps: ['Voie transdermique : 1 patch sur 24h en continu, à', 'partir du 20/12/2026 7h'].concat(SIGNEE), cases: [[0, 69, '23/12 07:00'], [0, 91, 'Mr CASTORET BASILE'], [1, 91, '(23/12 07:10)'], [0, 120, '1 patch'], [4, 69, '24/12 07:00']] },
+        // Deux prescriptions en une, reliées par « ET » (0.191.0)
+        { nom: ['HYDROXYZINE 25 MG (FICTIVE) CPR SECABLE'], corps: ['Voie orale : 1 cpr, matin, soir, 20 jours, du', '10/12/2026 matin au 29/12/2026 soir ET 1 cpr,', 'goûter, à partir du 15/12/2026 goûter'].concat(SIGNEE) },
         // Coupée par la page, la phrase entière est répétée sur la page suivante
         { nom: ['MELATONINE 2 MG (FICTIVE) CPR'], corps: ['Voie orale : 1 cpr, matin, midi, soir, 23 jours,', 'du 20/12/2026 soir au 12/01/2027 midi'].concat(SIGNEE), page: 2, repete: 2, cases: [[0, 69, '23/12 08:00'], [0, 91, 'Mme RAGONDEAU PHILOMENE'], [1, 91, '(23/12 08:05)'], [0, 120, '1 cpr'], [3, 69, '24/12 08:00']] }])
     ][i % 4];

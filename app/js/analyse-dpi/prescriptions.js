@@ -110,7 +110,8 @@
   /** Lignes [intitulé, valeur] de ce que Tessera a compris ; une valeur vide se lit « non compris ». */
   function compris(p) {
     var r = [], o = p.posologie, d = p.produit;
-    if (d) { r.push(['Produit', d.nom + (d.marque ? ' (' + d.marque + ')' : '')]); r.push(['Dosage', (d.alternatives || d.dosages).map(function (x) { return (d.dosages.length > 1 && x.s ? x.s.toLowerCase() + ' ' : '') + fr(x.v) + ' ' + x.mesure + (x.par ? ' par ' + x.par.replace(/^1 /, '') : ''); }).join(d.alternatives ? ' ou ' : ' + ')]); r.push(['Forme', d.forme]); }
+    if (p.partie) r.push(['Partie', p.partie.rang + ' sur ' + p.partie.sur + ' de la même prescription']);
+    if (d) { r.push(['Produit', d.nom + (d.marque ? ' (' + d.marque + ')' : '')]); r.push(['Dosage', d.complement ? 'gardé dans le nom' : (d.alternatives || d.dosages).map(function (x) { return (d.dosages.length > 1 && x.s ? x.s.toLowerCase() + ' ' : '') + fr(x.v) + ' ' + x.mesure + (x.par ? ' par ' + x.par.replace(/^1 /, '') : ''); }).join(d.alternatives ? ' ou ' : ' + ')]); r.push(['Forme', d.forme]); }
     if (p.composants.length) r.push(['Composants', p.composants.join(' + ')]);
     if (o.voie || p.traitement) r.push(['Voie', o.voie]);
     var prises = o.prises.map(function (q) { return dose(q) + (q.quand.length ? ' : ' + q.quand.map(function (x) { return x.h || x.m; }).join(', ') : ''); }).join(' ; ');

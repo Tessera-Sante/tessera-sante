@@ -4,6 +4,15 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 27 décembre 2026 (version 0.176.1) : le contenu des versions 0.166.0 à 0.176.1 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.191.0 — prescriptions du DPI : deux prescriptions en une, noms du livret (29 décembre 2026)
+
+- Demandes du porteur (29 décembre 2026, 16 h 35, d'après cinq lignes contrôlées et le bilan de la 0.190.0) : une phrase « … ET … » contient deux prescriptions ; « 80.000 OU 100.000 UI » est le nom du produit au livret ; le poids et la teneur d'un complément nutritionnel restent dans le nom, car il existe plusieurs formats ; « coucher, insomnie » est « probablement si besoin ».
+- **Deux parties** (`partie` { rang, sur, entier }) : séparées seulement si chacune a sa quantité et sa date de début ; phrase entière affichée à côté et gardée dans la source ; prises du tableau rendues à la partie du moment le plus proche. Raisons de relire : `parties`, `fin-partie` (fin écrite pour l'autre partie seulement : rien n'est complété), `besoin-ajout` (si besoin en plus de prises fixes : le médecin signe d'abord, le DPI ne disant pas si le maximum compte les prises fixes ; Tessera les compte).
+- **Noms** : deux dosages en UI, plus de relecture demandée ; complément nutritionnel : nom entier, dosage « gardé dans le nom ». « Gélules ouvrables si besoin » et le jus de pamplemousse ne font plus relire.
+- **« Insomnie » sans « si »** : reste à relire, médecin d'abord ; proposé à son heure, « seulement si : insomnie ». Autres motifs (douleur, constipation) : rien n'est proposé.
+- À valider : date de fin de la seconde partie quand elle n'est pas écrite (porteur) ; maximum et prises fixes (commission médicale, pharmacien).
+- À reporter : avec la 0.190.0.
+
 ## 0.190.0 — prescriptions du DPI : corrections après les essais du porteur, prises déjà notées, patch (29 décembre 2026)
 
 - Demandes du porteur (29 décembre 2026, d'après des lignes contrôlées à l'écran) : la suite d'une prescription sur la page suivante ne doit pas créer un doublon ; tenir compte des colonnes du tableau (prises déjà administrées, agent) ; deux dosages écrits ; pot de crème hyperprotéinée ; patch de nicotine posé à toute heure, gardé 24 h, que l'IDE peut prescrire comme les gommes et pastilles ; pastille avec intervalle : si besoin ; « goûter, si anxiété » : deux données, le moment et la condition (précision du porteur, 13 h 03) ; « si refus de traitement » : même règle (choix du porteur, 13 h 03) ; nom de traitement en double ; solution filmogène ; suspension injectable en seringue préremplie.

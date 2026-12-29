@@ -37,7 +37,7 @@
     'posologie-absente': ['non', 'aucune posologie lue'], quantite: ['non', 'quantité non comprise'], unite: ['non', 'unité inconnue'], rythme: ['non', 'moments ou horaires non compris'], suite: ['non', 'fin de la phrase non comprise'], 'sans-titre': ['non', 'nom de la prescription introuvable'], reste: ['non', 'texte resté après les mentions datées'],
     composants: ['non', 'mélange de plusieurs produits'], perfusion: ['non', 'administration sur une durée'], 'injection-lente': ['relire', 'injection faite en quelques minutes'], 'quantite-variable': ['non', 'quantité variable'],
     'sans-horaire': ['relire', 'ni heure ni moment dans le DPI'], relatif: ['relire', 'heure comptée depuis la prescription (H0)'], condition: ['relire', 'moment ou rythme fixe, et condition qui demande l’avis du médecin'], consigne: ['relire', 'consigne avec un nombre, une étape ou une exception'],
-    continu: ['relire', 'en continu, sans heure dans le DPI'], dosage: ['relire', 'dosage non compris'], titre: ['relire', 'nom du produit à vérifier'], motif: ['relire', 'motif écrit sans « si » : à donner à heure fixe ou si besoin ?'], dosages: ['relire', 'deux dosages écrits, aucun choisi'], forme: ['relire', 'forme non reconnue'], 'forme-unite': ['relire', 'forme et unité de prise différentes'], 'mise-en-page': ['relire', 'mise en page inattendue'], coupee: ['relire', 'coupée par un changement de page'], evenement: ['relire', 'mention datée inconnue'], examen: ['relire', 'examen, recopié sans être interprété']
+    continu: ['relire', 'en continu, sans heure dans le DPI'], dosage: ['relire', 'dosage non compris'], titre: ['relire', 'nom du produit à vérifier'], motif: ['relire', 'motif écrit sans « si » : probablement si besoin, à confirmer'], parties: ['relire', 'deux prescriptions en une, reliées par « ET »'], 'fin-partie': ['relire', 'date de fin écrite pour l’autre partie seulement'], 'besoin-ajout': ['relire', 'si besoin en plus des prises fixes : le maximum les compte-t-il ?'], dosages: ['relire', 'deux dosages écrits, aucun choisi'], forme: ['relire', 'forme non reconnue'], 'forme-unite': ['relire', 'forme et unité de prise différentes'], 'mise-en-page': ['relire', 'mise en page inattendue'], coupee: ['relire', 'coupée par un changement de page'], evenement: ['relire', 'mention datée inconnue'], examen: ['relire', 'examen, recopié sans être interprété']
   };
   var JOURS = { lun: 'lundi', mar: 'mardi', mer: 'mercredi', jeu: 'jeudi', ven: 'vendredi', sam: 'samedi', dim: 'dimanche' };
   function sansAccent(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
@@ -55,7 +55,7 @@
   // (décision du porteur, 29 décembre 2026) : la prise est proposée, à donner si le patient refuse
   var AUTRE_CONDITION = /absen|impossib|echec|inefficac|vomi|mmhg|[<>]=? ?\d|si (?:le |la |les )?(?:ta|pas (?:<|>)|fc|pouls|tension|glycemie|dextro|poids)(?![a-z])/;
   // Nombres d'une condition ou d'un geste, sans rapport avec la dose : durée d'un geste, échelle de douleur, seuil de fièvre, jours sans selles
-  var SANS_DOSE = /(?:environ|pendant) \d+ ?(?:minutes?|min|mn)(?!\p{L})|\((?:EVA|EN)(?: ou EN)? entre \d+ et \d+\)|hyperthermie (?:> ou = à|>=?|≥) ?\d+(?:[.,]\d+)? ?[°·ºo]? ?C?(?!\p{L})|(?<=pas de selles )depuis (?:plus de )?\d+ (?:jours?|h)(?!\p{L})|\(à ne pas dispenser par l.établissement\)/giu;
+  var SANS_DOSE = /(?:environ|pendant) \d+ ?(?:minutes?|min|mn)(?!\p{L})|\((?:EVA|EN)(?: ou EN)? entre \d+ et \d+\)|hyperthermie (?:> ou = à|>=?|≥) ?\d+(?:[.,]\d+)? ?[°·ºo]? ?C?(?!\p{L})|(?<=pas de selles )depuis (?:plus de )?\d+ (?:jours?|h)(?!\p{L})|\(à ne pas dispenser par l.établissement\)|gélules? ouvrables? si besoin(?!\p{L})|ne (?:pas|jamais) (?:l.)?administrer avec du jus de pamplemousse/giu;
   var SYMPTOME = /^(?:douleurs?|insomnie|anxiete|angoisses?|agitation|nausees?|fievre|constipation|cephalees?)(?![a-z])/;
   /** « Voie orale : 1 cpr, à 8h, 2 cpr, à 20h, à partir du 23/12/2026 20h, si douleur » → ce qui en est compris, et `raisons`. */
   function lirePosologie(texte) {
@@ -141,6 +141,7 @@
   var GALENIQUE = /(^|\s)(CPR?|GELULE|SACHET|SOL|SUSP|INJ|BUV|AMP|FL|PDR|CREME|PATCH|COLLYRE|SUPPO|SIROP|DISPOSITIF|LYOC?|PASTILLE|GOMME)(\s|$)/;
   /** « X 25 MG CPR X 25 MG CPR » : le nom écrit deux fois, au bas d'une page et en haut de la suivante, n'en fait qu'un (0.190.0). */
   function sansDouble(t) { var m = propre(t).split(' '), k = m.length / 2; return k >= 1 && k % 1 === 0 && m.slice(0, k).join(' ') === m.slice(k).join(' ') && /\d|\p{L}{3}/u.test(m.slice(0, k).join(' ')) ? m.slice(0, k).join(' ') : t; }
+  function complement(r, titre) { r.dosages = []; r.nom = propre(titre).toUpperCase(); r.marque = ''; r.complement = true; r.raisons = r.raisons.filter(function (z) { return z !== 'dosage'; }); }
   // ---- Nom du produit : dosage, mesure et forme séparés
   function lireProduit(titre) {
     var t = propre(titre).toUpperCase(), marque = (/\(([^)]{2,40})\)/.exec(t) || [])[1] || '', nu = t.replace(/\([^)]*\)?/g, ' ').replace(/\s+/g, ' ').trim(), r = { nom: nu, marque: marque, dosages: [], forme: '', unites: [], raisons: [] }, m;
@@ -163,13 +164,14 @@
       r.alternatives = [[ou[2], ou[3] || ou[5]], [ou[4], ou[5]]].map(function (z) { return { s: '', v: valeur(z[0]), mesure: MESURES[z[1]], par: '' }; });
       r.nom = nu.slice(0, ou.index).trim() || nu; r.suite = nu.slice(ou.index + ou[0].length).trim(); r.dosages = [];
     } else if (douteux) { r.dosages = []; r.nom = nu; }
-    // Complément nutritionnel : ses calories et ses protéines ne sont pas un dosage de médicament
-    var nutrition = /\d ?KCAL|\bPROT[EÉ]INE/.test(t); if (nutrition) { r.dosages = []; r.nom = nu; if (/KCAL|PROT/.test(marque)) r.marque = ''; }
+    // Complément nutritionnel : poids, calories et protéines restent dans le nom, car il existe plusieurs formats (porteur, 29 décembre 2026)
+    var nutrition = /\d ?KCAL|\bPROT[EÉ]INE/.test(t); if (nutrition) complement(r, t);
     // « 11,25 MG … SRG 1 ML » : une seringue préremplie, son contenu dans ce volume
     var srg = /\bSRG (\d+(?:[.,]\d+)?) ?ML\b/.exec(nu); if (srg && r.dosages.length === 1 && !r.dosages[0].par) r.dosages[0].par = srg[1].replace('.', ',') + ' ml';
     // Association : un nom qui contient une forme, ou deux fois le même, est mal séparé
     var noms = r.dosages.map(function (d) { return d.s; }); if (r.dosages.length > 1 && noms.some(function (n, i) { return !n || GALENIQUE.test(n) || noms.some(function (z, j) { return j !== i && (z === n || (' ' + z + ' ').indexOf(' ' + n + ' ') >= 0); }); })) r.raisons.push('titre');
-    if (r.alternatives) r.raisons.push('dosages'); else if (!r.dosages.length && !nutrition) r.raisons.push('dosage');
+    // « 80.000 OU 100.000 UI » : le livret nomme ainsi le produit (porteur, 29 décembre 2026) ; pour une autre mesure, à relire
+    if (r.alternatives) { if (r.alternatives.some(function (z) { return z.mesure !== 'UI'; })) r.raisons.push('dosages'); } else if (!r.dosages.length && !nutrition) r.raisons.push('dosage');
     var f = nutrition && /\bCREME|\bCRÈME/.test(t) ? ['crème hyperprotéinée', ['pot']] : FORMES.filter(function (x) { return x[2].test(nu); })[0]; if (f) { r.forme = f[0]; r.unites = f[1]; } else r.raisons.push('forme');
     return r;
   }
@@ -318,6 +320,27 @@
     return r;
   }
 
+  /**
+   * « 1 cpr, matin…, du … au … ET 1 cpr, goûter, à partir du … » : deux prescriptions en une (0.191.0). Séparées seulement si chaque partie
+   * a sa quantité et sa date de début ; sinon la phrase reste entière. La voie, écrite une fois, vaut pour toutes.
+   */
+  function parties(texte) {
+    var l = propre(texte).split(/[\s,;]+ET\s+(?=\d+(?:[.,\/]\d+)? ?[\p{L}µ])/u), v = (/^Voies? [^:]{2,40}?:/i.exec(l[0]) || [])[0]; if (l.length < 2 || !v) return [texte];
+    l = l.map(function (t, i) { return i ? v + ' ' + t : t; });
+    return l.every(function (t) { var p = lirePosologie(t); return p.debut && p.prises.length; }) ? l : [texte];
+  }
+  var VERS = { 'réveil': 7, matin: 8, 'matinée': 10, midi: 12, 'goûter': 16, soir: 19, coucher: 21.5, nuit: 23 };
+  /** Prises du tableau de droite rendues à la partie dont le moment est le plus proche ; sinon à la partie « si besoin », sinon douteuses. */
+  function repartir(faits, pl) {
+    var r = pl.map(function () { return []; }), besoin = pl.map(function (p) { return p.rythme; }).indexOf('besoin');
+    faits.forEach(function (f) {
+      var h = / (\d{1,2})[:h](\d{2})/.exec(f.prevu), t = h ? +h[1] + h[2] / 60 : NaN, mieux = -1, d = 1.51;
+      pl.forEach(function (p, i) { p.prises.forEach(function (q) { q.quand.forEach(function (z) { var e = Math.abs((z.h ? +z.h.slice(0, 2) + z.h.slice(3) / 60 : VERS[z.m]) - t); if (e < d) { d = e; mieux = i; } }); }); });
+      if (mieux < 0) mieux = besoin; if (mieux < 0) { mieux = 0; f = Object.assign({}, f, { doute: true }); } r[mieux].push(f);
+    });
+    return r;
+  }
+
   /** Lignes d'une prescription → mentions, posologie, évènements datés. Deux posologies sous le même nom donnent deux prescriptions. */
   function detailler(x, au) {
     var blocs = [], b = null, etat = '', n = x.lignes.length, i;
@@ -341,18 +364,27 @@
       else b.mentions.push(t);
     }
     var faits = blocs.length === 1 ? realisations(x.faits, x.colonnes) : [];   // deux posologies sous le même nom : rien ne dit à laquelle rattacher une réalisation
-    return blocs.map(function (y, k) {
+    return [].concat.apply([], blocs.map(function (y, k) {
       if (/^examen/i.test(sansAccent(x.categorie)) && !/^\d/.test(y.pos[0] || '')) return { categorie: x.categorie, traitement: false, titre: propre(x.titre), produit: null, mentions: y.mentions, composants: y.composants, faits: faits, lignes: x.lignes, texte: y.pos.join(' '), posologie: lirePosologie(''), evenements: y.ev, page: x.page, rang: k, etat: etatDe({}, y.ev, au), signee: y.ev.some(function (e) { return /sign/i.test(e.quoi); }), raisons: ['examen'], niveau: 'relire' };
-      var texte = y.pos.join(' '), pos = lirePosologie(texte), soin = /^\d+ (suivi|soin|examen)s?(?!\p{L})/iu.test(texte), traitement = !!pos.voie || (!soin && /voie|injection|perfusion|inhal|traitement|m[ée]dicament/i.test(x.categorie)), seul = y.composants.length === 1 && !!x.titre && sansAccent(y.composants[0]).indexOf(sansAccent(propre(x.titre))) === 0, prod = traitement && (!y.composants.length || seul) ? lireProduit(x.titre) : null;
+      var entier = y.pos.join(' '), l = parties(entier); if (l.length < 2) return une(y, k, entier, faits, null);
+      var pl = l.map(lirePosologie), partage = repartir(faits, pl);
+      return l.map(function (t, i) { return une(y, k, t, partage[i], { rang: i, entier: propre(entier), autres: pl.filter(function (z, j) { return j !== i; }), pos: pl[i], sur: l.length }); });
+    }));
+    function une(y, k, texte, faits, part) {
+      var pos = lirePosologie(texte), soin = /^\d+ (suivi|soin|examen)s?(?!\p{L})/iu.test(texte), traitement = !!pos.voie || (!soin && /voie|injection|perfusion|inhal|traitement|m[ée]dicament/i.test(x.categorie)), seul = y.composants.length === 1 && !!x.titre && sansAccent(y.composants[0]).indexOf(sansAccent(propre(x.titre))) === 0, prod = traitement && (!y.composants.length || seul) ? lireProduit(x.titre) : null;
       // Soin ou surveillance d'une durée donnée (« 1 soin sur 30 min ») : la durée reste dite, ce n'est pas une perfusion ; « en continu » reste à relire
       if (!traitement && pos.sur && pos.sur.indexOf(',') < 0) pos.raisons = pos.raisons.filter(function (z) { return z !== 'perfusion'; });
       var raisons = pos.raisons.slice(); function dire(z) { if (raisons.indexOf(z) < 0) raisons.push(z); }
       if (!x.titre) dire('sans-titre'); if (y.reste) dire('reste'); if (y.composants.length && !seul) dire('composants'); if (!x.entete) dire('mise-en-page'); if (y.posPages.length > 1) dire('coupee');
       if (y.ev.some(function (e) { return !/^(Prescription|Planification|Arr|Suspen|Annul|Repri|Modifi|Valid|Renouvel|Sign|Termin)/i.test(e.quoi) && !/d[’']ordonnance/i.test(e.quoi); })) dire('evenement');
-      if (prod && /orale/.test(pos.voie) && pos.prises.length && pos.prises.every(function (q) { return q.unite === 'pot'; }) && prod.forme === 'crème, gel ou pommade') { prod.forme = 'crème hyperprotéinée'; prod.unites = ['pot']; }
+      if (prod && /orale/.test(pos.voie) && pos.prises.length && pos.prises.every(function (q) { return q.unite === 'pot'; }) && prod.forme === 'crème, gel ou pommade') { prod.forme = 'crème hyperprotéinée'; prod.unites = ['pot']; complement(prod, x.titre); }
+      if (part) {
+        dire('parties'); if (!pos.fin && part.autres.some(function (z) { return z.fin; })) dire('fin-partie');
+        if (pos.rythme === 'besoin' && part.autres.some(function (z) { return z.rythme !== 'besoin'; })) dire('besoin-ajout');
+      }
       if (prod) { prod.raisons.forEach(dire); if (prod.forme && pos.prises.some(function (q) { return q.unite && prod.unites.indexOf(q.unite) < 0; })) dire('forme-unite'); }
-      return { categorie: x.categorie, traitement: traitement, titre: propre(x.titre), produit: prod, mentions: y.mentions.concat(pos.mentions.filter(function (z) { return y.mentions.indexOf(z) < 0; })), composants: seul ? [] : y.composants, faits: faits, lignes: x.lignes, texte: texte, posologie: pos, evenements: y.ev, arretPrevu: arret(y.ev) && prevu(arret(y.ev), au) ? arret(y.ev) : null, page: x.page, y: x.y, rang: k, etat: etatDe(pos, y.ev, au), signee: y.ev.some(function (e) { return /sign/i.test(e.quoi); }), raisons: raisons, niveau: raisons.some(function (z) { return RAISONS[z][0] === 'non'; }) ? 'non' : raisons.length ? 'relire' : 'oui' };
-    });
+      return { categorie: x.categorie, traitement: traitement, titre: propre(x.titre), produit: prod, mentions: y.mentions.concat(pos.mentions.filter(function (z) { return y.mentions.indexOf(z) < 0; })), composants: seul ? [] : y.composants, faits: faits, lignes: x.lignes, texte: texte, partie: part ? { rang: part.rang + 1, sur: part.sur, entier: part.entier } : null, posologie: pos, evenements: y.ev, arretPrevu: arret(y.ev) && prevu(arret(y.ev), au) ? arret(y.ev) : null, page: x.page, y: x.y, rang: k, etat: etatDe(pos, y.ev, au), signee: y.ev.some(function (e) { return /sign/i.test(e.quoi); }), raisons: raisons, niveau: raisons.some(function (z) { return RAISONS[z][0] === 'non'; }) ? 'non' : raisons.length ? 'relire' : 'oui' };
+    }
   }
   // Heure la plus tardive d'un moment : une prescription n'est dite terminée qu'une fois le moment passé
   var TARD = { matin: '11:59', midi: '14:59', goûter: '17:59', gouter: '17:59', soir: '21:59', coucher: '23:59', nuit: '23:59' };

@@ -26,13 +26,14 @@
   /** Voie qui dit aussi où (« chaque œil ») : le lieu reste dans la consigne. */
   function lieu(v) { return /(?:oeil|œil|narine|oreille)/i.test(v || '') ? v : ''; }
   /** Ce qui empêche de tenir la phrase pour comprise en entier : le médecin signe avant toute prise. */
-  var DOUTE = ['condition', 'relatif', 'consigne', 'examen', 'titre', 'motif'];
+  var DOUTE = ['condition', 'relatif', 'consigne', 'examen', 'titre', 'motif', 'besoin-ajout'];
   var DIRE = {
     'sans-horaire': 'Le DPI ne donne ni heure ni moment : choisissez les heures ; le médecin signera avant toute prise.',
     relatif: 'Heures comptées depuis la prescription (H0) : choisissez les heures.', condition: 'Moment fixe et condition à la fois : la condition est dans la consigne.',
     consigne: 'La consigne contient un nombre, une étape ou une exception : relisez-la.', dosage: 'Dosage non compris : à saisir.', forme: 'Forme non reconnue : à choisir.',
     'forme-unite': 'La forme et l’unité de prise ne vont pas ensemble.', 'mise-en-page': 'Mise en page inattendue : relisez le PDF.', coupee: 'Prescription coupée par un changement de page : relisez le PDF.',
-    evenement: 'Mention datée inconnue : relisez le PDF.', titre: 'Nom du produit à vérifier : il a pu être mal séparé.', motif: 'Un motif est écrit sans « si » : demandez au médecin si c’est à heure fixe ou si besoin.', dosages: 'Le DPI écrit deux dosages : les deux sont gardés dans le nom, aucun n’est choisi.', 'injection-lente': 'Injection en quelques minutes : la durée est dans la consigne.'
+    evenement: 'Mention datée inconnue : relisez le PDF.', titre: 'Nom du produit à vérifier : il a pu être mal séparé.', motif: 'Un motif est écrit sans « si » : probablement si besoin. Le médecin le confirme en signant.', parties: 'Le DPI écrit deux prescriptions en une, reliées par « ET » : chacune a sa ligne ici, reprenez les deux.', 'fin-partie': 'Aucune date de fin n’est écrite pour cette partie, alors que l’autre en a une : à vérifier.',
+    'besoin-ajout': 'Si besoin, en plus de prises fixes du même traitement. Le DPI ne dit pas si le maximum compte ces prises ; Tessera les compte : le médecin précise.', dosages: 'Le DPI écrit deux dosages : les deux sont gardés dans le nom, aucun n’est choisi.', 'injection-lente': 'Injection en quelques minutes : la durée est dans la consigne.'
   };
 
   function plat(s) { return L.plat(s); }
@@ -137,10 +138,13 @@
       if (compris && pos.rythme === 'relatif' && !ry.unique) points.push('Heures comptées depuis la prescription (H' + pos.relatifs.join(', H') + ') : choisissez le rythme d’après le PDF.');
       if (ry.unique) points.push('Prévu une seule fois' + (pos.debut ? ', le ' + pos.debut.date + (heure(pos.debut.a) ? ' à ' + heure(pos.debut.a) : '') : '') + '.');
     }
+    if (rx.produit && rx.produit.alternatives && rx.raisons.indexOf('dosages') < 0) points.push('Le livret nomme ce produit avec deux dosages : les deux sont gardés dans le nom.');
     if (!c.voie && g === 'traitement') points.push('Voie ' + (pos.voie ? '« ' + pos.voie + ' »' : 'non écrite') + ' : à choisir.');
     // Consigne : tout ce que les autres champs ne disent pas, dans les mots du DPI
     var texte = pos.consigne || '', m = (pos.rythme === 'besoin' || pos.sousCondition) && /^((?:si|en cas (?:de |d['’]))(?:[^,;.]|[.,](?=\d))*)[,;.]?\s*(.*)$/i.exec(texte);
     var cond = m ? m[1].replace(/^(?:si(?: besoin)?|en cas (?:de |d['’]))\s*/i, '').trim() : '';
+    // « coucher, insomnie » : probablement si besoin (porteur, 29 décembre 2026) ; proposé ainsi, le médecin signe d'abord
+    if (rx.raisons.indexOf('motif') >= 0 && /^insomnie[ .]*$/i.test(texte) && c.rythme.heures) { c.rythme.condition = 'insomnie'; texte = ''; }
     if (pos.sousCondition && c.rythme.heures) c.rythme.condition = cond || 'besoin'; else if (m && rx.raisons.indexOf('consigne') < 0) c.rythme.indication = cond;
     if (m && rx.raisons.indexOf('consigne') < 0) texte = m[2];
     c.consigne = [texte, g === 'traitement' && lieu(pos.voie), g !== 'traitement' && pos.prises[0] && pos.prises[0].q !== 1 ? 'quantité dans le DPI : ' + nb(pos.prises[0].q) + ' ' + pos.prises[0].dit : '', ry.dose, pos.sur ? 'à faire sur ' + pos.sur : '', rx.composants.length ? 'composants : ' + rx.composants.join(' + ') : ''].filter(Boolean).join(' ; ');
@@ -209,7 +213,7 @@
   }
 
   /** Source gardée avec la ligne : de quoi relire le texte et rouvrir le PDF. `d` : { date, copie, iep, fichier }. */
-  function source(rx, lu, d) { return { texte: [rx.composants.length ? 'Composants : ' + rx.composants.join(' ; ') + '. ' : '', rx.texte].join('') || rx.titre, titre: rx.titre, date: d.date, creee: creee(rx), copie: d.copie, iep: d.iep, fichier: d.fichier, page: rx.page, faits: faits(rx, d.date), lu: lu }; }
+  function source(rx, lu, d) { return { texte: [rx.composants.length ? 'Composants : ' + rx.composants.join(' ; ') + '. ' : '', rx.texte, rx.partie ? ' (partie ' + rx.partie.rang + ' sur ' + rx.partie.sur + ' de : « ' + rx.partie.entier + ' »)' : ''].join('') || rx.titre, titre: rx.titre, date: d.date, creee: creee(rx), copie: d.copie, iep: d.iep, fichier: d.fichier, page: rx.page, faits: faits(rx, d.date), lu: lu }; }
   function cle(s) { return plat(s.titre) + '|' + plat(s.texte) + '|' + (s.creee || ''); }
 
   /**
