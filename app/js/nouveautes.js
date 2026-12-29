@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.187.0', date: '2026-12-29', lignes: [
+      { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : les traitements d’un patient se préparent à partir de la sauvegarde du DPI, à côté du texte d’origine. Le médecin les signe ; le PDF reste ouvrable depuis le plan de soins.' },
+      { module: 'secours', onglet: 'sauvegarde', fonction: 'copie-sauvegarde-dpi', texte: '« Tableau des changements » : les traitements en cours changés, ajoutés ou disparus d’une sauvegarde du DPI à l’autre sont signalés, patient par patient.' }
+    ] },
     { version: '0.186.0', date: '2026-12-29', lignes: [
       { module: 'secours', onglet: 'sauvegarde', fonction: 'copie-sauvegarde-dpi', texte: '« Tableau des changements » : les documents dont le contenu a changé (allergies, diagnostics, observations…) sont signalés, avec les lignes d’avant et d’après côte à côte.' }
     ] },

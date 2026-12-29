@@ -2,17 +2,18 @@
 /*
  * Comparaison du contenu des documents entre deux sauvegardes du DPI (0.186.0, demande du porteur du 29 décembre 2026). Méthode choisie
  * d'après un essai sur deux sauvegardes réelles : un document sans changement est recopié à l'identique, donc une empreinte
- * suffit ; les documents du patient (courriers, numérisations) ne changent pas, un fichier remplacé est donc signalé sans être lu ; les
- * prescriptions et la feuille d'administration sont refaites à chaque fois et ne se comparent pas ligne à ligne. Sans écran, sans jugement :
+ * suffit ; les documents du patient (courriers, numérisations) ne changent pas, un fichier remplacé est donc signalé sans être lu ; la
+ * feuille d'administration est refaite à chaque fois et ne se compare pas. Les prescriptions, refaites elles aussi, sont lues : leurs traitements
+ * en cours sont comparés un par un (0.187.0). Sans écran, sans jugement :
  * les lignes sont montrées telles quelles.
  */
 (function (root, fabrique) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./analyse-dpi/pdf-lecture.js'));
-  else (root.SIC = root.SIC || {}).comparaisonDocuments = fabrique(root.SIC.analyseDpi.pdf);
-})(typeof self !== 'undefined' ? self : this, function (P) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./analyse-dpi/pdf-lecture.js'), require('./analyse-dpi/prescriptions-lecture.js'), require('./reprise-dpi.js'));
+  else (root.SIC = root.SIC || {}).comparaisonDocuments = fabrique(root.SIC.analyseDpi.pdf, root.SIC.prescriptionsDpi, root.SIC.repriseDpi);
+})(typeof self !== 'undefined' ? self : this, function (P, R, RD) {
   'use strict';
   var PAGES = 200, TAILLE_MAX = 25 * 1024 * 1024, REFAITS = /(^|\/)(prescriptionsR[ée]alisation|feuilleAdministration)[^\/]*$/i;
-  var ETATS = { contenu: 'Texte modifié', nombres: 'Nombres ou dates modifiés', ordre: 'Mêmes lignes, dans un autre ordre', remplace: 'Fichier remplacé, à ouvrir pour comparer', illisible: 'Modifié, mais illisible par Tessera : à ouvrir pour comparer' };
+  var ETATS = { traitements: 'Traitements en cours différents', prescriptions: 'Prescriptions non lues en entier : non comparées, à ouvrir', contenu: 'Texte modifié', nombres: 'Nombres ou dates modifiés', ordre: 'Mêmes lignes, dans un autre ordre', remplace: 'Fichier remplacé, à ouvrir pour comparer', illisible: 'Modifié, mais illisible par Tessera : à ouvrir pour comparer' };
 
   function norme(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   function gabarit(t) { return norme(t).replace(/\d+/g, '9'); }
@@ -41,12 +42,19 @@
       return r.length ? r : null;
     } catch (e) { return null; }
   }
+  /** Traitements d'un document de prescriptions (reprise-dpi.js, `resumer`) ; null s'il n'est pas lu en entier. */
+  async function traitements(o, connus) {
+    try {
+      var k = 'rx ' + await empreinte(o); if (!connus.has(k)) connus.set(k, RD.resumer(R.lireDocument(await P.lire(o, { pages: PAGES })))); return connus.get(k);
+    } catch (e) { return null; }
+  }
   /**
    * Complète les documents des unités lues par `lectureDpi.lire` : `contenu` = { empreinte, lignes }. `connus` : Map partagée entre les
    * sauvegardes (empreinte → lignes), pour ne lire qu'une fois un document resté identique.
    */
   async function relever(source, unites, connus) {
     for (var u of unites) for (var p of u.patients) for (var d of p.documents) {
+      if (d.fichier && R.estPrescriptions(d.fichier)) { d.contenu = { empreinte: '', traitements: await traitements(await source.lire(d.fichier).catch(function () { return null; }), connus) }; continue; }
       if (!d.fichier || REFAITS.test(d.fichier)) continue;
       try {
         var o = await source.lire(d.fichier), e = await empreinte(o); d.contenu = { empreinte: e, lignes: null };
@@ -59,6 +67,11 @@
   /** Changement de contenu entre deux versions d'un document : null (identique, ou seule l'édition a changé), sinon { etat, moins, plus, paires }. */
   function comparer(a, b) {
     var x = a.contenu, y = b.contenu, r; if (!x || !y || (x.empreinte && x.empreinte === y.empreinte)) return null;
+    if (R.estPrescriptions(b.fichier || '')) {
+      if (!x.traitements || !y.traitements) return { etat: 'prescriptions', moins: [], plus: [], paires: [] };
+      r = RD.comparer(x.traitements, y.traitements);
+      return r.changes.length || r.disparus.length || r.ajoutes.length ? { etat: 'traitements', moins: r.disparus, plus: r.ajoutes, paires: r.changes, sansSignature: r.sansSignature } : null;
+    }
     if (b.numerise) return { etat: 'remplace', moins: [], plus: [], paires: [] };
     if (!x.lignes || !y.lignes) return { etat: 'illisible', moins: [], plus: [], paires: [] };
     r = ecarts(x.lignes, y.lignes); if (r.etat === 'texte' || r.etat === 'edition') return null;

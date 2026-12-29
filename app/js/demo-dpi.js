@@ -23,6 +23,53 @@
     var x = t.length;
     return t + 'xref\n0 6\n0000000000 65535 f \n' + pos.map(function (n) { return String(n).padStart(10, '0') + ' 00000 n \n'; }).join('') + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF';
   }
+  /** PDF de plusieurs pages, textes placés [x mm, y mm depuis le haut, corps, gras, texte] : octets. */
+  function pdfPlace(pages) {
+    var K = 72 / 25.4, n = 5, o = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [' + pages.map(function (_, i) { return (n + 2 * i) + ' 0 R'; }).join(' ') + '] /Count ' + pages.length + ' >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+    pages.forEach(function (p, i) {
+      var c = p.map(function (t) { return 'BT /F' + (t[3] ? 2 : 1) + ' ' + t[2] + ' Tf 1 0 0 1 ' + (t[0] * K).toFixed(1) + ' ' + ((297 - t[1]) * K).toFixed(1) + ' Tm (' + t[4].replace(/’/g, "'").replace(/([\\()])/g, '\\$1') + ') Tj ET'; }).join('\n');
+      o.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (n + 1 + 2 * i) + ' 0 R >>', '<< /Length ' + c.length + ' >>\nstream\n' + c + '\nendstream');
+    });
+    var t = '%PDF-1.4\n', pos = [];
+    o.forEach(function (x, i) { pos.push(t.length); t += (i + 1) + ' 0 obj\n' + x + '\nendobj\n'; });
+    var x = t.length; t += 'xref\n0 ' + (o.length + 1) + '\n0000000000 65535 f \n' + pos.map(function (q) { return String(q).padStart(10, '0') + ' 00000 n \n'; }).join('') + 'trailer\n<< /Size ' + (o.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF';
+    return Uint8Array.from(t, function (c) { return c.charCodeAt(0) & 255; });
+  }
+  /**
+   * Document « Historique prescriptions / réalisations » (0.187.0), avec la mise en page du vrai : nom en gras, phrase dessous, réalisations à
+   * droite. `l` : [titre de voie] ou [nom, [lignes de posologie], mentions en plus] ; `t` : date de la sauvegarde.
+   */
+  function prescriptions(complet, iep, l, t, ref) {
+    var pages = [], p, y, cree = jour(ref - 5 * J), au = heure(t).slice(0, 16);
+    function page() { p = []; pages.push(p); p.push([163, 11, 8, 0, 'Imprimé le ' + au]); if (pages.length > 1) p.push([11, 11, 9, 1, complet], [11, 17, 9, 0, 'Allergies non renseignées']); y = 30; }
+    page(); p.push([14, 17, 11, 1, 'Historique prescriptions/réalisations du ' + heure(t - 7 * J).slice(0, 16) + ' au ' + au], [14, 23, 9, 1, complet], [14, 28, 9, 0, 'Séjour : ' + iep + ' en cours']); y = 40;
+    l.forEach(function (x) {
+      if (x.length === 1) { if (y > 230) page(); y += 4; p.push([105 - x[0].length * 0.9, y, 10, 1, x[0]]); y += 8; return; }
+      if (y > 225) page();
+      p.push([11, y, 9, 1, x[0]], [69, y, 8, 0, /^\d+ (suivi|soin)/.test(x[1][0]) ? 'A faire le' : 'A administrer le'], [91, y, 8, 0, 'Validé par'], [120, y, 8, 0, 'Qté'], [141, y, 8, 0, 'Commentaire']); y += 5;
+      x[1].concat(['Prescription créée le ' + (x[3] || cree) + ' à 09:10 par', 'MEDECIN Fictif', 'Prescription signée le ' + (x[3] || cree) + ' à 09:12 par', 'MEDECIN Fictif'], x[2] || []).forEach(function (z) { p.push([11, y, 9, 0, z]); y += 4; });
+      y += 6;
+    });
+    p.push([88, 288, 9, 1, "Fin de l'historique"]); pages.forEach(function (q, i) { q.push([185, 293, 7, 0, 'Page ' + (i + 1) + '/' + pages.length]); });
+    return pdfPlace(pages);
+  }
+  /** Prescriptions fictives d'un patient ; `ancien` : sauvegarde plus ancienne, avec un traitement changé et un autre absent. */
+  function traitements(p, t, ancien) {
+    var d = function (n) { return jour(t + n * J); };
+    var suivi = [['Constantes et paramètres vitaux'], ['PRESSION ARTERIELLE [Systolique / Diastolique]', ['1 suivi, matin, à partir du ' + d(-5) + ' matin']]];
+    if (p.id === 'P01') return suivi.concat([['Voie orale'],
+      ['LOXAPINE 25 MG (FICTIVE) CPR', ['Voie orale : ' + (ancien ? 1 : 2) + ' cpr, matin, midi, soir, à partir', 'du ' + d(-5) + ' matin']],
+      ['OXAZEPAM 10 MG (FICTIF) CPR SECABLE', ['Voie orale : 1 cpr, à 8h, 2 cpr, à 20h, 20 jours,', 'du ' + d(-5) + ' 20h au ' + d(15) + ' 20h30']],
+      ['PARACETAMOL 500 MG (FICTIF) GELULE', ['Voie orale : 2 gelule; intervalle entre 2 prises :', '8h (mini), dose max cumulée : 6 gelule / 24h,', 'à partir du ' + d(-4) + ' 14h, Si douleur', 'd’intensité légère à modérée']],
+      ['METFORMINE 500 MG (FICTIVE) CPR', ['Voie orale : 1 cpr, par jour, à partir du ' + d(-5) + ',', 'à prendre au cours d’un repas']],
+      ['QUETIAPINE LP 50 MG (FICTIVE) CPR', ['Voie orale : 1 cpr, à 22h, à partir du', d(-3) + ' 22h']],
+      ['PREDNISOLONE 20 MG (FICTIVE) CPR ORODISPERSIBLE', ['Voie orale : 2 cpr, matin, en décroissance selon', 'le protocole, à partir du ' + d(-2) + ' matin']],
+      ['AMOXICILLINE 1 G (FICTIVE) CPR', ['Voie orale : 1 cpr, matin, soir, 3 jours, du', d(-5) + ' matin au ' + d(-3) + ' soir']],
+      ['Injections'], ['MELANGE FICTIF SERINGUE', ['Composants:', '- LOXAPINE 50 MG (FICTIVE) SOL INJ AMP 2 ML', '- EAU POUR PREPARATION INJECTABLE 8 ML', 'Voie intramusculaire : 1 injection, à H0, 1 jour,', 'si agitation']],
+      ['Voies diverses (autres)'], ['NICOTINE 21 MG/24 H (FICTIVE) DISPOSITIF', ['Voie transdermique : 1 dispositif, matin, à partir', 'du ' + d(-5) + ' matin'], ancien ? [] : ['Prescription arrêtée à partir du ' + d(-1) + ' à 8h00 par', 'MEDECIN Fictif']]]);
+    if (p.id === 'P02') return suivi.concat([['Voie orale'], ['MACROGOL 4000 10 G (FICTIF) PDR PR SOL BUV SACHET', ['Voie orale : ' + (ancien ? 2 : 1) + ' sachet, matin, à partir du', d(-5) + ' matin'], [], ancien ? '' : d(-1)], ['PARACETAMOL 1 G (FICTIF) CPR', ['Voie orale : 1 cpr, à 8h, 1 cpr, à 14h, 1 cpr, à 20h,', 'à partir du ' + d(-5) + ' 08h00']]]);
+    return suivi;
+  }
   /** Patients de la sauvegarde ; `naissances` : dates connues du jeu de démonstration, { P01: 'AAAA-MM-JJ' }. */
   function patients(t, naissances) {
     var n = naissances || {};
@@ -37,13 +84,13 @@
   function fichiers(o) {
     o = o || {};
     var t = o.t || Date.now(), base = o.base || '', l = [], lignes = [];
-    function mettre(nom, contenu) { l.push({ nom: base + nom, contenu: enc.encode(contenu) }); }
+    function mettre(nom, contenu) { l.push({ nom: base + nom, contenu: typeof contenu === 'string' ? enc.encode(contenu) : contenu }); }
     (o.patients || patients(t, o.naissances)).forEach(function (p) {
       var iep = '7' + p.ipp, rep = (p.nom + p.prenom + (p.sexe === 2 ? 'nee' : 'ne') + p.nomNaissance).replace(/ \(fictif\)/g, '').replace(/ /g, '_').toUpperCase().replace(/(NEE|NE)(?=[A-Z]+$)/, function (x) { return x.toLowerCase(); }) + '_' + p.ipp + '/' + iep;
       var complet = p.nom + ' ' + p.prenom + (p.sexe === 2 ? ' née ' : ' né ') + p.nomNaissance, ne = jour(Date.parse(p.naissance + 'T12:00:00'));
       function doc(libelle, url, type) { return [libelle, heure(t), '4-EVT', url, '.PDF', '', jour(t) + ' - 06:00:00', type || libelle]; }
       var docs = [doc('Allergies et antécédents', 'autres/allergies_et_antecedents.pdf'), doc('Historique prescriptions/réalisations', 'autres/prescriptionsRealisation.pdf'), doc('Courrier d’entrée (fictif)', 'documents/Courrier_entree_' + p.ipp + '.pdf', 'Courrier')];
-      docs.forEach(function (d) { mettre(rep + '/' + d[3], pdf([d[0], complet, 'Document entierement fictif'].concat((p.textes || {})[d[3].split('/').pop().replace(/_\d+/g, '')] || []))); });
+      docs.forEach(function (d) { if (/prescriptionsRealisation/.test(d[3])) mettre(rep + '/' + d[3], prescriptions(complet, iep, traitements(p, o.reference || t, o.ancien), t, o.reference || t)); else mettre(rep + '/' + d[3], pdf([d[0], complet, 'Document entierement fictif'].concat((p.textes || {})[d[3].split('/').pop().replace(/_\d+/g, '')] || []))); });
       mettre(rep + '/donneesPatient.js', "var dateExtrac='" + jour(t) + " - 06:00:00';\nvar sexePat='" + p.sexe + "';\nvar nomPrenom=" + js(complet) + ";\nvar dateNaissance='" + ne + "';\nvar numIPP='" + p.ipp + "';\nvar numIEP='" + iep + "';\nvar listePersonnesConcernees = " +
         js((p.proches || []).map(function (x) { return Object.assign({ adresse: { rue: '1 rue Fictive', codePostal: '00000', ville: 'Fictiville' }, tel2: '', mail1: '', confiance: false, aprevenir: false, nePasPrevenir: false, representantLegal: false, decede: false, supprime: false }, x); })) + ';\n');
       mettre(rep + '/listeAutres.js', 'var donneesListAutresPatient = ' + js(docs.slice(0, 2)) + ';\n'); mettre(rep + '/listeDocuments.js', 'var donneesListDocPatient = ' + js(docs.slice(2)) + ';\n');

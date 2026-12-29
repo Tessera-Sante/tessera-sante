@@ -257,7 +257,7 @@
   }
   function ligne(c, p, items, ds, t) {
     var stt = P.statut(p, t), type = p.rythme.type, libre = c.ecrit && peutAdm(p, c.roles) && (type === 'besoin' || (type === 'continu' && p.perfusion));
-    return h('tr', { 'data-rx': p.id, class: stt === 'arretee' || stt === 'terminee' ? 'ps-finie' : null }, h('th', { scope: 'row' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.voie ? U.listesSoins.etiquetteVoie(p.voie, true) : null, stt !== 'cours' ? h('span', { class: 'badge ' + (stt === 'suspendue' ? 'warn' : ''), text: P.STATUTS[stt] }) : null, P.aSigner(p) ? h('span', { class: 'badge warn', title: attente(p), text: attente(p) ? 'Signature d’abord' : 'Non signée' }) : null, U.transmissionsCiblees.repere(c.f, function (y) { return y.lien.rx === p.id || y.id === p.transmission; }, p.transmission)), h('small', { text: [p.dosage, RX.resume(p)].filter(Boolean).join(' · ') })),
+    return h('tr', { 'data-rx': p.id, class: stt === 'arretee' || stt === 'terminee' ? 'ps-finie' : null }, h('th', { scope: 'row' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.voie ? U.listesSoins.etiquetteVoie(p.voie, true) : null, stt !== 'cours' ? h('span', { class: 'badge ' + (stt === 'suspendue' ? 'warn' : ''), text: P.STATUTS[stt] }) : null, P.aSigner(p) ? h('span', { class: 'badge warn', title: attente(p), text: attente(p) ? 'Signature d’abord' : 'Non signée' }) : null, U.transmissionsCiblees.repere(c.f, function (y) { return y.lien.rx === p.id || y.id === p.transmission; }, p.transmission)), h('small', { text: [p.dosage, RX.resume(p)].filter(Boolean).join(' · ') }), U.repriseDpi ? U.repriseDpi.boutonPdf(p) : null),
       ds.slice(0, COLONNES).map(function (d, i) {
         var a = P.local(d), b = P.local(ds[i + 1]), l = items.filter(function (x) { return x.place >= a && x.place < b; }), ici = t >= d && t < ds[i + 1];
         // Si besoin : toute heure passée ou actuelle ; perfusion : poche posée hors de l'heure prévue, maintenant seulement
@@ -278,7 +278,7 @@
         h('div', { class: 'segment', role: 'group', 'aria-label': 'Durée d’une colonne' }, [1, 2, 4].map(function (n) { return h('button', { type: 'button', class: 'segment-choix' + (vue.pas === n ? ' actif' : ''), 'aria-pressed': vue.pas === n ? 'true' : 'false', onclick: function () { vue.pas = n; vue.decalage = 0; U.rendreContenu(); } }, n + ' h'); }))),
       grille(c, ps), ps.length ? legende() : h('p', { class: 'muted', text: 'Aucune prescription pour ce séjour.' }));
   }
-  function vuePlan() { return RX.ecranPatient('Plan de soins', function (f) { return RX.dossier(f, function (c) { return [RX.boutonNouvelle(c), U.impressionSoins.bouton([c.f], 'Imprimer sur 24 h')]; }, corpsPlan); }); }
+  function vuePlan() { return RX.ecranPatient('Plan de soins', function (f) { return RX.dossier(f, function (c) { return [RX.boutonNouvelle(c), U.repriseDpi ? U.repriseDpi.bouton(c) : null, U.impressionSoins.bouton([c.f], 'Imprimer sur 24 h')]; }, corpsPlan); }); }
 
   // ------------------------------------------------------------ Tour du service
   /** Prises attendues que l'agent peut valider, pour ses patients présents : [{ c, x }]. */

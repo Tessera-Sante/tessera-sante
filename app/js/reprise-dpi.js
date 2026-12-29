@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: EUPL-1.2
+/*
+ * Reprise des prescriptions de la sauvegarde du DPI (0.187.0, décisions du porteur des 28 et 29 décembre 2026) : une prescription lue par
+ * analyse-dpi/prescriptions-lecture.js devient une ligne proposée à l'IDE, qui la compare au PDF ; le médecin la signe ensuite.
+ * Logique seule, sans interface. Règles :
+ *   - ce que Tessera ne sait pas écrire (jours de la semaine, quantité variable, mélange…) reste vide et signalé, jamais arrondi ni deviné ;
+ *   - la ligne garde le texte du DPI mot pour mot et ce qui en a été compris (`lu`) : tout écart se voit, et retient la prise jusqu'à la signature ;
+ *   - si la phrase n'est comprise qu'en partie, `lu` est nul : le médecin signe avant toute prise ;
+ *   - la ligne commence au moment de la reprise : les prises d'avant sont dans le DPI, elles ne sont ni reprises ni dites en retard ;
+ *   - une nouvelle sauvegarde n'arrête, ne remplace et ne modifie jamais rien d'elle-même.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./posologie.js'), require('./listes-soins.js'), require('./analyse-dpi/prescriptions-lecture.js'));
+  else (root.SIC = root.SIC || {}).repriseDpi = factory(root.SIC.posologie, root.SIC.listesSoins, root.SIC.prescriptionsDpi);
+})(typeof self !== 'undefined' ? self : this, function (PO, L, R) {
+  'use strict';
+  var JOUR = 864e5;
+  // Heure du service proposée pour un moment écrit dans le DPI ; « nuit » n'en a pas : l'IDE la choisit
+  var HEURES = { matin: '08:00', 'matinée': '08:00', 'réveil': '08:00', midi: '12:00', 'goûter': '16:00', soir: '18:00', coucher: '22:00' };
+  var FIN_MOMENT = { matin: '11:59', 'matinée': '11:59', 'réveil': '11:59', midi: '14:59', 'goûter': '17:59', soir: '21:59', coucher: '23:59', nuit: '23:59' };
+  var UNITES = { cpr: 'cp', dispositif: 'patch' };
+  var VOIES = { cutanee: 'CUT', pulmonaire: 'INH', inhalation: 'INH', oculaire: 'OPH', nebulisation: 'NEB', 'sous cutanee': 'SC', 'intra musculaire': 'IM', percutanee: 'TD', 'sonde naso gastrique': 'SNG' };
+  /** Ce qui empêche de tenir la phrase pour comprise en entier : le médecin signe avant toute prise. */
+  var DOUTE = ['condition', 'relatif', 'consigne', 'examen'];
+  var DIRE = {
+    'sans-horaire': 'Le DPI ne donne ni heure ni moment : choisissez les heures ; le médecin signera avant toute prise.',
+    relatif: 'Heures comptées depuis la prescription (H0) : choisissez les heures.', condition: 'Moment fixe et condition à la fois : la condition est dans la consigne.',
+    consigne: 'La consigne contient un nombre, une étape ou une exception : relisez-la.', dosage: 'Dosage non compris : à saisir.', forme: 'Forme non reconnue : à choisir.',
+    'forme-unite': 'La forme et l’unité de prise ne vont pas ensemble.', 'mise-en-page': 'Mise en page inattendue : relisez le PDF.', coupee: 'Prescription coupée par un changement de page : relisez le PDF.',
+    evenement: 'Mention datée inconnue : relisez le PDF.', 'injection-lente': 'Injection en quelques minutes : la durée est dans la consigne.'
+  };
+
+  function plat(s) { return L.plat(s); }
+  function deux(n) { return String(n).padStart(2, '0'); }
+  function nb(n) { return String(+(+n).toPrecision(12)).replace('.', ','); }
+  function iso(d) { var x = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || ''); return x ? x[3] + '-' + x[2] + '-' + x[1] : ''; }
+  function heure(a) { var m = /^(\d{1,2})(?:h|:)(\d{2})?$/.exec(a || ''); return m && +m[1] < 24 ? deux(m[1]) + ':' + (m[2] || '00') : ''; }
+  function local(t) { var d = new Date(t); return d.getFullYear() + '-' + deux(d.getMonth() + 1) + '-' + deux(d.getDate()) + 'T' + deux(d.getHours()) + ':' + deux(d.getMinutes()); }
+  function ms(l) { return new Date(l).getTime(); }
+  /** Date d'extraction (« 29/12/2026 - 06:00:00 ») → « 2026-12-29T06:00 ». */
+  function dateExtraction(x) { var m = /(\d{2}\/\d{2}\/\d{4})\D+(\d{1,2}):(\d{2})/.exec(x || ''); return m ? iso(m[1]) + 'T' + deux(m[2]) + ':' + m[3] : ''; }
+  function voie(v) { var p = plat(v), l = p ? L.lireVoies([p]).codes : []; return VOIES[p] || l[0] || ''; }
+  function unite(u) { return UNITES[u] || u || ''; }
+
+  function dosages(prod) {
+    var l = (prod && prod.dosages) || [];
+    return PO.lireDosages(l.map(function (d) { var m = /^(?:([\d,]+) )?(ml|h|g|dose)$/.exec(d.par || ''); return { s: l.length > 1 ? d.s : '', v: nb(d.v), u: d.mesure, pu: m ? m[2] : '', pv: m ? m[1] || '1' : '' }; }));
+  }
+  function forme(rx) {
+    var f = (rx.produit && rx.produit.forme) || '';
+    return (f === 'comprimé' || f === 'gélule') && /\bL\.?P\b/i.test(rx.titre) ? f + ' à libération prolongée' : f;
+  }
+  function libelle(rx) { var p = rx.produit; return ((p && p.nom ? p.nom + (p.marque && !/^FICTI/.test(p.marque) ? ' (' + p.marque + ')' : '') : rx.titre) || '').slice(0, 200); }
+
+  /** Rythme et quantités compris d'une posologie : { rythme, prises, quantite, quantites, sansHoraire, manque: [textes] }. */
+  function rythme(pos) {
+    var r = { rythme: null, prises: [], quantite: '', quantites: null, sansHoraire: false, manque: [] }, p1 = pos.prises[0], pas = /^1 jour sur (\d+)$/.exec(pos.jours || '');
+    var unites = pos.prises.map(function (p) { return p.unite; }).filter(function (u, i, l) { return l.indexOf(u) === i; });
+    if (!p1) { r.manque.push('Quantité non comprise.'); return r; }
+    r.quantite = nb(p1.q);
+    if (unites.length > 1) { r.manque.push('Unités différentes selon la prise.'); return r; }
+    if (pos.semaine.length) { r.manque.push('Jours de la semaine (' + pos.semaine.join(', ') + ') : Tessera compte en « tous les X jours ».'); return r; }
+    if (pos.jours && !pas) { r.manque.push('Rythme « ' + pos.jours + ' » : à traduire avec le médecin.'); return r; }
+    if (pos.rythme === 'besoin') {
+      var max = pos.max, n = max && max.heures === 24 && max.unite === p1.unite && max.q / p1.q;
+      if (pos.prises.length > 1) { r.manque.push('Plusieurs quantités « si besoin ».'); return r; }
+      if (max && !(n >= 1 && n % 1 === 0)) r.dose = 'dose maximale cumulée dans le DPI : ' + nb(max.q) + ' ' + max.dit + ' sur ' + max.heures + ' h';
+      r.rythme = { type: 'besoin', intervalle: 0, minimum: pos.intervalle || 0, maximum: !r.dose && n ? n : 0 };
+      return r;
+    }
+    if (pos.rythme === 'toutes') { r.rythme = { type: 'toutes', intervalle: pos.toutes }; return r; }
+    if (pos.rythme === 'jour') {
+      r.sansHoraire = true; for (var i = 0; i < pos.parJour; i++) r.prises.push({ q: nb(p1.q) });
+    } else if (pos.rythme === 'heures' || pos.rythme === 'moments') {
+      pos.prises.forEach(function (p) { p.quand.forEach(function (q) { r.prises.push(q.h ? { h: q.h, q: nb(p.q) } : { mot: q.m, q: nb(p.q) }); }); });
+      if (r.prises.some(function (x) { return x.mot === 'nuit'; })) r.manque.push('« Nuit » : choisissez l’heure.');
+    } else { r.manque.push('Rythme non compris.'); return r; }
+    var hs = {}; r.prises.forEach(function (x) { var h = x.h || HEURES[x.mot]; if (h) { if (hs[h] !== undefined) r.manque.push('Deux prises tombent à ' + h + ' : séparez-les.'); hs[h] = x.q; } });
+    r.rythme = Object.assign({ type: pas && +pas[1] > 1 ? 'jours' : 'heures', heures: Object.keys(hs).sort() }, pas && +pas[1] > 1 ? { intervalle: +pas[1] } : {});
+    var l = r.rythme.heures; if (l.length > 1 && l.some(function (h) { return hs[h] !== hs[l[0]]; })) r.quantites = hs;
+    if (l.length) r.quantite = hs[l[0]];
+    return r;
+  }
+
+  /** Fin écrite dans le DPI, heure locale : l'heure donnée, sinon la fin du moment ou du jour ; un arrêt prévu l'emporte s'il est plus tôt. */
+  function finDe(rx) {
+    var f = rx.posologie.fin, a = rx.arretPrevu, x = f && iso(f.date) ? iso(f.date) + 'T' + (heure(f.a) || FIN_MOMENT[f.a] || '23:59') : '', y = a ? iso(a.date) + 'T' + (a.heure || '00:00') : '';
+    return x && y ? (x < y ? x : y) : x || y;
+  }
+
+  /**
+   * Ligne proposée pour une prescription lue. `maintenant` : ms. Rend { champs (prescription), lu (null si la phrase n'est pas comprise en
+   * entier), points (à regarder), incomplet, fini (terminée ou arrêtée depuis la sauvegarde) }.
+   */
+  function proposer(rx, maintenant) {
+    var pos = rx.posologie, points = [], t0 = local(maintenant), non = rx.raisons.filter(function (x) { return R.RAISONS[x][0] === 'non'; }), compris = !non.length;
+    non.forEach(function (x) { points.push('Non compris : ' + R.RAISONS[x][1] + '. À saisir d’après le PDF.'); });
+    rx.raisons.forEach(function (x) { if (DIRE[x]) points.push(DIRE[x]); });
+    var ry = compris ? rythme(pos) : { rythme: null, prises: [], quantite: '', quantites: null, manque: [] };
+    ry.manque.forEach(function (x) { points.push(x); });
+    var c = { categorie: 'traitement', liste: '', element: '', libelle: libelle(rx), origine: 'reprise', dosages: dosages(rx.produit), forme: forme(rx), voie: voie(pos.voie), quantite: ry.quantite, unite: compris && pos.prises[0] ? unite(pos.prises[0].unite) : '', quantites: ry.quantites || undefined, rythme: ry.rythme || { type: 'heures', heures: [] }, debut: t0, fin: finDe(rx) };
+    if (!c.voie) points.push('Voie ' + (pos.voie ? '« ' + pos.voie + ' »' : 'non écrite') + ' : à choisir.');
+    // Consigne : tout ce que les autres champs ne disent pas, dans les mots du DPI
+    var texte = pos.consigne || '', m = pos.rythme === 'besoin' && /^((?:si|en cas (?:de |d['’]))[^,;.]*)[,;.]?\s*(.*)$/i.exec(texte);
+    if (m && !/\d/.test(m[1])) { c.rythme.indication = m[1].replace(/^(?:si(?: besoin)?|en cas (?:de |d['’]))\s*/i, ''); texte = m[2]; }
+    c.consigne = [texte, ry.dose, pos.sur ? 'à faire sur ' + pos.sur : '', rx.composants.length ? 'composants : ' + rx.composants.join(' + ') : ''].filter(Boolean).join(' ; ');
+    c.consigne = c.consigne ? c.consigne[0].toUpperCase() + c.consigne.slice(1) : '';
+    if (c.rythme.type === 'besoin' && !c.rythme.indication) points.push('Indication non écrite dans le DPI : à demander au médecin.');
+
+    // Rythme compté depuis le début : la première prise à venir se déduit de celle du DPI
+    var d = pos.debut && iso(pos.debut.date), h = pos.debut && heure(pos.debut.a), dpi = d ? d + 'T' + (h || '00:00') : '', cale = true;
+    if (dpi && dpi > t0) c.debut = dpi;
+    else if (c.rythme.type === 'toutes') { if (d && h) { var pasH = c.rythme.intervalle * 36e5; c.debut = local(ms(dpi) + Math.ceil((maintenant - ms(dpi)) / pasH) * pasH); points.push('Prochaine prise comptée depuis le ' + pos.debut.date + ' à ' + h + ', toutes les ' + c.rythme.intervalle + ' h : vérifiez avec la dernière prise.'); } else cale = false; }
+    else if (c.rythme.type === 'jours') {
+      if (d) { var j = Math.round((ms(t0.slice(0, 10) + 'T12:00') - ms(d + 'T12:00')) / JOUR), reste = j % c.rythme.intervalle; if (reste) { var x = new Date(t0.slice(0, 10) + 'T12:00'); x.setDate(x.getDate() + c.rythme.intervalle - reste); c.debut = local(x.getTime()).slice(0, 10) + 'T00:00'; } points.push('Jours comptés depuis le ' + pos.debut.date + ' : vérifiez avec la dernière prise.'); } else cale = false;
+    }
+    if (!cale) points.push('Le DPI ne donne pas l’heure ou le jour de départ : réglez le début d’après la dernière prise.');
+    if (pos.duree && !c.fin) points.push('Durée « ' + pos.duree + ' » sans date de fin : à régler.');
+    if (rx.arretPrevu) points.push('Arrêt prévu dans le DPI le ' + rx.arretPrevu.date + '.');
+    if (!rx.signee) points.push('Aucune signature lue dans le DPI pour cette prescription.');
+    if (!rx.etat) points.push('Dates non lues : vérifiez que la prescription est toujours en cours.');
+    if (c.fin && (c.rythme.heures || []).some(function (y) { return y === c.fin.slice(11); })) points.push('Une prise tombe à l’heure exacte de la fin (' + c.fin.slice(11) + ') : elle n’est pas comptée.');
+
+    var entier = compris && !!ry.rythme && !!c.voie && !ry.manque.length && cale && !rx.raisons.some(function (y) { return DOUTE.indexOf(y) >= 0; });
+    return { champs: c, points: points, fini: !!c.fin && c.fin <= t0,
+      lu: entier ? { dosages: c.dosages, forme: c.forme, voie: c.voie, unite: c.unite, quantite: ry.quantite, rythme: ry.rythme, prises: ry.prises, sansHoraire: ry.sansHoraire, fin: c.fin } : null };
+  }
+
+  function creee(rx) { var e = rx.evenements.filter(function (x) { return /cr[ée]{2}e/i.test(x.quoi); })[0]; return e ? iso(e.date) + 'T' + e.heure : ''; }
+  /** Source gardée avec la ligne : de quoi relire le texte et rouvrir le PDF. `d` : { date, copie, iep, fichier }. */
+  function source(rx, lu, d) { return { texte: [rx.composants.length ? 'Composants : ' + rx.composants.join(' ; ') + '. ' : '', rx.texte].join('') || rx.titre, titre: rx.titre, date: d.date, creee: creee(rx), copie: d.copie, iep: d.iep, fichier: d.fichier, page: rx.page, lu: lu }; }
+  function cle(s) { return plat(s.titre) + '|' + plat(s.texte) + '|' + (s.creee || ''); }
+
+  /**
+   * Place des prescriptions lues à côté des lignes déjà reprises (`deja` : prescriptions d'origine « reprise », `source` comprise).
+   * Rend { lignes: [{ rx, etat: 'nouvelle' | 'changee' | 'deja' | 'finie', p }], absentes: [p] }. Un traitement donné plusieurs fois est
+   * reconnu à son texte et à sa date de création, jamais à son seul nom.
+   */
+  function situer(lues, deja, maintenant) {
+    var libres = deja.slice(), l = lues.map(function (rx) { return { rx: rx, etat: rx.etat === 'terminee' || rx.etat === 'arretee' || (finDe(rx) && finDe(rx) <= local(maintenant)) ? 'finie' : 'nouvelle', p: null }; });
+    function prendre(f) { for (var i = 0; i < libres.length; i++) if (f(libres[i])) return libres.splice(i, 1)[0]; return null; }
+    l.forEach(function (x) { var k = cle(source(x.rx, null, {})); x.p = prendre(function (p) { return p.source && cle(p.source) === k; }); if (x.p && x.etat === 'nouvelle') x.etat = 'deja'; });
+    l.forEach(function (x) { if (x.p || x.etat !== 'nouvelle') return; var t = plat(x.rx.titre); x.p = prendre(function (p) { return !p.arret && p.source && plat(p.source.titre) === t; }); if (x.p) x.etat = 'changee'; });
+    return { lignes: l, absentes: libres.filter(function (p) { return !p.arret && p.source && p.source.titre; }) };
+  }
+
+  // ------------------------------------------------------------ Traitements d'une sauvegarde à l'autre
+  /** Ce qui sert à comparer un document lu ; null si sa lecture est incomplète : rien ne se compare alors. */
+  function resumer(doc) {
+    if (!doc.complet || doc.tronque) return null;
+    function un(x) { return { titre: x.titre, t: x.titre + ' : ' + x.texte, page: x.page, signature: x.evenements.map(function (e) { return e.date + e.heure; }).join(' ') }; }
+    var tr = doc.prescriptions.filter(function (x) { return x.traitement; }), fini = function (x) { return x.etat === 'terminee' || x.etat === 'arretee'; };
+    return { enCours: tr.filter(function (x) { return !fini(x); }).map(un), finis: tr.filter(fini).map(un) };
+  }
+  /** Traitements en cours : { total, changes: [[avant, après]], disparus, ajoutes, sansSignature (nombre) } ; un traitement arrêté ou terminé dans la récente n'a pas disparu. */
+  function comparer(a, b) {
+    var plus = b.enCours.slice(), r = { total: a.enCours.length, changes: [], disparus: [], ajoutes: [], sansSignature: 0 };
+    function prendre(l, f) { for (var i = 0; i < l.length; i++) if (f(l[i])) return l.splice(i, 1)[0]; return null; }
+    var finis = b.finis.slice(), reste = a.enCours.filter(function (x) { return !prendre(plus, function (y) { return plat(y.t) === plat(x.t); }); });
+    // Fin ou arrêt notés dans la récente : suite normale, montrée par le DPI lui-même
+    reste = reste.filter(function (x) { return !prendre(finis, function (y) { return plat(y.t) === plat(x.t); }); });
+    reste.forEach(function (x) {
+      var y = prendre(plus, function (z) { return plat(z.titre) === plat(x.titre); });
+      if (!y) { r.disparus.push(x); return; }
+      if (x.signature && x.signature === y.signature) { r.sansSignature++; y = Object.assign({}, y, { t: y.t + ' (mêmes dates de création et de signature)' }); }
+      r.changes.push([x, y]);
+    });
+    r.ajoutes = plus; return r;
+  }
+
+  return { HEURES: HEURES, voie: voie, unite: unite, proposer: proposer, source: source, cle: cle, situer: situer, resumer: resumer, comparer: comparer, dateExtraction: dateExtraction, local: local };
+});

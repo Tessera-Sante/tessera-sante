@@ -3,8 +3,8 @@
  * Tableau des changements entre les sauvegardes du DPI (0.181.0, demandes du porteur des 28 et 29 décembre 2026) : une colonne par
  * sauvegarde des 7 derniers jours, une ligne par patient, avec les entrées, les sorties, l'identité, le lit et les documents. Sert à
  * repérer à partir de quelle sauvegarde les données ont changé. Calcul : lecture-dpi.js (`tableau`). Tessera montre, l'agent conclut.
- * Chaque sauvegarde lue est inscrite au journal. Le contenu des documents est comparé depuis la 0.186.0 (comparaison-documents.js), sauf les
- * prescriptions et la feuille d'administration, refaites à chaque sauvegarde.
+ * Chaque sauvegarde lue est inscrite au journal. Le contenu des documents est comparé depuis la 0.186.0 (comparaison-documents.js) ; les traitements en
+ * cours depuis la 0.187.0 (reprise-dpi.js) ; la feuille d'administration, refaite à chaque sauvegarde, ne l'est pas.
  */
 (function () {
   'use strict';
@@ -80,7 +80,7 @@
     var l = []; cols.forEach(function (g, n) { r.colonnes[n].alertes.forEach(function (a) { l.push(court(g.t) + ' : ' + S.ALERTES[a.cle](a) + '.'); }); });
     return l.length ? h('div', { class: 'se-etat se-rouge', role: 'alert', 'data-dpi-tableau-alertes': l.length }, h('p', {}, h('b', { text: 'Changements importants, par rapport à la sauvegarde précédente' })), h('ul', {}, l.map(function (x) { return h('li', { text: x }); })), h('p', { text: 'Cela peut être normal, ou venir d’une sauvegarde incomplète ou falsifiée. Vérifiez avec l’équipe et le service informatique.' })) : null;
   }
-  var NOTE = 'Chaque colonne est comparée à la sauvegarde complète précédente. Le contenu des documents est comparé, sauf celui des prescriptions et de la feuille d’administration, que le DPI refait à chaque sauvegarde : ouvrez-les pour vérifier traitements et doses. L’absence de changement ici ne garantit rien.';
+  var NOTE = 'Chaque colonne est comparée à la sauvegarde complète précédente. Le contenu des documents est comparé, et les traitements en cours un par un ; un traitement terminé ou arrêté par le DPI n’est pas signalé. Les soins et la feuille d’administration ne sont pas comparés. L’absence de changement ici ne garantit rien.';
 
   async function dialogue(sv) {
     var l; try { l = (await S.listeSauvegardes(sv)).filter(function (g) { return S.lots(g).length; }); } catch (e) { U.alerte(e.message || String(e)); return; }

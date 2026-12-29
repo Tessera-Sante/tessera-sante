@@ -136,11 +136,11 @@ test('Tableau des changements : entrées, sorties, retour, sauvegarde incomplèt
   assert.deepEqual(L.tableau([{ unites: j1 }, { unites: autre }, { unites: j1 }], {}).lignes.map((x) => x.cellules.map((y) => y.etat).join()), Array(3).fill('present,inconnu,meme'));
 });
 
-test('Contenu des documents : identique, édition seule, texte, fichier remplacé, prescriptions laissées de côté', async () => {
+test('Contenu des documents : identique, édition seule, texte, fichier remplacé, prescriptions lues à part', async () => {
   const t = Date.UTC(2026, 11, 24, 5), src = (l) => ({ noms: l.map((x) => x.nom), lire: async (n) => { lus.push(n); return l.find((x) => x.nom === n).contenu; } }), connus = new Map(); let lus = [];
   const lire = async (textes, f) => { const s = src(DD.fichiers({ t, patients: DD.patients(t).map((p) => Object.assign({}, p, { textes: textes[p.id] })) }).map(f || ((x) => x))); return K.relever(s, await L.lire(s), connus); };
   const al = 'allergies_et_antecedents.pdf', j1 = await lire({ P01: { [al]: ['Imprimé le 23/12/2026 à 06:00', 'Pollen'] }, P02: { [al]: ['Arachide'] } });
-  assert.ok(!lus.some((n) => /prescriptionsRealisation/.test(n)), 'prescriptions jamais lues ici');
+  assert.ok(!lus.some((n) => /feuilleAdministration/.test(n)), 'feuille d’administration jamais lue ici');
   const j2 = await lire({ P01: { [al]: ['Imprimé le 24/12/2026 à 06:00', 'Pollen'], 'prescriptionsRealisation.pdf': ['autre'] }, P02: { [al]: ['Arachide', 'Penicilline'] }, P05: { 'Courrier_entree.pdf': ['autre'] }, K: { [al]: ['x'] } }, (x) => (/900121.*allergies/.test(x.nom) ? Object.assign({}, x, { contenu: new Uint8Array([1, 2]) }) : x));
   const r = L.tableau([{ unites: j1 }, { unites: j1 }, { unites: j2 }], {}, K.comparer), c = (ipp, n) => r.lignes.find((x) => x.patient.ipp === ipp).cellules[n];
   assert.equal(c('900102', 1).etat, 'meme'); assert.equal(c('900101', 2).etat, 'meme', 'date d’impression et prescriptions refaites : pas un changement');
@@ -202,6 +202,8 @@ test('Changements trop importants entre deux sauvegardes : seuils, sans rien con
   assert.deepEqual(cles({ documents: [{ avant: 9, apres: 9, disparus: ['Feuille de la semaine'] }] }), [], 'document remplacé par un autre : même nombre');
   assert.deepEqual(cles({ avant: 20, apres: 0, partis: n(20) }), ['absents']); assert.deepEqual(cles({ avant: 0, apres: 3, arrives: n(3), communs: 0 }), ['nouveaux']);
   assert.deepEqual(cles({ partis: n(20), arrives: n(20), identites: n(9), documents: [{ avant: 90, apres: 0 }] }, { absents: 0, nouveaux: 0, identites: 0, documents: 0 }), []);
-  assert.deepEqual(d, { absents: 30, nouveaux: 30, identites: 1, documents: 30 });
-  assert.deepEqual(S.options({ secours: { ecarts: { absents: 101, nouveaux: 0, identites: 1.5, documents: '40' } } }).ecarts, { absents: 30, nouveaux: 0, identites: 1, documents: 30 });
+  assert.deepEqual(d, { absents: 30, nouveaux: 30, identites: 1, documents: 30, traitements: 30, signatures: 1 });
+  assert.deepEqual(S.options({ secours: { ecarts: { absents: 101, nouveaux: 0, identites: 1.5, documents: '40' } } }).ecarts, { absents: 30, nouveaux: 0, identites: 1, documents: 30, traitements: 30, signatures: 1 });
+  const tr = (c, m, s) => ({ traitements: { changes: c, disparus: m, total: 10, sansSignature: s } });
+  assert.deepEqual(cles(tr(2, 1, 0)), ['traitements'], '30 % des traitements'); assert.deepEqual(cles(tr(1, 1, 1)), ['signatures']);
 });

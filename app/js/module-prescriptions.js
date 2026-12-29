@@ -319,6 +319,10 @@
       if (!x.unite) throw new Error('Indiquez l’unité.');
     }
   }
+  /** Ce qui manque pour enregistrer ces champs ; '' s'ils conviennent. Sert à l'écran de reprise du DPI, avant l'enregistrement. */
+  function manque(d, config) { try { controlerContenu(lire(d), options(config)); return ''; } catch (e) { return e.message; } }
+  /** Préparer des lignes depuis la sauvegarde du DPI : IDE ou médecin, fonction activée. */
+  function peutReprendre(roles, config) { return fonctionActive(config) && repriseActive(config) && (peutMedecin(roles, config) || D.peut(roles, IDE, config)); }
   function controler(type, d, ctx) {
     var cfg = (ctx && ctx.config) || {}, c = ctx && ctx.compte, roles = (c && c.roles) || [], st = (ctx && ctx.etat) || { listes: {}, prescriptions: {} }, o = options(cfg);
     if (type === 'PRESCRIPTIONS_LISTE') {
@@ -531,5 +535,5 @@
   registre.declarer(contrat);
   return { contrat: contrat, droits: D, ACCES: ACCES, TYPES: TYPES, TYPES_PATIENT: TYPES_PATIENT, TYPES_PLAN: TYPES_PLAN, TYPES_MESURE: TYPES_MESURE, SIGNATURE: SIGNATURE, FONCTION_REPRISE: FONCTION_REPRISE, AVANT_SIGNATURE: AVANT_SIGNATURE, aSigner: aSigner, ecartsDpi: ecartsDpi, attenteSignature: attenteSignature, LECTURE: LECTURE, IMPRESSION: IMPRESSION, aReprendre: aReprendre, FONCTION: FONCTION, CATEGORIES: CATEGORIES, ORIGINES: ORIGINES, STATUTS: STATUTS, RYTHMES: RYTHMES, MOMENTS: MOMENTS, MODES_DEBIT: MODES_DEBIT,
     CHAMPS_OBLIGATOIRES: CHAMPS_OBLIGATOIRES, options: options, lire: lire, nombre: nombre, local: local, libDate: libDate, debit: debit, libRythme: libRythme, resume: resume, statut: statut, reduire: reduire, dePatient: dePatient, fonctionActive: fonctionActive,
-    peutMedecin: peutMedecin, peutPrescrire: peutPrescrire, peutAgir: peutAgir, peutAdministrer: peutAdministrer, doitLire: doitLire, origines: origines, droitSaisie: droitSaisie, controler: controler };
+    manque: manque, peutReprendre: peutReprendre, peutMedecin: peutMedecin, peutPrescrire: peutPrescrire, peutAgir: peutAgir, peutAdministrer: peutAdministrer, doitLire: doitLire, origines: origines, droitSaisie: droitSaisie, controler: controler };
 });
