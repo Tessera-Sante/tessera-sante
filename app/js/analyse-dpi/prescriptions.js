@@ -125,5 +125,10 @@
     if (p.soin && p.soin.champs) r.push(['Rubriques à remplir', p.soin.champs]);
     return r;
   }
-  return { lireTout: lireTout, alertes: alertes, bilan: bilan, compris: compris, forme: forme, VERDICTS: VERDICTS };
+  /** Qui a créé, planifié, signé : lignes [intitulé, valeur], à l'écran seulement, jamais dans le bilan. */
+  function auteurs(p) {
+    var l = R.auteurs(p).map(function (e) { return [e.quoi + ' dans le DPI', 'le ' + e.date + ' à ' + e.heure + (e.par ? ' par ' + e.par : ', nom non lu')]; });
+    if (!p.signee) l.push(['Signée dans le DPI', 'aucune signature lue']); return l;
+  }
+  return { lireTout: lireTout, alertes: alertes, bilan: bilan, compris: compris, auteurs: auteurs, forme: forme, VERDICTS: VERDICTS };
 });

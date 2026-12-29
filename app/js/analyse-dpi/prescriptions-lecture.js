@@ -324,12 +324,14 @@
       });
     });
     // « Validé par » : le nom, puis sa date entre parenthèses, sur deux lignes ou plus ; le bloc entier va à la date prévue la plus proche de son milieu
+    // Le nom et la date peuvent être coupés n'importe où (« Mme NOM », « PRENOM (29/12 », « 01:11) ») : la case finit à la parenthèse fermante
     var blocs = [], bl = null, DATEE = /\(?(\d{2}\/\d{2}(?:\/\d{2,4})?(?: \d{1,2}[:h]\d{2})?)\)?/;
     faits.forEach(function (l) { l.cases.forEach(function (c) {
-      if (colonne(c.x) !== 1) return; var m = DATEE.exec(c.t), nom = propre(c.t.replace(DATEE, ''));
-      if (!bl || bl.page !== l.page || l.y - bl.y1 > 6) blocs.push(bl = { page: l.page, y0: l.y, y1: l.y, par: '', valide: '' });
-      bl.y1 = l.y; bl.par = propre(bl.par + ' ' + nom); if (m) { bl.valide = m[1]; bl = null; }
+      if (colonne(c.x) !== 1) return;
+      if (!bl || bl.page !== l.page || l.y - bl.y1 > 6 || /^(?:Mme|Mr|M\.|Mlle|Dr|Pr) /.test(c.t)) blocs.push(bl = { page: l.page, y0: l.y, y1: l.y, t: '' });
+      bl.y1 = l.y; bl.t = propre(bl.t + ' ' + c.t); if (/\)$/.test(bl.t) || (DATEE.test(bl.t) && bl.t.indexOf('(') < 0)) bl = null;
     }); });
+    blocs.forEach(function (b) { var m = DATEE.exec(b.t); b.valide = m ? m[1] : ''; b.par = propre(b.t.replace(DATEE, '')); });
     blocs.forEach(function (b) {
       var y = (b.y0 + b.y1) / 2, pres = r.filter(function (f) { return f.page === b.page; }).sort(function (u, v) { return Math.abs(u.y - y) - Math.abs(v.y - y); }), f = pres[0]; if (!f) return;
       if (pres[1] && Math.abs(Math.abs(pres[1].y - y) - Math.abs(f.y - y)) < 0.6) f.doute = pres[1].doute = true;
@@ -350,6 +352,10 @@
     return l.every(function (t) { var p = lirePosologie(t); return p.debut && p.prises.length; }) ? l : [texte];
   }
   var VERS = { 'réveil': 7, matin: 8, 'matinée': 10, midi: 12, 'goûter': 16, soir: 19, coucher: 21.5, nuit: 23 };
+  /** Mentions de fin de tableau : [{ quoi: 'Créée' | 'Planifiée' | 'Signée' | les mots du DPI, date, heure, par }], dans l'ordre du document. */
+  function auteurs(x) {
+    return x.evenements.map(function (e) { var n = sansAccent(e.quoi); return { quoi: /^prescription creee$/.test(n) ? 'Créée' : /^planification$/.test(n) ? 'Planifiée' : /^prescription signee$/.test(n) ? 'Signée' : e.quoi, date: e.date, heure: e.heure, par: propre(e.par) }; });
+  }
   /** Prises du tableau de droite rendues à la partie dont le moment est le plus proche ; sinon à la partie « si besoin », sinon douteuses. */
   function repartir(faits, pl) {
     var r = pl.map(function () { return []; }), besoin = pl.map(function (p) { return p.rythme; }).indexOf('besoin');
@@ -427,5 +433,5 @@
   }
   /** Le document est-il celui des prescriptions ? (nom donné par le logiciel, avec ou sans accent) */
   function estPrescriptions(chemin) { return /(^|\/)prescriptionsR[ée]alisation[^\/]*\.pdf$/i.test(String(chemin).normalize('NFC')); }
-  return { lireDocument: lireDocument, lirePosologie: lirePosologie, lireProduit: lireProduit, lireSoin: lireSoin, etapes: etapes, estPrescriptions: estPrescriptions, unite: unite, RAISONS: RAISONS, UNITES: UNITES, FORMES: FORMES };
+  return { lireDocument: lireDocument, lirePosologie: lirePosologie, lireProduit: lireProduit, lireSoin: lireSoin, auteurs: auteurs, etapes: etapes, estPrescriptions: estPrescriptions, unite: unite, RAISONS: RAISONS, UNITES: UNITES, FORMES: FORMES };
 });

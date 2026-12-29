@@ -214,7 +214,7 @@
   }
 
   /** Source gardée avec la ligne : de quoi relire le texte et rouvrir le PDF. `d` : { date, copie, iep, fichier }. */
-  function source(rx, lu, d) { return { texte: [rx.composants.length ? 'Composants : ' + rx.composants.join(' ; ') + '. ' : '', rx.texte, rx.partie ? ' (partie ' + rx.partie.rang + ' sur ' + rx.partie.sur + ' de : « ' + rx.partie.entier + ' »)' : ''].join('') || rx.titre, titre: rx.titre, date: d.date, creee: creee(rx), copie: d.copie, iep: d.iep, fichier: d.fichier, page: rx.page, faits: faits(rx, d.date), lu: lu }; }
+  function source(rx, lu, d) { return { texte: [rx.composants.length ? 'Composants : ' + rx.composants.join(' ; ') + '. ' : '', rx.texte, rx.partie ? ' (partie ' + rx.partie.rang + ' sur ' + rx.partie.sur + ' de : « ' + rx.partie.entier + ' »)' : ''].join('') || rx.titre, titre: rx.titre, date: d.date, creee: creee(rx), copie: d.copie, iep: d.iep, fichier: d.fichier, page: rx.page, auteurs: R.auteurs(rx).map(function (e) { return { quoi: e.quoi, le: iso(e.date) + 'T' + e.heure, par: e.par }; }), faits: faits(rx, d.date), lu: lu }; }
   function cle(s) { return plat(s.titre) + '|' + plat(s.texte) + '|' + (s.creee || ''); }
 
   /**

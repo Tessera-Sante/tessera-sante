@@ -76,6 +76,17 @@ test('antécédents : cadres du DPI, code et libellé sur une ou deux lignes (0.
   assert.deepEqual(d.horsTexte, []);
 });
 
+test('soins : validations sur trois lignes, à d’autres heures que le rythme ; qui a planifié et signé (0.192.0)', async () => {
+  const nom = (i, a, b, h) => [[i, 91, a, -2.9], [i, 91, b + ' (29/12', 0], [i, 91, h + ')', 2.9], [i, 120, '1 soin', 0]];
+  const cases = [[0, 69, '29/12 00:00'], [2, 69, '29/12 01:11'], [4, 69, '29/12 04:40'], [6, 69, '29/12 07:51'], [7, 69, '29/12 19:51']].concat(nom(0, 'Mme EXEMPLE', 'FICTIVE', '01:11'), nom(2, 'Mme EXEMPLE', 'FICTIVE', '01:11'), nom(4, 'Mr INVENTE', 'FICTIF', '04:45'));
+  const p = R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], [['voie', 'Soins'], { nom: ['SOIN FICTIF'], corps: ['1 soin, toutes les 12 heures, à partir du', '23/12/2026 19h51', 'Planification le 23/12/2026 à 19h51 par Mme PLANIF FICTIVE', 'Prescription signée le 23/12/2026 à 18h49 par Dr SIGNE FICTIF'], cases }, { nom: ['AUTRE FICTIF'], corps: ['1 soin, à H0,', 'Prescription créée le 23/12/2026 à 19h51 par Mme PLANIF FICTIVE', 'Prescription signée le 23/12/2026 à 19h51 par Mme PLANIF FICTIVE'] }]), { pages: 200 })).prescriptions;
+  assert.deepEqual(p[0].faits.map((f) => [f.prevu, f.valide, f.par, f.qte, f.doute]), [['29/12 00:00', '29/12 01:11', 'Mme EXEMPLE FICTIVE', '1 soin', false], ['29/12 01:11', '29/12 01:11', 'Mme EXEMPLE FICTIVE', '1 soin', false], ['29/12 04:40', '29/12 04:45', 'Mr INVENTE FICTIF', '1 soin', false], ['29/12 07:51', '', '', '', false], ['29/12 19:51', '', '', '', false]]);
+  assert.deepEqual([p[0].posologie.toutes, p[0].raisons], [12, []], 'le rythme vient du texte, pas du tableau');
+  assert.deepEqual(R.auteurs(p[0]).map((e) => [e.quoi, e.heure, e.par]), [['Planifiée', '19:51', 'Mme PLANIF FICTIVE'], ['Signée', '18:49', 'Dr SIGNE FICTIF']]); assert.deepEqual(R.auteurs(p[1]).map((e) => e.quoi), ['Créée', 'Signée']);
+  const PO = require('../app/js/posologie.js'), s = PO.lireSource(RD.source(p[0], null, { date: '2026-12-29T06:00' })); assert.equal(s.faits.length, 3, 'aucune validation perdue'); assert.equal(s.faits[2].heure, '2026-12-29T04:45');
+  assert.equal(PO.libAuteurs(s), 'Dans le DPI : planifiée le 23/12/2026 à 19:51 par Mme PLANIF FICTIVE ; signée le 23/12/2026 à 18:49 par Dr SIGNE FICTIF.'); assert.equal(PO.libAuteurs(null), '');
+});
+
 test('soins « par jour » ou « à H0 » : compris, l’IDE choisit l’heure (0.192.0)', async () => {
   const lu = async (corps, voie) => R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], [['voie', voie || 'Soins'], { nom: ['FICTIF 5 MG CPR'], corps: [corps] }]), { pages: 200 })).prescriptions[0];
   assert.deepEqual((await lu('1 soin, par jour, à partir du 20/12/2026 9h')).raisons, []); assert.deepEqual((await lu('1 soin, à H0, 1 jour,')).raisons, []);

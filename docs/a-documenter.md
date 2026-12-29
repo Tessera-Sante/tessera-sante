@@ -16,6 +16,8 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Recoupement** (`ecarts`) : les allergies et antécédents lus sont comparés aux mots écrits en tête des prescriptions ; tout écart est affiché en rouge. Le bilan ne donne que leur nombre.
 - **Partie vide (« null »)** : la phrase écrite en tête des prescriptions est citée (« Allergies non renseignées »). « Aucune allergie déclarée » et « Allergies non renseignées » restent deux informations distinctes ; écrites ensemble, les deux sont montrées (`deux`).
 - **Soins « par jour »** et « à H0 » une seule fois : ne sont plus à relire (l'IDE choisit l'heure, comme décidé pour la reprise) ; les traitements le restent.
+- **Qui a créé, planifié et signé dans le DPI** (demande du porteur, 17 h 32) : `source.auteurs` [{ quoi, le, par }], montré dans l'essai, la reprise, l'ordonnance, la signature et le détail d'une prise. Le signataire du DPI n'est pas toujours un médecin : information seulement, les règles de signature de Tessera ne changent pas. Jamais dans les bilans. À valider : noms de professionnels gardés avec la ligne (délégué à la protection des données), comme pour les prises.
+- **« Validé par »** coupé n'importe où sur trois lignes : la case finit à la parenthèse fermante ; toutes les validations du tableau sont gardées, même hors du rythme écrit.
 - Bilan : cases du tableau des allergies (emplacements, mots masqués), nom retrouvé en partie.
 - Consigne affichée avec ses retours à la ligne dans l'essai, la reprise, l'ordonnance et le plan de soins. Une condition s'arrête à la fin de sa ligne.
 - À reporter : avec la 0.190.0.
