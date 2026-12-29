@@ -152,9 +152,11 @@
     var l = s.lu && typeof s.lu === 'object' ? s.lu : null, ry = (l && l.rythme) || {};
     function repere(v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; }
     return { texte: texte(s.texte, 1000), titre: texte(s.titre, 200), date: texte(s.date, 16), creee: texte(s.creee, 16), copie: repere(s.copie, 200), iep: texte(s.iep, 40), fichier: repere(s.fichier, 400), page: +s.page > 0 ? Math.floor(+s.page) : 0, faits: lireFaits(s.faits), lu: l ? { dosages: lireDosages(l.dosages), forme: texte(l.forme, 80), voie: texte(l.voie, 8), unite: texte(l.unite, 30), quantite: texte(l.quantite, 12), choix: (Array.isArray(l.choix) ? l.choix : []).slice(0, 4).map(function (d) { return lireDosages([d]); }).filter(function (d) { return d.length; }), sansHoraire: l.sansHoraire === true, fin: typeof l.fin === 'string' ? texte(l.fin, 16) : null,
-      rythme: { type: texte(ry.type, 10), intervalle: nombre(ry.intervalle) || 0, minimum: nombre(ry.minimum) || 0, maximum: nombre(ry.maximum) || 0 },
+      rythme: { type: texte(ry.type, 10), intervalle: nombre(ry.intervalle) || 0, minimum: nombre(ry.minimum) || 0, maximum: nombre(ry.maximum) || 0, condition: texte(ry.condition, 300) },
       prises: (Array.isArray(l.prises) ? l.prises : []).slice(0, 24).map(function (p) { p = p || {}; return { h: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.h) ? p.h : '', mot: TRANCHES[p.mot] ? p.mot : '', q: texte(p.q, 12) }; }) } : null };
   }
+  /** « , seulement si : anxiété » : condition d'une prise prévue à son heure ; '' sans condition. */
+  function libCondition(r) { return !r || !r.condition ? '' : r.condition === 'besoin' ? ', seulement si besoin' : ', seulement si : ' + r.condition; }
   /** Deux quantités sont-elles les mêmes, au besoin après conversion ? */
   function memeQuantite(a, qa, b, qb) {
     if (a.unite === b.unite) return nombre(qa) === nombre(qb);
@@ -181,6 +183,7 @@
     var ry = t.rythme || {}, type = ry.type === 'jours' && ry.intervalle === 1 ? 'heures' : ry.type, noms = { heures: 'chaque jour', toutes: 'toutes les X heures', jours: 'tous les X jours', une: 'une seule fois', patch: 'patch gardé X heures', besoin: 'si besoin', continu: 'en continu' };
     if (lu.rythme.type !== type) { noter('Rythme', noms[lu.rythme.type], noms[ry.type]); return r; }
     if ((type === 'toutes' || type === 'jours' || type === 'patch') && lu.rythme.intervalle !== ry.intervalle) noter('Intervalle', String(lu.rythme.intervalle), String(ry.intervalle));
+    if ((type === 'heures' || type === 'jours') && sansAccent(lu.rythme.condition || '') !== sansAccent(ry.condition || '')) noter('Condition', lu.rythme.condition || 'aucune', ry.condition || 'aucune');
     if (type === 'besoin') {
       if (lu.rythme.minimum !== (ry.minimum || 0)) noter('Heures entre deux prises', String(lu.rythme.minimum || ''), String(ry.minimum || ''));
       if (lu.rythme.maximum !== (ry.maximum || 0)) noter('Prises au plus sur 24 h', String(lu.rythme.maximum || ''), String(ry.maximum || ''));
@@ -205,5 +208,5 @@
   }
 
   return { MESURES: MESURES, PARS: PARS, FORMES: FORMES, INDICATIONS: INDICATIONS, CONSIGNES: CONSIGNES, TRANCHES: TRANCHES, nombre: nombre, accorder: accorder, formeDe: formeDe, lireDosages: lireDosages, libDosage: libDosage, libProduit: libProduit, refusDosages: refusDosages, deviner: deviner,
-    lireQuantites: lireQuantites, quantiteA: quantiteA, libQuantites: libQuantites, contenu: contenu, conversion: conversion, conversions: conversions, lireSource: lireSource, memeQuantite: memeQuantite, ecarts: ecarts };
+    lireQuantites: lireQuantites, quantiteA: quantiteA, libQuantites: libQuantites, contenu: contenu, libCondition: libCondition, conversion: conversion, conversions: conversions, lireSource: lireSource, memeQuantite: memeQuantite, ecarts: ecarts };
 });

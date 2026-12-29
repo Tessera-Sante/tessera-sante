@@ -9,7 +9,7 @@
   'use strict';
   var SIC = self.SIC, U = SIC.ui, h = U.h, P = SIC.prescriptions, PS = SIC.planSoins, PA = SIC.pancarte, PO = SIC.posologie, C = SIC.crypto, RX = U.prescriptions;
   var COLONNES = 12, vue = { pas: 2, decalage: 0, replies: {}, toutLire: false };
-  var SIGNES = { fait: '✓', partiel: '◐', nonfait: '✕', dpi: 'D', retard: '!', afaire: '○', avenir: '·' };
+  var SIGNES = { fait: '✓', partiel: '◐', nonfait: '✕', dpi: 'D', retard: '!', afaire: '○', condition: '?', avenir: '·' };
 
   function s() { return U.App.session; }
   function cfg() { return U.config(); }
@@ -37,9 +37,9 @@
 
   // ------------------------------------------------------------ Champs communs
   /** Motif de non-administration : liste réglée par l'établissement ou le service, et « Autre » avec précision. */
-  function champMotif(sv, v, libelle) {
-    var motifs = options(sv).motifs, connu = !v || motifs.indexOf(v) >= 0;
-    var sel = h('select', { 'aria-label': libelle || 'Motif de non-administration' }, [h('option', { value: '', text: 'Motif' + (obligatoire('motifNonAdm') ? ' (obligatoire)' : '') })].concat(motifs.map(function (m) { return h('option', { value: m, text: m, selected: m === v }); }), [h('option', { value: '*', text: 'Autre…', selected: !connu })]));
+  function champMotif(sv, v, libelle, condition) {
+    var motifs = (condition ? ['Condition non remplie'] : []).concat(options(sv).motifs), connu = !v || motifs.indexOf(v) >= 0;
+    var sel = h('select', { 'aria-label': libelle || 'Motif de non-administration' }, [h('option', { value: '', text: 'Motif' + (obligatoire('motifNonAdm') && !condition ? ' (obligatoire)' : '') })].concat(motifs.map(function (m) { return h('option', { value: m, text: m, selected: m === v }); }), [h('option', { value: '*', text: 'Autre…', selected: !connu })]));
     var autre = h('input', { type: 'text', maxlength: 200, 'aria-label': 'Autre motif', placeholder: 'précisez', value: connu ? '' : v });
     function maj() { autre.hidden = sel.value !== '*'; }
     sel.addEventListener('change', function () { maj(); if (!autre.hidden) autre.focus(); }); maj();
@@ -57,10 +57,10 @@
     var qte = h('input', { type: 'text', inputmode: 'decimal', maxlength: 12, value: v.quantite !== undefined ? v.quantite : D.quantite }), justif = h('input', { type: 'text', maxlength: 300, value: v.justification || '' });
     var ligneJ = h('label', {}, 'Pourquoi cette quantité ?' + (obligatoire('justificationDose') ? ' (obligatoire)' : ''), justif), avecQte = p.categorie === 'traitement' && !p.perfusion;
     var note = h('textarea', { rows: 2, maxlength: 500 }); note.value = v.note || '';
-    var motif = champMotif(sv, v.motif), zoneFait = h('div', { class: 'pile serre' }), zoneNon = h('div', { class: 'pile serre' }, h('b', { text: 'Motif' }), motif.el);
+    var motif = champMotif(sv, v.motif, '', PS.conditionA(p, prevu)), zoneFait = h('div', { class: 'pile serre' }), zoneNon = h('div', { class: 'pile serre' }, h('b', { text: 'Motif' }), motif.el);
     function majQ() { ligneJ.hidden = !avecQte || String(qte.value).trim().replace(',', '.') === String(D.quantite).replace(',', '.'); }
     qte.addEventListener('input', majQ); majQ();
-    if (avecQte) zoneFait.append(h('div', { class: 'en-ligne' }, h('label', { class: 'en-ligne' }, 'Quantité donnée', h('span', { class: 'ps-quantite' }, qte)), h('span', { text: D.unite })), prevu && p.quantites ? h('small', { class: 'muted', text: 'Prescrit à ' + prevu.slice(11) + ' : ' + D.quantite + ' ' + PO.accorder(D.quantite, D.unite) }) : null, ligneJ);
+    if (avecQte) zoneFait.append(h('div', { class: 'en-ligne' }, h('label', { class: 'en-ligne' }, 'Quantité donnée', h('span', { class: 'ps-quantite' }, qte)), h('span', { text: D.unite })), prevu && p.quantites ? h('small', { class: 'muted', text: 'Prescrit à ' + prevu.slice(11) + ' : ' + D.quantite + ' ' + PO.accorder(D.quantite, D.unite) }) : '', ligneJ);
     return { el: h('div', { class: 'pile serre' }, zoneFait, zoneNon, quand.el, h('label', {}, 'Note (facultative)', note)),
       montrer: function (etat) { zoneFait.hidden = etat === 'nonfait'; zoneNon.hidden = etat !== 'nonfait'; },
       lire: function (etat) { return { etat: etat, heure: quand.lire(), motif: etat === 'nonfait' ? motif.lire() : '', quantite: etat === 'nonfait' ? '' : qte.value.trim(), justification: ligneJ.hidden || etat === 'nonfait' ? '' : justif.value, note: note.value }; } };
@@ -89,13 +89,13 @@
     var zoneD = h('div', { class: 'pile serre' }, vers.el, h('label', {}, 'Motif du déplacement' + (obligatoire('motifDeplacement') ? ' (obligatoire)' : ''), motifD));
     var codes = PA.mesuresDe(p), G = codes.length && U.pancarte.peut(c) ? U.pancarte.champsMesures(c, codes) : null;
     if (at && sansPrevu) return U.modale(p.libelle, h('div', { class: 'pile' }, entetePrise(x), h('p', { class: 'alerte', text: at })), [{ texte: 'Fermer' }]);
-    var choix = sansPrevu ? null : radios('ps-etat', [['fait', traitement ? 'Administré' : 'Fait'], ['partiel', traitement ? 'Pris en partie' : 'Fait en partie'], ['nonfait', traitement ? 'Non administré' : 'Non fait'], ['deplacer', 'Déplacer']].filter(function (y) { return !at || (y[0] !== 'fait' && y[0] !== 'partiel'); }), at ? 'nonfait' : 'fait', maj);
+    var cond = PS.conditionA(p, x.prevu), choix = sansPrevu ? null : radios('ps-etat', [['fait', traitement ? 'Administré' : 'Fait'], ['partiel', traitement ? 'Pris en partie' : 'Fait en partie'], ['nonfait', traitement ? 'Non administré' : 'Non fait'], ['deplacer', 'Déplacer']].filter(function (y) { return !at || (y[0] !== 'fait' && y[0] !== 'partiel'); }), at ? 'nonfait' : cond ? '' : 'fait', maj);
     function etat() { return choix ? choix.lire() : 'fait'; }
     function maj() { var d = etat() === 'deplacer'; if (G) G.el.hidden = d || etat() === 'nonfait'; F.el.hidden = d; zoneD.hidden = !d; if (!d) F.montrer(etat()); }
     maj();
     var tot = x.prevu ? P.local(PS.ms(x.attendu) - o.avance * PS.MIN) : '', trop = tot && P.local(Date.now()) < tot;
     return U.modale((sansPrevu ? (p.perfusion ? 'Poser une poche' : p.rythme.type === 'patch' ? 'Poser un patch' : 'Donner si besoin') : traitement ? 'Administration' : 'Valider') + ' — ' + RX.nomP(c.f), h('div', { class: 'pile' }, entetePrise(x),
-      trop ? h('p', { class: 'info', text: 'Validation possible à partir du ' + PS.lib(tot) + '. Pour donner plus tôt, déplacez la prise.' }) : null, p.rythme.type === 'patch' ? h('p', { class: 'info', text: 'Retirez le patch en place avant de poser le suivant : il sera attendu ' + String(p.rythme.intervalle).replace('.', ',') + ' h après cette pose.' }) : null, at ? h('p', { class: 'alerte', text: 'Administration impossible : ' + at }) : null, choix ? choix.el : null, G ? G.el : null, F.el, zoneD),
+      trop ? h('p', { class: 'info', text: 'Validation possible à partir du ' + PS.lib(tot) + '. Pour donner plus tôt, déplacez la prise.' }) : null, p.rythme.type === 'patch' ? h('p', { class: 'info', text: 'Retirez le patch en place avant de poser le suivant : il sera attendu ' + String(p.rythme.intervalle).replace('.', ',') + ' h après cette pose.' }) : null, cond ? h('p', { class: 'info', 'data-condition': '', text: 'À donner ' + PO.libCondition({ condition: cond }).slice(2) + '. Si la condition n’est pas remplie, il n’y a rien à noter.' }) : null, at ? h('p', { class: 'alerte', text: 'Administration impossible : ' + at }) : null, choix ? choix.el : null, G ? G.el : null, F.el, zoneD),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
         verifierPoste(p);
         var b = baseDe(x, c.f, c.sj);
@@ -281,9 +281,11 @@
   }
   function corpsPlan(c) {
     var ps = P.dePatient(st(), RX.idsDe(c.f), c.sj.id), signer = ps.filter(P.aSigner), avant = signer.filter(attente), att = PS.attendues(st().plan, ps, Date.now(), options(c.f.service)).filter(function (x) { return c.ecrit && peutAdm(x.p, c.roles); }).map(function (x) { return { c: c, x: x }; });
+    var selon = PS.sousCondition(st().plan, ps, Date.now(), options(c.f.service)).filter(function (x) { return c.ecrit && peutAdm(x.p, c.roles) && !attente(x.p); });
     function aller(n) { return function () { vue.decalage = n === 0 ? 0 : vue.decalage + n; U.rendreContenu(); }; }
     return h('div', { class: 'pile' }, U.postes ? U.postes.rappel(c.f) : null, signer.length ? h('div', { class: 'info rx-tete', 'data-a-signer': signer.length }, h('span', { text: 'Reprises du DPI, non signées : ' + signer.length + '.' + (avant.length ? ' Signature du médecin attendue avant toute prise : ' + avant.map(function (p) { return p.libelle; }).join(', ') + '.' : '') }), h('button', { class: 'btn petit', type: 'button', onclick: function () { U.ouvrirFenetre('prescriptions', 'ordonnance'); } }, 'Voir le texte du DPI')) : null, panneauLecture(c, ps),
       att.length ? h('div', { class: 'ps-attendues' }, h('b', { text: 'À valider : ' }), boutonsHoraires(att, 'Valider les prises de')) : c.ecrit && ps.length ? h('p', { class: 'muted', text: 'Rien à valider pour le moment.' }) : null,
+      selon.length ? h('div', { class: 'ps-attendues', 'data-sous-condition': selon.length }, h('b', { text: 'Seulement si la condition est remplie : ' }), selon.map(function (x) { return h('button', { class: 'btn', type: 'button', onclick: function () { modalePrise(c, x); } }, x.p.libelle + ', ' + PS.lib(x.place, P.local(Date.now()).slice(0, 10)) + PO.libCondition({ condition: PS.conditionA(x.p, x.prevu) })); })) : null,
       h('div', { class: 'ps-outils' }, h('div', { class: 'en-ligne' }, h('button', { class: 'btn', type: 'button', onclick: aller(-6) }, '‹ Avant'), h('button', { class: 'btn', type: 'button', disabled: !vue.decalage, onclick: aller(0) }, 'Maintenant'), h('button', { class: 'btn', type: 'button', onclick: aller(6) }, 'Après ›')),
         h('div', { class: 'segment', role: 'group', 'aria-label': 'Durée d’une colonne' }, [1, 2, 4].map(function (n) { return h('button', { type: 'button', class: 'segment-choix' + (vue.pas === n ? ' actif' : ''), 'aria-pressed': vue.pas === n ? 'true' : 'false', onclick: function () { vue.pas = n; vue.decalage = 0; U.rendreContenu(); } }, n + ' h'); }))),
       grille(c, ps), ps.length ? legende() : h('p', { class: 'muted', text: 'Aucune prescription pour ce séjour.' }));

@@ -34,6 +34,20 @@ test('Si besoin : intervalle, maximum en prises, indication ; un maximum qui ne 
   const b = f('Voie orale : 2 gelule; intervalle entre 2 prises : 8h (mini), dose max cumulée : 3000 mg / 24h, à partir du 22/12/2026 14h, Si douleur'); assert.equal(b.rythme.maximum, 0); assert.match(b.consigne, /maximale cumulée dans le DPI : 3000 mg sur 24 h/);
 });
 
+test('Moment et condition (0.190.0) : proposée à son heure, jamais en retard ; condition changée = écart avec le DPI', () => {
+  const PS = require('../app/js/plan-soins.js'), f = (t) => { const r = rx('ALIMEMAZINE 40 MG/ML SOL BUV FL 30 ML', t); return [r, RD.proposer(r, T)]; };
+  const [r, x] = f('Voie orale : 20 mg, goûter, à partir du 20/12/2026 goûter, si anxiété'); assert.deepEqual(x.champs.rythme, { type: 'heures', heures: ['16:00'], condition: 'anxiété' }); assert.equal(x.champs.consigne, '');
+  assert.equal(P.attenteSignature(future(r, x), {}), '', 'conforme au DPI : administrable'); assert.deepEqual(P.ecartsDpi(future(r, x)), []);
+  for (const condition of ['', 'agitation']) assert.deepEqual(P.ecartsDpi(future(r, x, { rythme: { type: 'heures', heures: ['16:00'], condition } })).map((e) => e.quoi), ['Condition']);
+  const [r2, y] = f('Voie orale : 20 mg, matin, soir, à partir du 20/12/2026, si refus du traitement per os'); assert.equal(y.champs.rythme.condition, 'refus du traitement per os'); assert.equal(P.attenteSignature(future(r2, y), {}), '');
+  const [r3, z] = f('Voie orale : 20 mg, soir, à partir du 20/12/2026, si TA > 160 mmHg'); assert.notEqual(P.attenteSignature(future(r3, z), {}), '');
+  const p = Object.assign(future(r, x), { id: 'R1', saisie: 's', patientId: 'P', le: '2026-12-29T09:00:00.000Z', versions: [], etats: [] }), o = PS.options({}, 'U1'), le = (h) => new Date('2026-12-29T' + h).getTime(), etat = (h) => PS.plan(PS.etatInitial(), [p], '2026-12-29T00:00', '2026-12-30T00:00', le(h), o).map((i) => i.statut);
+  assert.deepEqual([etat('14:00'), etat('16:00'), etat('23:00')], [['avenir'], ['condition'], ['condition']]); assert.deepEqual(PS.attendues(PS.etatInitial(), [p], le('16:00'), o), [], 'jamais dans une validation groupée');
+  assert.equal(PS.sousCondition(PS.etatInitial(), [p], le('16:30'), o).length, 1); assert.equal(PS.sousCondition(PS.etatInitial(), [p], le('20:00'), o).length, 0);
+  const v = (d) => PS.controler('ADMINISTRATION', { patientId: 'P', prises: [Object.assign({ id: 'A', rx: 'R1', saisie: 's', prevu: '2026-12-29T16:00', heure: '2026-12-29T16:00', etat: 'nonfait' }, d)] }, { st: PS.etatInitial(), prescriptions: { R1: p }, agent: 'a', maintenant: le('16:10'), o, obligatoires: { motifNonAdm: true }, peut: () => true });
+  v({}); v({ etat: 'fait', quantite: String(p.quantite) }); assert.throws(() => v({ etat: '' }), /indiquez si la prise/);
+});
+
 test('Rythmes comptés depuis le début : prochaine prise déduite de celle du DPI, jamais inventée', () => {
   const f = (t) => RD.proposer(rx('VITAMINE 80.000 UI SOL BUV AMP 2 ML', t), T);
   assert.equal(f('Voie orale : 1 ampoul, toutes les 8h, à partir du 28/12/2026 20h').champs.debut, '2026-12-29T12:00');

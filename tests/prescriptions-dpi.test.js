@@ -22,9 +22,11 @@ test('posologie : moments, heures, quantité par prise, durée et dates', () => 
 test('posologie : si besoin, intervalle et maximum', () => {
   const a = R.lirePosologie('Voie orale : 2 gelule; intervalle entre 2 prises : 8h (mini), dose max cumulée : 6 gelule / 24h, à partir du 22/12/2026 14h, Si douleur d¿intensité légère');
   assert.deepEqual([a.rythme, a.intervalle, a.max.q, a.max.unite, a.max.heures, a.raisons], ['besoin', 8, 6, 'gélule', 24, []]); assert.match(a.consigne, /d’intensité/);
-  const b = R.lirePosologie('1 cpr, coucher, à partir du 22/12/2026 soir, si insomnie'); assert.deepEqual([b.rythme, b.moments, b.raisons], ['besoin', ['coucher'], []], 'un moment et un symptôme : si besoin, moment gardé');
-  assert.deepEqual(R.lirePosologie('1 cpr, matin, midi, soir, à partir du 22/12/2026 soir, si agitation').raisons, ['moments-besoin'], 'plusieurs moments sans maximum : à relire');
-  for (const t of ['si refus de traitement per os', 'si TA > 160 mmHg']) assert.ok(R.lirePosologie('1 cpr, soir, à partir du 22/12/2026 soir, ' + t).raisons.includes('condition'), t);
+  const b = R.lirePosologie('1 cpr, coucher, à partir du 22/12/2026 soir, si insomnie'); assert.deepEqual([b.rythme, b.sousCondition, b.raisons], ['moments', true, []], 'un moment et un symptôme : deux données, gardées toutes les deux');
+  assert.deepEqual(R.lirePosologie('1 cpr, matin, midi, soir, à partir du 22/12/2026 soir, si agitation').raisons, [], 'plusieurs moments : une prise possible à chacun');
+  for (const t of ['1 cpr, soir, à partir du 22/12/2026 soir, si refus de traitement per os', '1 cpr, soir, si besoin, à partir du 22/12/2026 soir']) { const x = R.lirePosologie(t); assert.deepEqual([x.sousCondition, x.raisons], [true, []], t); }
+  assert.ok(R.lirePosologie('1 cpr, soir, intervalle entre 2 prises : 4h (mini), à partir du 22/12/2026 soir').raisons.includes('condition'), 'moment et intervalle : jamais lu comme une prise fixe');
+  for (const t of ['si TA > 160 mmHg', 'si refus ou vomissements']) assert.ok(R.lirePosologie('1 cpr, soir, à partir du 22/12/2026 soir, ' + t).raisons.includes('condition'), t);
 });
 
 test('posologie : ce qui n’est pas compris est signalé, jamais complété', () => {

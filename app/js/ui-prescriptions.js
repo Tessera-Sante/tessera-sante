@@ -127,10 +127,11 @@
     function dessiner() {
       U.vider(zone);
       var t = sel.value, H, n, a, b, c;
-      if (t === 'heures') { H = heures(); zone.append(H.el); lire = function () { return { type: t, heures: H.lire() }; }; }
+      function condition() { return champListe('Seulement si (facultatif) : la prise est proposée à son heure, sans être attendue', P.options(cfg()).indications, r.condition); }
+      if (t === 'heures') { H = heures(); a = condition(); zone.append(H.el, a.el); lire = function () { return { type: t, heures: H.lire(), condition: a.lire() }; }; }
       else if (t === 'toutes') { n = num('Nombre d’heures', r.intervalle); zone.append(h('div', { class: 'en-ligne' }, 'Toutes les', n, 'heures, à partir du début')); lire = function () { return { type: t, intervalle: n.value }; }; }
       else if (t === 'patch') { n = num('Heures de port', r.intervalle || 24); zone.append(h('div', { class: 'en-ligne' }, 'Gardé', n, 'heures ; posé à toute heure, le suivant est attendu ce temps après la pose')); lire = function () { return { type: t, intervalle: n.value }; }; }
-      else if (t === 'jours') { n = num('Nombre de jours', r.intervalle); H = heures(); zone.append(h('div', { class: 'en-ligne' }, 'Tous les', n, 'jours, à'), H.el); lire = function () { return { type: t, intervalle: n.value, heures: H.lire() }; }; }
+      else if (t === 'jours') { n = num('Nombre de jours', r.intervalle); H = heures(); zone.append(h('div', { class: 'en-ligne' }, 'Tous les', n, 'jours, à'), H.el, (a = condition()).el); lire = function () { return { type: t, intervalle: n.value, heures: H.lire(), condition: a.lire() }; }; }
       else if (t === 'besoin') {
         a = champListe('Indication' + (P.options(cfg()).obligatoires.indication ? ' (obligatoire)' : ''), P.options(cfg()).indications, r.indication); b = num('Heures entre deux prises', r.minimum); c = num('Prises au plus sur 24 heures', r.maximum);
         zone.append(a.el, h('div', { class: 'en-ligne' }, 'Au moins', b, 'heures entre deux prises ;', c, 'prises au plus sur 24 h'));

@@ -115,7 +115,7 @@
     if (o.voie || p.traitement) r.push(['Voie', o.voie]);
     var prises = o.prises.map(function (q) { return dose(q) + (q.quand.length ? ' : ' + q.quand.map(function (x) { return x.h || x.m; }).join(', ') : ''); }).join(' ; ');
     r.push(['Prises', prises + (o.sur ? ' sur ' + o.sur : '')]);
-    var ry = [o.siBesoin ? 'si besoin' + (o.moments ? ' (moment écrit : ' + o.moments.join(', ') + ')' : '') : '', o.port ? 'patch gardé ' + o.port + ' h, posé à toute heure' : '', o.parJour ? (o.parJour > 1 ? o.parJour + ' fois ' : '') + 'par jour, sans moment écrit' : '', o.toutes ? 'toutes les ' + o.toutes + ' h' : '', o.relatifs.length ? 'à compter de la prescription : ' + o.relatifs.map(function (x) { return 'H' + x; }).join(', ') : '', o.jours, o.semaine.join(', ')].filter(Boolean).join(' ; ');
+    var ry = [o.sousCondition ? 'à ce moment, seulement si la condition est remplie' : o.siBesoin ? 'si besoin' : '', o.port ? 'patch gardé ' + o.port + ' h, posé à toute heure' : '', o.parJour ? (o.parJour > 1 ? o.parJour + ' fois ' : '') + 'par jour, sans moment écrit' : '', o.toutes ? 'toutes les ' + o.toutes + ' h' : '', o.relatifs.length ? 'à compter de la prescription : ' + o.relatifs.map(function (x) { return 'H' + x; }).join(', ') : '', o.jours, o.semaine.join(', ')].filter(Boolean).join(' ; ');
     if (ry) r.push(['Rythme', ry]);
     if (o.intervalle) r.push(['Entre deux prises', fr(o.intervalle) + ' h au moins']); if (o.max) r.push(['Maximum', fr(o.max.q) + ' ' + (o.max.unite || o.max.dit) + ' en ' + o.max.heures + ' h']);
     if (o.duree) r.push(['Durée', o.duree]); if (o.debut) r.push(['Dates', o.fin ? 'du ' + borne(o.debut) + ' au ' + borne(o.fin) : 'à partir du ' + borne(o.debut)]);

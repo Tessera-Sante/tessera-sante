@@ -9,8 +9,8 @@
   else (root.SIC = root.SIC || {}).impressionSoins = factory(root.SIC.planSoins);
 })(typeof self !== 'undefined' ? self : this, function (PS) {
   'use strict';
-  var SIGNES = { fait: '✓', partiel: '◐', nonfait: '✗', dpi: 'D' };
-  var LEGENDE = '☐ à faire : cocher et parapher · ✓ fait · ✗ non fait (écrire le motif) · ◐ en partie · D noté dans le DPI · « :30 » : minutes · ligne « si besoin » : noter l’heure et parapher';
+  var SIGNES = { fait: '✓', partiel: '◐', nonfait: '✗', dpi: 'D', condition: '(☐)' };
+  var LEGENDE = '☐ à faire : cocher et parapher · (☐) seulement si la condition est remplie · ✓ fait · ✗ non fait (écrire le motif) · ◐ en partie · D noté dans le DPI · « :30 » : minutes · ligne « si besoin » : noter l’heure et parapher';
   var DEPARTS = [{ code: 'maintenant', libelle: 'Maintenant' }, { code: '0', libelle: 'Aujourd’hui 00:00' }, { code: '7', libelle: 'Aujourd’hui 07:00' }, { code: '14', libelle: 'Aujourd’hui 14:00' }, { code: '21', libelle: 'Aujourd’hui 21:00' }, { code: '24', libelle: 'Demain 00:00' }];
 
   /** Première heure (ms), à l'heure pleine. */
@@ -31,7 +31,7 @@
       items.filter(function (x) { return x.p.id === p.id; }).forEach(function (x) {
         for (var k = 23; k > 0 && x.place < bornes[k]; k--);
         var min = x.place.slice(14, 16);
-        cases[k] += (cases[k] ? ' ' : '') + (SIGNES[x.statut] || '☐') + (min !== '00' ? ':' + min : '');
+        cases[k] += (cases[k] ? ' ' : '') + (SIGNES[x.statut] || (PS.conditionA(x.p, x.prevu) ? '(☐)' : '☐')) + (min !== '00' ? ':' + min : '');
       });
       var deja = p.rythme.type === 'besoin' ? ((c.plan.parRx || {})[p.id] || []).filter(function (x) { return PS.etatDe(x) !== 'nonfait' && x.heure >= hier; }).map(function (x) { return heure(x.heure); }).concat(PS.faitsDpi(p).filter(function (x) { return x.etat !== 'nonfait' && x.heure >= hier; }).map(function (x) { return heure(x.heure); })).sort() : null;
       return { voie: c.voie(p), nom: [p.libelle, p.dosage].filter(Boolean).join(' '), detail: [c.resume(p), p.consigne ? 'consigne : ' + p.consigne : '', deja ? (deja.length ? 'déjà donné depuis 24 h : ' + deja.join(', ') : 'pas donné depuis 24 h') : '', c.statut(p) === 'avenir' ? 'à partir du ' + PS.lib(p.debut) : ''].filter(Boolean).join(' · '), cases: cases };

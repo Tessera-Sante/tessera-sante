@@ -26,13 +26,13 @@
   /** Voie qui dit aussi où (« chaque œil ») : le lieu reste dans la consigne. */
   function lieu(v) { return /(?:oeil|œil|narine|oreille)/i.test(v || '') ? v : ''; }
   /** Ce qui empêche de tenir la phrase pour comprise en entier : le médecin signe avant toute prise. */
-  var DOUTE = ['condition', 'relatif', 'consigne', 'examen', 'titre', 'motif', 'moments-besoin'];
+  var DOUTE = ['condition', 'relatif', 'consigne', 'examen', 'titre', 'motif'];
   var DIRE = {
     'sans-horaire': 'Le DPI ne donne ni heure ni moment : choisissez les heures ; le médecin signera avant toute prise.',
     relatif: 'Heures comptées depuis la prescription (H0) : choisissez les heures.', condition: 'Moment fixe et condition à la fois : la condition est dans la consigne.',
     consigne: 'La consigne contient un nombre, une étape ou une exception : relisez-la.', dosage: 'Dosage non compris : à saisir.', forme: 'Forme non reconnue : à choisir.',
     'forme-unite': 'La forme et l’unité de prise ne vont pas ensemble.', 'mise-en-page': 'Mise en page inattendue : relisez le PDF.', coupee: 'Prescription coupée par un changement de page : relisez le PDF.',
-    evenement: 'Mention datée inconnue : relisez le PDF.', 'moments-besoin': 'Plusieurs moments et une condition : repris en « si besoin » ; le DPI n’écrit pas de maximum sur 24 h, voyez-le avec le médecin.', titre: 'Nom du produit à vérifier : il a pu être mal séparé.', motif: 'Un motif est écrit sans « si » : demandez au médecin si c’est à heure fixe ou si besoin.', dosages: 'Le DPI écrit deux dosages : les deux sont gardés dans le nom, aucun n’est choisi.', 'injection-lente': 'Injection en quelques minutes : la durée est dans la consigne.'
+    evenement: 'Mention datée inconnue : relisez le PDF.', titre: 'Nom du produit à vérifier : il a pu être mal séparé.', motif: 'Un motif est écrit sans « si » : demandez au médecin si c’est à heure fixe ou si besoin.', dosages: 'Le DPI écrit deux dosages : les deux sont gardés dans le nom, aucun n’est choisi.', 'injection-lente': 'Injection en quelques minutes : la durée est dans la consigne.'
   };
 
   function plat(s) { return L.plat(s); }
@@ -139,11 +139,13 @@
     }
     if (!c.voie && g === 'traitement') points.push('Voie ' + (pos.voie ? '« ' + pos.voie + ' »' : 'non écrite') + ' : à choisir.');
     // Consigne : tout ce que les autres champs ne disent pas, dans les mots du DPI
-    var texte = pos.consigne || '', m = pos.rythme === 'besoin' && /^((?:si|en cas (?:de |d['’]))(?:[^,;.]|[.,](?=\d))*)[,;.]?\s*(.*)$/i.exec(texte);
-    if (m && rx.raisons.indexOf('consigne') < 0) { c.rythme.indication = m[1].replace(/^(?:si(?: besoin)?|en cas (?:de |d['’]))\s*/i, ''); texte = m[2]; }
-    c.consigne = [texte, g === 'traitement' && lieu(pos.voie), g !== 'traitement' && pos.prises[0] && pos.prises[0].q !== 1 ? 'quantité dans le DPI : ' + nb(pos.prises[0].q) + ' ' + pos.prises[0].dit : '', ry.dose, pos.moments ? 'moment écrit dans le DPI : ' + pos.moments.join(', ') : '', pos.sur ? 'à faire sur ' + pos.sur : '', rx.composants.length ? 'composants : ' + rx.composants.join(' + ') : ''].filter(Boolean).join(' ; ');
+    var texte = pos.consigne || '', m = (pos.rythme === 'besoin' || pos.sousCondition) && /^((?:si|en cas (?:de |d['’]))(?:[^,;.]|[.,](?=\d))*)[,;.]?\s*(.*)$/i.exec(texte);
+    var cond = m ? m[1].replace(/^(?:si(?: besoin)?|en cas (?:de |d['’]))\s*/i, '').trim() : '';
+    if (pos.sousCondition && c.rythme.heures) c.rythme.condition = cond || 'besoin'; else if (m && rx.raisons.indexOf('consigne') < 0) c.rythme.indication = cond;
+    if (m && rx.raisons.indexOf('consigne') < 0) texte = m[2];
+    c.consigne = [texte, g === 'traitement' && lieu(pos.voie), g !== 'traitement' && pos.prises[0] && pos.prises[0].q !== 1 ? 'quantité dans le DPI : ' + nb(pos.prises[0].q) + ' ' + pos.prises[0].dit : '', ry.dose, pos.sur ? 'à faire sur ' + pos.sur : '', rx.composants.length ? 'composants : ' + rx.composants.join(' + ') : ''].filter(Boolean).join(' ; ');
     c.consigne = c.consigne ? c.consigne[0].toUpperCase() + c.consigne.slice(1) : '';
-    if (pos.moments) points.push('Le DPI écrit un moment (' + pos.moments.join(', ') + ') et une condition : repris en « si besoin », le moment reste dans la consigne.');
+    if (c.rythme.condition) points.push('Le DPI écrit un moment et une condition : la prise est proposée à son heure, à donner seulement si ' + c.rythme.condition + '. Non donnée, elle ne compte pas en retard.');
     if (c.rythme.type === 'besoin' && !c.rythme.indication) points.push('Indication non écrite dans le DPI : à demander au médecin.');
 
     // Rythme compté depuis le début : la première prise à venir se déduit de celle du DPI

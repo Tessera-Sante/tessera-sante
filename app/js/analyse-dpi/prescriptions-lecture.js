@@ -36,7 +36,7 @@
   var RAISONS = {
     'posologie-absente': ['non', 'aucune posologie lue'], quantite: ['non', 'quantité non comprise'], unite: ['non', 'unité inconnue'], rythme: ['non', 'moments ou horaires non compris'], suite: ['non', 'fin de la phrase non comprise'], 'sans-titre': ['non', 'nom de la prescription introuvable'], reste: ['non', 'texte resté après les mentions datées'],
     composants: ['non', 'mélange de plusieurs produits'], perfusion: ['non', 'administration sur une durée'], 'injection-lente': ['relire', 'injection faite en quelques minutes'], 'quantite-variable': ['non', 'quantité variable'],
-    'sans-horaire': ['relire', 'ni heure ni moment dans le DPI'], relatif: ['relire', 'heure comptée depuis la prescription (H0)'], condition: ['relire', 'moment ou rythme fixe et condition à la fois'], 'moments-besoin': ['relire', 'plusieurs moments et une condition, sans maximum écrit'], consigne: ['relire', 'consigne avec un nombre, une étape ou une exception'],
+    'sans-horaire': ['relire', 'ni heure ni moment dans le DPI'], relatif: ['relire', 'heure comptée depuis la prescription (H0)'], condition: ['relire', 'moment ou rythme fixe, et condition qui demande l’avis du médecin'], consigne: ['relire', 'consigne avec un nombre, une étape ou une exception'],
     continu: ['relire', 'en continu, sans heure dans le DPI'], dosage: ['relire', 'dosage non compris'], titre: ['relire', 'nom du produit à vérifier'], motif: ['relire', 'motif écrit sans « si » : à donner à heure fixe ou si besoin ?'], dosages: ['relire', 'deux dosages écrits, aucun choisi'], forme: ['relire', 'forme non reconnue'], 'forme-unite': ['relire', 'forme et unité de prise différentes'], 'mise-en-page': ['relire', 'mise en page inattendue'], coupee: ['relire', 'coupée par un changement de page'], evenement: ['relire', 'mention datée inconnue'], examen: ['relire', 'examen, recopié sans être interprété']
   };
   var JOURS = { lun: 'lundi', mar: 'mardi', mer: 'mercredi', jeu: 'jeudi', ven: 'vendredi', sam: 'samedi', dim: 'dimanche' };
@@ -51,14 +51,15 @@
   function secondePrise(t) { var re = /(?:^|\s)\d+(?:[.,\/]\d+)? ?([\p{L}µ]+), ?(?:à \d|matin|midi|go[ûu]ter|soir|coucher|nuit|r[ée]veil)/giu, m; while ((m = re.exec(t))) if (unite(m[1])) return true; return false; }
 
   // ---- Posologie écrite en phrase
-  // Condition qui n'est pas un symptôme : « si refus du traitement per os » ne dit pas quand le donner
-  var AUTRE_CONDITION = /refus|absen|impossib|echec|inefficac|vomi|mmhg|[<>]=? ?\d|si (?:le |la |les )?(?:ta|pas (?:<|>)|fc|pouls|tension|glycemie|dextro|poids)(?![a-z])/;
+  // Condition à faire préciser par le médecin : absence, échec, vomissements, seuil d'une mesure. Un refus de traitement n'en est pas une
+  // (décision du porteur, 29 décembre 2026) : la prise est proposée, à donner si le patient refuse
+  var AUTRE_CONDITION = /absen|impossib|echec|inefficac|vomi|mmhg|[<>]=? ?\d|si (?:le |la |les )?(?:ta|pas (?:<|>)|fc|pouls|tension|glycemie|dextro|poids)(?![a-z])/;
   // Nombres d'une condition ou d'un geste, sans rapport avec la dose : durée d'un geste, échelle de douleur, seuil de fièvre, jours sans selles
   var SANS_DOSE = /(?:environ|pendant) \d+ ?(?:minutes?|min|mn)(?!\p{L})|\((?:EVA|EN)(?: ou EN)? entre \d+ et \d+\)|hyperthermie (?:> ou = à|>=?|≥) ?\d+(?:[.,]\d+)? ?[°·ºo]? ?C?(?!\p{L})|(?<=pas de selles )depuis (?:plus de )?\d+ (?:jours?|h)(?!\p{L})|\(à ne pas dispenser par l.établissement\)/giu;
   var SYMPTOME = /^(?:douleurs?|insomnie|anxiete|angoisses?|agitation|nausees?|fievre|constipation|cephalees?)(?![a-z])/;
   /** « Voie orale : 1 cpr, à 8h, 2 cpr, à 20h, à partir du 23/12/2026 20h, si douleur » → ce qui en est compris, et `raisons`. */
   function lirePosologie(texte) {
-    var s = propre(texte), r = { voie: '', prises: [], jours: '', semaine: [], duree: '', debut: null, fin: null, prevu: false, intervalle: 0, max: null, port: 0, parJour: 0, toutes: 0, relatifs: [], siBesoin: false, consigne: '', mentions: [], raisons: [] }, m, prise = null, bloque = false;
+    var s = propre(texte), r = { voie: '', prises: [], jours: '', semaine: [], duree: '', debut: null, fin: null, prevu: false, intervalle: 0, max: null, port: 0, parJour: 0, toutes: 0, relatifs: [], siBesoin: false, sousCondition: false, consigne: '', mentions: [], raisons: [] }, m, prise = null, bloque = false;
     // Mentions de la pharmacie collées à la fin de la phrase : elles ne sont pas une consigne
     s = s.replace(/[\s,;]*(?:(Dispensé par la pharmacie|Non dispensé par l.établissement)|(\(Seringue\)))(?=\s*(?:$|[,;(]|Dispensé|Non dispensé))/giu, function (t, a, b) { r.mentions.push(a || b); return ''; }).trim();
     function dire(x) { if (r.raisons.indexOf(x) < 0) r.raisons.push(x); }
@@ -119,11 +120,11 @@
     if (r.prises.length > 1 && r.prises.some(function (p) { return !p.quand.length; })) dire('rythme');
     // Une phrase sans date, ou dont les mots avant la date ne sont pas compris, n'est pas comprise en entier
     if (bloque && !dates && !(r.relatifs.length || /^(si|en cas)(?![\p{L}])/iu.test(r.consigne))) dire(rythme ? 'suite' : 'rythme');
-    if (/^(si|en cas|sur demande)(?!\p{L})/iu.test(r.consigne)) {
-      // « goûter, si anxiété » : si besoin, le moment écrit restant dit (décision du porteur, 29 décembre 2026) ; un refus ou une absence reste à trancher
-      if (fixes && !r.siBesoin && !r.parJour && !r.relatifs.length && r.prises.length === 1 && !AUTRE_CONDITION.test(sansAccent(r.consigne))) { r.siBesoin = true; r.moments = r.prises[0].quand.map(function (q) { return q.h || q.m; }); if (r.moments.length > 1 && !r.max) dire('moments-besoin'); }
-      else if (fixes || r.parJour || r.relatifs.length || r.port) dire('condition'); else r.siBesoin = rythme = true;
-    }
+    var selon = /^(si|en cas|sur demande)(?!\p{L})/iu.test(r.consigne);
+    // « goûter, si anxiété » : deux données, le moment et la condition (décision du porteur, 29 décembre 2026). La prise reste proposée à ce
+    // moment, à donner seulement si la condition est remplie. Avec un intervalle ou un maximum en plus, le médecin tranche
+    if (fixes && (selon || r.siBesoin)) { if (!r.parJour && !r.relatifs.length && !r.intervalle && !r.max && r.prises.length === 1 && !AUTRE_CONDITION.test(sansAccent(r.consigne))) r.sousCondition = true; else dire('condition'); }
+    else if (selon) { if (r.parJour || r.relatifs.length || r.port) dire('condition'); else r.siBesoin = rythme = true; }
     if (!rythme && r.prises.length) dire('rythme');
     if (new RegExp('(?:à partir|\\bdu |\\bau )\\s*' + DATE).test(r.consigne) || secondePrise(r.consigne)) dire('suite');
     // Une condition plus loin dans la phrase (« …, si refus ») change ce qui est à faire ; les premières « si … » sont l'indication
@@ -133,7 +134,7 @@
     if (r.consigne && /\d|(?:^|[^\p{L}])(puis|sauf|ensuite|maxi?|maximum|arr[êe]t\p{L}*|augment\p{L}*|dimin\p{L}*|remplac\p{L}*|altern\p{L}*|relais|jusqu\p{L}*|ne pas)(?!\p{L})/iu.test(libre)) dire('consigne');
     if (SYMPTOME.test(sansAccent(r.consigne)) && !r.siBesoin) dire('motif');
     if (r.parJour && !fixes) dire('sans-horaire'); if (r.relatifs.length) dire('relatif');
-    r.rythme = r.moments ? 'besoin' : r.port && !fixes ? 'patch' : fixes ? (r.prises.some(function (p) { return p.quand.some(function (q) { return q.h; }); }) ? 'heures' : 'moments') : r.siBesoin ? 'besoin' : r.toutes ? 'toutes' : r.relatifs.length ? 'relatif' : r.parJour ? 'jour' : r.continu ? 'continu' : '';
+    r.rythme = r.port && !fixes ? 'patch' : fixes ? (r.prises.some(function (p) { return p.quand.some(function (q) { return q.h; }); }) ? 'heures' : 'moments') : r.siBesoin ? 'besoin' : r.toutes ? 'toutes' : r.relatifs.length ? 'relatif' : r.parJour ? 'jour' : r.continu ? 'continu' : '';
     return r;
   }
 

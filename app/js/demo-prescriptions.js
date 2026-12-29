@@ -54,6 +54,8 @@
     rx('P02', -30, acte('soin', 'surveillances', 'SUR-HYD', { origine: 'propre', transmission: 'TC-DEMO6', rythme: { type: 'heures', heures: ['08:00', '12:00', '18:00'] } }), U1, IDE);
     rx('P02', -4, acte('examen', 'examens', 'EXA-ION', { origine: 'protocole', protocole: 'PRO-HYP-01 · Hypoglycémie : resucrage (fictif)', rythme: { type: 'une' }, jeun: true, debut: dh(16) }), U1, IDE);
     rx('P04', -50, trait('T07', { origine: 'liste', rythme: { type: 'patch', intervalle: 24 } }), U2, IDE);
+    // Un moment et une condition : proposé à son heure, jamais en retard (0.190.0)
+    rx('P04', -30, trait('T03', { rythme: { type: 'heures', heures: [dh(0).slice(11, 13) + ':00'], condition: 'anxiété (fictif)' } }), U2);
 
     // Lignes reprises du DPI par l'IDE, à signer (0.179.0) : conforme au DPI, différente du DPI, sans heure dans le DPI
     var reprise = function (code, texte, lu, d) {
@@ -81,7 +83,7 @@
     var st = P.reduire(evts.slice().sort(function (x, y) { return x.at < y.at ? -1 : x.at > y.at ? 1 : 0; }));
     Object.keys(st.prescriptions).forEach(function (id) {
       var p = st.prescriptions[id], k = { id: p.id, element: p.element, patientId: p.patientId, sejour: p.sejour, service: p.service };
-      if (['heures', 'jours'].indexOf(p.rythme.type) < 0 || p.origine === 'reprise') return;
+      if (['heures', 'jours'].indexOf(p.rythme.type) < 0 || p.origine === 'reprise' || p.rythme.condition) return;
       PS.horaires(p, [], p.versions.length ? p.versions[0].debut : p.debut, limite).forEach(function (h, i) {
         var q = p.categorie === 'traitement' ? { quantite: PS.doseA(p, h).quantite } : {}, heure = P.local(PS.ms(h) + ((i * 7) % 25) * 6e4);
         if (p.id === lor.id && i === 1) q = { etat: 'nonfait', motif: PS.options({}, U1).motifs[0], note: 'Dit ne pas en avoir besoin (fictif).' };

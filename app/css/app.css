@@ -1945,6 +1945,7 @@ body.cadre-module { margin: 0; padding: 4px; background: var(--bg); }
 .ps-dpi { background: var(--surface-2); border: 2px dashed #276b43; color: var(--ink); }
 .ps-retard { background: #f0a92e; color: #2b1c00; }
 .ps-afaire { background: var(--surface); border-color: var(--accent); color: var(--ink); }
+.ps-condition { background: var(--surface); border: 2px dashed var(--accent); color: var(--ink); }
 .ps-avenir { background: var(--surface); border-color: var(--line-strong); color: var(--ink-2); }
 .ps-double { background: #5b2a86; color: #fff; }
 .ps-repere { position: absolute; top: -5px; right: -5px; width: 10px; height: 10px; border: 2px solid var(--surface); border-radius: 50%; background: var(--ink); box-sizing: content-box; }

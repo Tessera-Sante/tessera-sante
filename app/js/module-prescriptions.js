@@ -94,6 +94,8 @@
     (Array.isArray(r.heures) ? r.heures : []).forEach(function (y) { if (MOTIF_H.test(String(y))) h[y] = 1; });
     if (x.type === 'heures' || x.type === 'jours') x.heures = Object.keys(h).sort().slice(0, 24);
     if (x.type === 'toutes' || x.type === 'jours' || x.type === 'patch') x.intervalle = nombre(r.intervalle);
+    // Prise à son heure, à donner seulement si la condition est remplie (« goûter, si anxiété », 0.190.0)
+    if ((x.type === 'heures' || x.type === 'jours') && texte(r.condition, 300)) x.condition = texte(r.condition, 300);
     if (x.type === 'besoin') { x.indication = texte(r.indication, 300); x.minimum = nombre(r.minimum) || 0; x.maximum = nombre(r.maximum) || 0; }
     return x;
   }
@@ -136,10 +138,10 @@
   var accorder = PO.accorder;
   function libRythme(r) {
     if (!r) return '';
-    if (r.type === 'heures') return 'chaque jour à ' + (r.heures || []).join(', ');
+    if (r.type === 'heures') return 'chaque jour à ' + (r.heures || []).join(', ') + PO.libCondition(r);
     if (r.type === 'toutes') return r.intervalle === 1 ? 'toutes les heures' : 'toutes les ' + fr(r.intervalle) + ' h';
     if (r.type === 'patch') return 'gardé ' + fr(r.intervalle) + ' h, posé à toute heure ; le suivant ' + fr(r.intervalle) + ' h après la pose';
-    if (r.type === 'jours') return (r.intervalle === 1 ? 'chaque jour' : 'tous les ' + fr(r.intervalle) + ' jours') + (r.heures && r.heures.length ? ' à ' + r.heures.join(', ') : '');
+    if (r.type === 'jours') return (r.intervalle === 1 ? 'chaque jour' : 'tous les ' + fr(r.intervalle) + ' jours') + (r.heures && r.heures.length ? ' à ' + r.heures.join(', ') : '') + PO.libCondition(r);
     if (r.type === 'une') return 'une seule fois';
     if (r.type === 'besoin') return 'si besoin' + (r.indication ? ' : ' + r.indication : '') + (r.minimum ? ' ; au moins ' + fr(r.minimum) + ' h entre deux prises' : '') + (r.maximum ? ' ; ' + fr(r.maximum) + ' prises au plus sur 24 h' : '');
     if (r.type === 'continu') return 'en continu';
