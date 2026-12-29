@@ -20,6 +20,7 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **« Validé par »** coupé n'importe où sur trois lignes : la case finit à la parenthèse fermante ; toutes les validations du tableau sont gardées, même hors du rythme écrit.
 - Bilan : cases du tableau des allergies (emplacements, mots masqués), nom retrouvé en partie.
 - Consigne affichée avec ses retours à la ligne dans l'essai, la reprise, l'ordonnance et le plan de soins. Une condition s'arrête à la fin de sa ligne.
+- **Nom, dosage et forme d'un produit** (`lireProduit`), contrôlés sur place avec une liste de spécialités qui n'est pas dans le dépôt : le poids d'un tube n'est plus lu comme un dosage ; un gel n'est plus lu comme une gélule ; une association garde un dosage par substance (« A / B 600 MG/300 MG », « A+B 37,5/325 MG »), et « 4 G/0,5 G » n'est plus « 4 g pour 0,5 g » ; « IU », « UG », « µg » et « U/ML » d'une insuline sont reconnus, sans conversion ; une mesure restée non lue rend la ligne à relire (`dosage`).
 - À reporter : avec la 0.190.0.
 
 ## 0.191.0 — prescriptions du DPI : deux prescriptions en une, noms du livret (29 décembre 2026)

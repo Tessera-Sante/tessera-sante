@@ -26,8 +26,8 @@
     appl: 'application', pastil: 'pastille', pastille: 'pastille', bouff: 'bouffée', gomme: 'gomme', lyor: 'lyophilisat', recund: 'unidose', stylo: 'stylo' };
   // Forme galénique : [forme, unités de prise attendues, mots du DPI] ; la première reconnue l'emporte
   var FORMES = [
-    ['comprimé sécable', ['cpr'], /\bCPR SEC/], ['comprimé orodispersible', ['cpr'], /\bCPR OROD/], ['comprimé effervescent', ['cpr'], /\bCPR EFF/], ['comprimé sécable', ['cpr'], /\bCP SEC/], ['comprimé', ['cpr'], /\bCPR?\b/], ['gélule', ['gélule'], /\bGELULE|\bGEL\b(?!.*(TUBE|FL))/],
-    ['lyophilisat oral', ['lyophilisat'], /\bLYO/], ['sachet', ['sachet'], /\bSACHET/], ['ampoule buvable', ['ampoule', 'ml'], /\bBUV\b.*\bAMP|\bAMP.*\bBUV\b/], ['solution buvable', ['goutte', 'ml', 'mg', 'dose'], /\b(SOL|SUSP|SIROP)\b.*\bBUV|\bSIROP\b/],
+    ['comprimé sécable', ['cpr'], /\bCPR SEC/], ['comprimé orodispersible', ['cpr'], /\bCPR OROD/], ['comprimé effervescent', ['cpr'], /\bCPR EFF/], ['comprimé sécable', ['cpr'], /\bCP SEC/], ['comprimé', ['cpr'], /\bCPR?\b/], ['gélule', ['gélule'], /\bGELULE|^(?!.*(?:%|\/ ?G\b|\bTUBE|\bTB\b|\bFL|\bOPH|\bBUCC|\bVAG|\bINTEST|\bSACHET|\bDERM|\bNASAL|\bUNIDOSE|\bRECTAL|\bSRG|\d ?G\b)).*\bGEL\b/],
+    ['lyophilisat oral', ['lyophilisat'], /\bLYO(?!.*\bINJ)/], ['sachet', ['sachet'], /\bSACHET/], ['ampoule buvable', ['ampoule', 'ml'], /\bBUV\b.*\bAMP|\bAMP.*\bBUV\b/], ['solution buvable', ['goutte', 'ml', 'mg', 'dose'], /\b(SOL|SUSP|SIROP)\b.*\bBUV|\bSIROP\b/],
     ['solution filmogène', ['application'], /\bFILMOG[EÈ]NE/], ['suspension injectable', ['ampoule', 'ml', 'mg', 'injection', 'seringue préremplie', 'seringue', 'flacon', 'stylo', 'dose', 'unité'], /\bSUSP\b.*\bINJ/], ['solution injectable', ['ampoule', 'ml', 'mg', 'injection', 'seringue préremplie', 'seringue', 'flacon', 'UI', 'stylo', 'dose', 'unité'], /\bINJ\b|\bSERPRR|\bSERINGUE|\bSRG\b/], ['dispositif transdermique', ['dispositif'], /\bDISPOSITIF|\bPATCH/], ['suppositoire', ['suppositoire'], /\bSUPPO/],
     ['pastille', ['pastille'], /\bPASTIL/], ['gomme à mâcher', ['gomme'], /\bGOMME/], ['collyre', ['goutte', 'unidose'], /\bCOLLYRE/], ['aérosol ou poudre à inhaler', ['bouffée', 'dose', 'unidose'], /\bAEROSOL|\bINHAL|\bNEBUL/], ['crème, gel ou pommade', ['application'], /\bCREME|\bPOMMADE|\bMOUSSE\b|\bGEL\b/]
   ];
@@ -142,19 +142,34 @@
   /** « X 25 MG CPR X 25 MG CPR » : le nom écrit deux fois, au bas d'une page et en haut de la suivante, n'en fait qu'un (0.190.0). */
   function sansDouble(t) { var m = propre(t).split(' '), k = m.length / 2; return k >= 1 && k % 1 === 0 && m.slice(0, k).join(' ') === m.slice(k).join(' ') && /\d|\p{L}{3}/u.test(m.slice(0, k).join(' ')) ? m.slice(0, k).join(' ') : t; }
   function complement(r, titre) { r.dosages = []; r.nom = propre(titre).toUpperCase(); r.marque = ''; r.complement = true; r.raisons = r.raisons.filter(function (z) { return z !== 'dosage'; }); }
+  /** Écritures des mesures ramenées à une seule : « IU », « UI ANTIXA » et « U/ML » d'une insuline → UI ; « UG », « µg » → MCG. Rien n'est converti. */
+  function mesuresEcrites(t) {
+    var r = t.replace(/(\d ?)(?:[Μµ]G|UG)(?![A-ZÀ-Ÿ])/g, '$1MCG').replace(/(\d ?)IU(?![A-ZÀ-Ÿ])/g, '$1UI').replace(/(\d ?UI) ANTI-?XA(?= ?\/)/g, '$1');
+    return /\bINSULINE/.test(r) ? r.replace(/(\d ?)U(?= ?\/ ?ML)/g, '$1UI') : r;
+  }
+  var RESTE = /\d ?(?:M ?UI|UI|U|MG|MCG|G|MMOL|MEQ|%)(?![A-ZÀ-Ÿ\d])/, TOPIQUE = /(?:^|[\s,])(?:TUBE|TB|POT|CREME|POMMADE|GEL|MOUSSE|LOTION)(?![A-ZÀ-Ÿ])/, CONTENANT = /^[\s,.]*(?:(?:TUBE|TB|T|FL|FLAC|FLACON|POT|SACHET|DOSE|BOITE|BTE|PDR|CREME|POMMADE|GEL|LOTION|OPH[A-Z]*|VAGINALE?|BUCCALE?|DERM[A-Z]*|NASALE?)[\s,.]*)+$/;
   // ---- Nom du produit : dosage, mesure et forme séparés
   function lireProduit(titre) {
-    var t = propre(titre).toUpperCase(), marque = (/\(([^)]{2,40})\)/.exec(t) || [])[1] || '', nu = t.replace(/\([^)]*\)?/g, ' ').replace(/\s+/g, ' ').trim(), r = { nom: nu, marque: marque, dosages: [], forme: '', unites: [], raisons: [] }, m;
+    var t = propre(titre).toUpperCase(), marque = (/\(([^)]{2,40})\)/.exec(t) || [])[1] || '', entier = t.replace(/\([^)]*\)?/g, ' ').replace(/\s+/g, ' ').trim(), nu = mesuresEcrites(entier), r = { nom: entier, marque: marque, dosages: [], forme: '', unites: [], raisons: [] }, m;
     var re = /(^|[\s\/+])((?:\d{1,3}(?: \d{3})+(?= ?UI))|\d+(?:[.,]\d+)*) ?(MG|MCG|µG|G|UI|MMOL|MEQ|%)(?![A-ZÀ-Ÿ])(?: ?\/ ?(\d+(?:[.,]\d+)?)? ?(ML|H|G|DOSE)(?![A-ZÀ-Ÿ]))?/g, debut = -1, precedent = 0, douteux = false;
     while ((m = re.exec(nu))) {
       var v = m[2], avant = nu.slice(0, m.index + m[1].length);
       if (debut < 0) debut = m.index;
+      // « 4 G/0,5 G » : deux substances, pas une dose pour 0,5 g ; « 25.000 UI/100 G » reste rapporté au poids du produit
+      if (m[5] === 'G' && m[4] && !/^10{1,2}$/.test(m[4]) && !(m[4] === '1' && m[3] !== 'G')) { re.lastIndex = nu.indexOf('/', m.index + m[1].length + m[2].length); m[4] = m[5] = undefined; }
+      // « 0,05 % POMMADE TUBE 15 G » : le contenu du tube n'est pas un dosage
+      var entre = nu.slice(precedent, m.index + m[1].length); if (m[3] === 'G' && !m[5] && (TOPIQUE.test(entre) || (r.dosages.length && CONTENANT.test(entre)))) continue;
       // « 80.000 UI » : des milliers ; « 1.250 MG » peut se lire de deux façons ; « 80/400 MG », « 80.000 OU 100.000 » : non tranché
       if (/^\d{1,3}([.,]\d{3})+$/.test(v) && v[0] !== '0') { if (m[3] === 'UI') v = v.replace(/[.,]/g, ''); else douteux = true; } else if (/[.,].*[.,]/.test(v)) douteux = true;
       if (/\d ?\/ ?$/.test(avant) || /\bOU $/.test(avant) || /^ OU \d/.test(nu.slice(re.lastIndex)) || (/\d $/.test(avant) && /^\d{3}(?!\d)/.test(v) && !/^\d+ /.test(v))) douteux = true;
-      r.dosages.push({ s: nu.slice(precedent, m.index).replace(/[\s\/+]+$/, '').replace(/^[\s\/+]+/, ''), v: nombre(v.replace(/ /g, '')), mesure: MESURES[m[3]], par: m[5] ? (m[4] ? m[4].replace('.', ',') + ' ' : '') + ({ ML: 'ml', H: 'h', G: 'g', DOSE: 'dose' })[m[5]] : '' }); precedent = re.lastIndex;
+      r.dosages.push({ s: nu.slice(precedent, m.index).replace(/(?:[\s\/+,]|\s-|^-)+$/, '').replace(/^[\s\/+,]+/, ''), v: nombre(v.replace(/ /g, '')), mesure: MESURES[m[3]], par: m[5] ? (m[4] ? m[4].replace('.', ',') + ' ' : '') + ({ ML: 'ml', H: 'h', G: 'g', DOSE: 'dose' })[m[5]] : '' }); precedent = re.lastIndex;
     }
-    if (debut > 0) { r.nom = nu.slice(0, debut).replace(/[\s\/+]+$/, ''); r.suite = nu.slice(debut).replace(re, ' ').replace(/\s+/g, ' ').trim(); }
+    if (debut > 0) { r.nom = nu.slice(0, debut).replace(/(?:[\s\/+,]|\s-)+$/, ''); r.suite = nu.slice(debut).replace(re, ' ').replace(/\s+/g, ' ').trim(); }
+    // « A / B 600 MG/300 MG », « A+B 37,5/325 MG » : autant de dosages que de substances, dans l'ordre écrit (0.192.0)
+    var groupe = debut > 0 && !/\bOU \d/.test(nu) && /^(.*?[^\d\s,.\/+-])\s*,? (\d+(?:[.,]\d+)?(?: ?\/ ?\d+(?:[.,]\d+)?)+) ?(MG|MCG|G)(?![A-ZÀ-Ÿ])(?! ?\/)/.exec(nu), subst = (groupe ? groupe[1] : debut > 0 ? nu.slice(0, debut) : '').split(/\s*[\/+:]\s*/).map(function (z) { return z.replace(/[\s,]+$/, '').trim(); });
+    if (groupe && subst.length > 1 && subst.every(function (z) { return /[A-Z]{3}/.test(z); }) && groupe[2].split('/').length === subst.length && !/\d{1,3}[.,]\d{3}(?!\d)/.test(groupe[2])) {
+      douteux = false; r.dosages = groupe[2].split('/').map(function (v, i) { return { s: subst[i], v: nombre(v.trim()), mesure: MESURES[groupe[3]], par: '' }; });
+    } else if (r.dosages.length > 1 && subst.length === r.dosages.length && subst.every(function (z) { return /[A-Z]{3}/.test(z); }) && r.dosages.slice(1).every(function (d) { return !d.s; }) && r.dosages.every(function (d) { return !d.par; })) r.dosages.forEach(function (d, i) { d.s = subst[i]; });
     if (r.dosages.length > 1) r.nom = r.dosages.map(function (d) { return d.s; }).filter(Boolean).join(' / ');   // association : une substance devant chaque dosage
     // « 80.000 OU 100.000 UI » : les deux sont gardés, aucun n'est choisi
     var ou = /(^|\s)(\d{1,3}(?:[. ]\d{3})+|\d+(?:,\d+)?) ?(MG|µG|MCG|G|UI)? OU (\d{1,3}(?:[. ]\d{3})+|\d+(?:,\d+)?) ?(MG|µG|MCG|G|UI)(?![A-ZÀ-Ÿ\/])(?! ?\/)/.exec(nu);
@@ -163,13 +178,13 @@
       var valeur = function (v) { return nombre(v.replace(/[. ](?=\d{3})/g, '')); };
       r.alternatives = [[ou[2], ou[3] || ou[5]], [ou[4], ou[5]]].map(function (z) { return { s: '', v: valeur(z[0]), mesure: MESURES[z[1]], par: '' }; });
       r.nom = nu.slice(0, ou.index).trim() || nu; r.suite = nu.slice(ou.index + ou[0].length).trim(); r.dosages = [];
-    } else if (douteux) { r.dosages = []; r.nom = nu; }
+    } else if (douteux || (r.dosages.length && RESTE.test(r.nom))) { r.dosages = []; r.nom = entier; }   // une mesure restée dans le nom : un dosage manque
     // Complément nutritionnel : poids, calories et protéines restent dans le nom, car il existe plusieurs formats (porteur, 29 décembre 2026)
     var nutrition = /\d ?KCAL|\bPROT[EÉ]INE/.test(t); if (nutrition) complement(r, t);
     // « 11,25 MG … SRG 1 ML » : une seringue préremplie, son contenu dans ce volume
     var srg = /\bSRG (\d+(?:[.,]\d+)?) ?ML\b/.exec(nu); if (srg && r.dosages.length === 1 && !r.dosages[0].par) r.dosages[0].par = srg[1].replace('.', ',') + ' ml';
     // Association : un nom qui contient une forme, ou deux fois le même, est mal séparé
-    var noms = r.dosages.map(function (d) { return d.s; }); if (r.dosages.length > 1 && noms.some(function (n, i) { return !n || GALENIQUE.test(n) || noms.some(function (z, j) { return j !== i && (z === n || (' ' + z + ' ').indexOf(' ' + n + ' ') >= 0); }); })) r.raisons.push('titre');
+    var noms = r.dosages.map(function (d) { return d.s; }); if (r.dosages.length > 1 && noms.some(function (n, i) { return !/[A-Z]{3}/.test(n) || GALENIQUE.test(n) || noms.some(function (z, j) { return j !== i && (z === n || (' ' + z + ' ').indexOf(' ' + n + ' ') >= 0); }); })) r.raisons.push('titre');
     // « 80.000 OU 100.000 UI » : le livret nomme ainsi le produit (porteur, 29 décembre 2026) ; pour une autre mesure, à relire
     if (r.alternatives) { if (r.alternatives.some(function (z) { return z.mesure !== 'UI'; })) r.raisons.push('dosages'); } else if (!r.dosages.length && !nutrition) r.raisons.push('dosage');
     var f = nutrition && /\bCREME|\bCRÈME/.test(t) ? ['crème hyperprotéinée', ['pot']] : FORMES.filter(function (x) { return x[2].test(nu); })[0]; if (f) { r.forme = f[0]; r.unites = f[1]; } else r.raisons.push('forme');
