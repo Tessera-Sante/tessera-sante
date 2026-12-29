@@ -91,6 +91,14 @@ with parcours() as (a, ctx, nav):
     verifier(b.evaluate("() => { const t = document.querySelector('[data-rapport]').value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase(), E = SIC.analyseDpi.exemples; return E.NOMS_PAR_PATIENT.concat(...E.PAR_PATIENT.map(p => [p.ipp, p.sejour, p.ne, p.tel])).filter(n => t.includes(n)).join(); }") == '', 'analyse par patient : aucune donnée de patient dans le rapport')
     b.locator('[data-intitules] label', has_text='Criticité').locator('input').uncheck(); verifier('Criticité' not in r.input_value(), 'analyse par patient : mot décoché, masqué'); capture(b, 'analyse-sauvegarde-dpi-patients')
 
+    print('Allergies, antécédents, soins et examens de la sauvegarde du DPI (0.189.0) : essai sur des documents fictifs')
+    b.get_by_role('button', name='Essayer avec des dossiers fictifs').click(); z = b.locator('[data-dossiers]'); z.wait_for(timeout=30000)
+    verifier('Lus chez 5 patients : 2 allergies, 5 antécédents, 15 soins et surveillances, 5 examens' in z.locator('[data-chiffres]').inner_text(), 'dossiers : éléments lus et comptés')
+    verifier('Non Confirmé' in z.inner_text() and 'Dernière validation' in z.inner_text(), 'dossiers : statut, certitude et dernière validation affichés')
+    z.get_by_role('button', name='Lecture juste').first.click(); bilan = b.locator('[data-bilan]'); t = bilan.input_value()
+    verifier('allergie, lecture juste : 1' in t and 'arachide' not in t.lower() and 'asthme' not in t.lower(), 'dossiers : contrôle repris, aucun élément écrit dans le bilan')
+    z.get_by_label('Patient', exact=True).select_option('4'); verifier('cela ne veut pas dire qu’il n’y en a pas' in z.inner_text(), 'dossiers : une absence n’est jamais dite « aucune allergie »'); capture(b, 'analyse-allergies-soins')
+
     print('Lecture des prescriptions de la sauvegarde du DPI (0.178.0) : essai sur des documents fictifs')
     b.get_by_role('button', name='Essayer avec des prescriptions fictives').click(); z = b.locator('[data-prescriptions]'); z.wait_for(timeout=30000)
     verifier('13 traitements lus chez 4 patients' in z.locator('[data-chiffres]').inner_text(), 'prescriptions : traitements lus et comptés')
