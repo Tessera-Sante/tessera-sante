@@ -1942,6 +1942,7 @@ body.cadre-module { margin: 0; padding: 4px; background: var(--bg); }
 .ps-fait { background: #276b43; color: #fff; }
 .ps-partiel { background: #fff; border-color: #276b43; color: #276b43; }
 .ps-nonfait { background: #b3261e; color: #fff; }
+.ps-dpi { background: var(--surface-2); border: 2px dashed #276b43; color: var(--ink); }
 .ps-retard { background: #f0a92e; color: #2b1c00; }
 .ps-afaire { background: var(--surface); border-color: var(--accent); color: var(--ink); }
 .ps-avenir { background: var(--surface); border-color: var(--line-strong); color: var(--ink-2); }

@@ -19,6 +19,12 @@
       var n = { oui: 0, relire: 0, non: 0 }, t = 0; lectures.forEach(function (x) { if (x.doc) x.doc.prescriptions.forEach(function (p) { if (p.traitement) { n[p.niveau]++; t++; } }); });
       chiffres.textContent = t + ' traitements lus chez ' + lectures.length + ' patients : ' + n.oui + ' compris, ' + n.relire + ' à relire, ' + n.non + ' non compris. Lignes contrôlées par vous : ' + verdicts.size + '.';
     }
+    /** Colonnes de droite du DPI (0.190.0) : ce qui y est lu, pour le contrôler ; les noms restent à l'écran, jamais dans le bilan. */
+    function prises(p) {
+      var n = p.faits.length, v = p.faits.filter(function (f) { return f.valide; }).length; if (!n) return null;
+      return h('details', { 'data-prises': n }, h('summary', { text: 'Tableau de droite : ' + n + (n > 1 ? ' dates prévues, ' : ' date prévue, ') + v + (v > 1 ? ' validées' : ' validée') }), h('ul', { class: 'rx-raisons' }, p.faits.map(function (f) {
+        return h('li', { text: 'Prévu le ' + f.prevu + ' : ' + (f.valide ? 'validé le ' + f.valide + (f.par ? ' par ' + f.par : '') : 'pas de validation') + (f.qte ? ', ' + f.qte : '') + (f.commentaire ? ' (' + f.commentaire + ')' : '') + (f.doute ? ' ; à vérifier, case entre deux dates' : '') }); })));
+    }
     function ligne(p) {
       var c = NIVEAUX[p.niveau], groupe = h('div', { class: 'actions gauche', role: 'group', 'aria-label': 'Votre contrôle' });
       var juste = h('button', { class: 'btn', type: 'button', onclick: function () { noter(verdicts.get(p) === 'juste' ? '' : 'juste'); } }, 'Lecture juste');
@@ -32,7 +38,7 @@
           h('p', { class: 'muted', text: p.evenements.map(function (e) { return e.quoi + ' le ' + e.date + ' à ' + e.heure; }).join(' ; ') || 'Aucune mention datée lue' })),
         h('div', { class: 'rx-face' }, h('h4', { text: 'Ce que Tessera comprend' }), h('p', {}, h('span', { class: 'badge ' + c[0], text: c[1] }), ' ', h('span', { class: 'muted', text: ETATS[p.etat] ? ETATS[p.etat] + ' à la date de la sauvegarde' : '' })),
           p.raisons.length ? h('ul', { class: 'rx-raisons' }, p.raisons.map(function (z) { return h('li', { text: R.RAISONS[z][1] }); })) : null,
-          h('dl', { class: 'rx-compris' }, B.compris(p).map(function (x) { return [h('dt', { text: x[0] }), h('dd', { text: x[1] || 'non compris' })]; })), groupe));
+          h('dl', { class: 'rx-compris' }, B.compris(p).map(function (x) { return [h('dt', { text: x[0] }), h('dd', { text: x[1] || 'non compris' })]; })), prises(p), groupe));
     }
     function patient() {
       var x = lectures[rang], l = x.doc ? x.doc.prescriptions : [], n = l.length, vus = l.filter(function (p) { return (soins || p.traitement) && (!aVoir || p.niveau !== 'oui'); }), cat = null, titre = h('h3', { tabindex: '-1', text: x.patient }); choix.value = rang;

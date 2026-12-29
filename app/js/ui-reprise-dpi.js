@@ -87,6 +87,9 @@
     if (!soin) champs.stupefiant = L.elements(RX.etat().listes, 'traitements', c.f.service).some(function (e) { return e.stupefiant && L.plat(e.dci) && L.plat(x.rx.produit ? x.rx.produit.nom : '') === L.plat(e.dci); });
     // Même nom déjà au plan : dit, pour ne pas donner deux fois le même traitement ; c'est une comparaison de noms, rien d'autre
     var n0 = norme(x.rx.produit ? x.rx.produit.nom : nom), memes = auPlan.filter(function (p) { var n = norme(p.libelle); if (p.categorie !== champs.categorie || p === x.p) return false; if (soin) return n === norme(nom) || (champs.mesures || []).some(function (k) { return SIC.pancarte.mesuresDe(p).indexOf(k) >= 0; }); return n && n0 && (n === n0 || n0.indexOf(n + ' ') === 0 || n.indexOf(n0 + ' ') === 0); });
+    // Patch, gomme ou pastille de nicotine que la liste du service ouvre à l'IDE : sa propre prescription (0.190.0)
+    var nic = soin ? null : RD.nicotine(x.rx, champs, L.elements(RX.etat().listes, 'traitements', c.f.service));
+    if (nic && P.origines(c.roles, cfg(), 'traitements', nic).indexOf('liste') >= 0) { Object.assign(champs, { origine: 'liste', liste: 'traitements', element: nic.code, libelle: nic.dci, qui: 'ide' }); nom = champs.libelle; }
     var droite = h('div'), etat = h('div', { class: 'pile serre', 'aria-live': 'polite' }), tete = h('span', { class: 'badge' }), nomTessera = h('small', { class: 'muted' }), zone = h('div', { class: 'pile', hidden: true });
     var ok = h('input', { type: 'checkbox', onchange: maj }), bt = h('button', { class: 'btn petit', type: 'button', 'aria-expanded': 'false', 'aria-label': 'Modifier ' + nom, onclick: ouvrir }, 'Modifier');
     function lire() { return F ? Object.assign({}, champs, { quantites: undefined }, F.lire(), soin ? {} : { stupefiant: champs.stupefiant }) : champs; }
@@ -103,9 +106,10 @@
       nomTessera.textContent = 'Dans Tessera : ' + v.libelle;
       var p = Object.assign(future(v, source), { origine: v.origine }), e = erreur ? null : P.ecartsDpi(p), at = erreur ? '' : P.attenteSignature(p, cfg());
       U.vider(droite).append(h('div', { text: [p.dosage, p.voie ? L.voie(p.voie).libelle : '', p.quantite || p.rythme.type !== 'heures' || (soin && p.rythme.heures.length) ? P.resume(p) : '', (p.mesures || []).length ? 'remplit la pancarte' : ''].filter(Boolean).join(' · ') || 'À saisir' }), h('div', { text: 'Du ' + P.libDate(p.debut) + (p.fin ? ' au ' + P.libDate(p.fin) : ', sans date de fin') }));
+      if (source.faits.length) droite.appendChild(h('div', { 'data-dpi-faits': source.faits.length, text: 'Déjà noté dans le DPI : ' + source.faits.slice(-3).map(function (f) { var a = f.par ? RD.agent(f.par, s().comptes) : null; return P.libDate(f.heure) + (f.etat === 'nonfait' ? ' non administré' : '') + (f.qte ? ', ' + f.qte : '') + (f.par ? ', ' + (a ? a.nom + ' (agent de Tessera)' : f.par) : ''); }).join(' ; ') + (source.faits.length > 3 ? ' ; et ' + (source.faits.length - 3) + ' avant' : '') + '.' }));
       if (p.consigne) droite.appendChild(h('div', { text: 'Consigne : ' + p.consigne }));
       U.vider(etat); ok.disabled = !!erreur; if (erreur) ok.checked = false;
-      tete.className = 'badge ' + (erreur ? 'bad' : at ? 'warn' : 'ok'); tete.textContent = erreur ? 'À compléter' : at ? 'Signature d’abord' : v.origine === 'propre' ? 'Rôle propre' : soin ? 'À signer ensuite' : 'Administrable';
+      tete.className = 'badge ' + (erreur ? 'bad' : at ? 'warn' : 'ok'); tete.textContent = erreur ? 'À compléter' : at ? 'Signature d’abord' : v.origine === 'propre' ? 'Rôle propre' : v.origine === 'liste' ? 'Prescription IDE' : soin ? 'À signer ensuite' : 'Administrable';
       if (erreur) etat.appendChild(h('div', { class: 'rx-attention', text: 'À compléter : ' + erreur }));
       else {
         if (e && !e.length && !at) etat.appendChild(h('div', { class: 'rx-conforme', text: 'Correspond au texte du DPI.' }));
@@ -125,7 +129,7 @@
       precedente, memes.length ? h('div', { class: 'rx-attention', 'data-dpi-meme-nom': memes.length, text: (soin ? 'Déjà au plan de soins : ' : 'Même nom déjà au plan de soins : ') + memes.map(function (p) { return [p.libelle, p.dosage, RX.resume(p)].filter(Boolean).join(', '); }).join(' ; ') + (soin ? '. Vérifiez qu’il ne s’agit pas du même soin.' : '. Vérifiez qu’il ne s’agit pas du même traitement.') }) : null, r.points.length ? h('ul', { class: 'rx-ecarts', 'data-dpi-points': r.points.length }, r.points.map(function (y) { return h('li', { text: y }); })) : null, etat,
       h('div', { class: 'rx-actions' }, bt), zone, h('label', { class: 'case' }, ok, h('span', { text: 'J’ai comparé cette ligne avec le PDF' })));
     dessiner();
-    return { el: li, ligne: x, ponctuel: !!r.ponctuel, propre: function () { return champs.origine === 'propre'; }, prete: function () { return !ok.disabled; }, seule: !!memes.length || x.etat === 'changee' || !r.lu, cocher: function (v) { ok.checked = v && !ok.disabled; }, choisie: function () { return ok.checked && !ok.disabled; }, enregistrer: async function () {
+    return { el: li, ligne: x, ponctuel: !!r.ponctuel, propre: function () { return champs.origine !== 'reprise'; }, prete: function () { return !ok.disabled; }, seule: !!memes.length || x.etat === 'changee' || !r.lu, cocher: function (v) { ok.checked = v && !ok.disabled; }, choisie: function () { return ok.checked && !ok.disabled; }, enregistrer: async function () {
       var v = lire(), id = 'RX-' + SIC.crypto.hex(SIC.crypto.aleatoire(8));
       await s().enregistrer('PRESCRIPTION', Object.assign({}, v, { id: id, patientId: c.f.id, sejour: c.sj.id, service: c.f.service, nom: RX.moi(), origine: v.origine, source: source }));
     } };
@@ -159,7 +163,7 @@
       var ponct = lignes.filter(function (x) { return x.ponctuel; }), courantes = lignes.filter(function (x) { return !x.ponctuel; }), groupes = [], absentes = pl.absentes.filter(function (p) { return P.statut(p, Date.now()) !== 'terminee' && p.rythme.type !== 'une'; });
       courantes.forEach(function (x) { var g = RD.genre(x.ligne.rx), k = g === 'traitement' ? 'Traitements' : x.ligne.rx.categorie || 'Soins'; var y = groupes.filter(function (z) { return z.k === k && z.g === g; })[0]; if (!y) groupes.push(y = { k: k, g: g, l: [] }); y.l.push(x); });
       groupes.sort(function (a, b) { return (b.g === 'traitement') - (a.g === 'traitement') || (a.g === 'examen') - (b.g === 'examen'); }); if (ponct.length) groupes.push({ k: 'Prévus une seule fois avant cette sauvegarde', g: 'ponctuel', l: ponct });
-      U.vider(zone).append(h('p', { class: 'se-etat se-ambre', text: 'Sauvegarde du ' + P.libDate(d.date) + '. Ce qui a été prescrit, modifié ou arrêté dans le DPI après cette heure n’y figure pas. Les prises déjà données ne sont pas reprises : voyez le PDF.' }));
+      U.vider(zone).append(h('p', { class: 'se-etat se-ambre', text: 'Sauvegarde du ' + P.libDate(d.date) + '. Ce qui a été prescrit, modifié ou arrêté dans le DPI après cette heure n’y figure pas. Les prises validées dans le tableau du DPI sont montrées au plan de soins ; celles données après la sauvegarde n’y sont pas.' }));
       lu.avis.forEach(function (x) { zone.appendChild(h('p', { class: 'se-etat se-rouge', text: x })); });
       if (!entier) zone.appendChild(h('p', { class: 'se-etat se-rouge', role: 'alert', text: 'Le PDF n’a pas été lu jusqu’à la fin : aucune ligne n’est proposée. Servez-vous du PDF.' }));
       else if (doc.ecart) zone.appendChild(h('p', { class: 'se-etat se-rouge', role: 'alert', text: 'Le nombre de prescriptions lues ne correspond pas au nombre de tableaux du PDF : une ligne a pu être mal séparée. Comparez aussi le nombre de lignes.' }));
@@ -167,11 +171,11 @@
         h('div', {}, [['traitement', 'traitement(s)'], ['soin', 'soin(s) et surveillance(s)'], ['examen', 'examen(s)']].map(function (x) { return h('div', { text: dit(x[0], x[1]) }); })));
       if (lignes.length) zone.append(h('div', { class: 'pile' }, groupes.map(section)), compte);
       if (absentes.length) zone.appendChild(h('div', { class: 'se-etat se-rouge', 'data-dpi-absentes': absentes.length }, h('p', { text: 'Dans Tessera, mais plus dans les prescriptions en cours de cette sauvegarde. Rien n’est arrêté d’office : voyez avec le médecin.' }), h('ul', {}, absentes.map(function (p) { return h('li', { text: p.libelle + ' : ' + RX.resume(p) }); }))));
-      [repli('Déjà repris', de('deja').map(function (x) { return simple(x.rx, x.p.arret ? 'arrêté dans Tessera' : x.p.origine === 'propre' ? 'rôle propre' : x.p.signature ? 'signé dans Tessera' : 'non signé'); })), repli('Terminés ou arrêtés dans le DPI, non proposés', de('finie').map(function (x) { return simple(x.rx, x.rx.etat === 'arretee' ? 'arrêté' : 'terminé'); })),
+      [repli('Déjà repris', de('deja').map(function (x) { return simple(x.rx, x.p.arret ? 'arrêté dans Tessera' : x.p.origine === 'propre' ? 'rôle propre' : x.p.origine === 'liste' ? 'prescription IDE' : x.p.signature ? 'signé dans Tessera' : 'non signé'); })), repli('Terminés ou arrêtés dans le DPI, non proposés', de('finie').map(function (x) { return simple(x.rx, x.rx.etat === 'arretee' ? 'arrêté' : 'terminé'); })),
         repli('Texte du PDF non rattaché à une prescription', doc.horsTexte.map(function (t) { return h('li', { class: 'rx-ligne', text: t }); }))].forEach(function (x) { if (x) zone.appendChild(x); });
       sections = groupes; maj();
     }
-    var m = U.modale('Reprendre les prescriptions du DPI : ' + RX.nomP(c.f), h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Tessera a lu le PDF des prescriptions. Comparez chaque ligne avec ce PDF, complétez-la si besoin, puis cochez-la. Les traitements vont au plan de soins marqués « Non signée », et le médecin les signe. Les soins et surveillances que la liste du service ouvre à l’IDE relèvent du rôle propre : ils n’attendent pas sa signature.' }), zone),
+    var m = U.modale('Reprendre les prescriptions du DPI : ' + RX.nomP(c.f), h('div', { class: 'pile' }, h('p', { class: 'muted', text: 'Tessera a lu le PDF des prescriptions. Comparez chaque ligne avec ce PDF, complétez-la si besoin, puis cochez-la. Les traitements vont au plan de soins marqués « Non signée », et le médecin les signe. Les soins et surveillances que la liste du service ouvre à l’IDE relèvent du rôle propre : ils n’attendent pas sa signature, comme les patchs, gommes et pastilles de nicotine que cette liste ouvre à l’IDE.' }), zone),
       [{ texte: 'Fermer' }, { texte: 'Ajouter au plan de soins', classe: 'primaire', action: async function () {
         var l = lignes.filter(function (x) { return x.choisie(); }), n = 0;
         if (!l.length) throw new Error('Cochez d’abord les lignes que vous avez comparées avec le PDF.');

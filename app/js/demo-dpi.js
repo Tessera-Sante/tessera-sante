@@ -37,7 +37,7 @@
   }
   /**
    * Document « Historique prescriptions / réalisations » (0.187.0), avec la mise en page du vrai : nom en gras, phrase dessous, réalisations à
-   * droite. `l` : [titre de voie] ou [nom, [lignes de posologie], mentions en plus] ; `t` : date de la sauvegarde.
+   * droite. `l` : [titre de voie] ou [nom, [lignes de posologie], mentions en plus, date de création, prises du tableau : [[prévu, nom, validé, quantité]]] ; `t` : date de la sauvegarde.
    */
   function prescriptions(complet, iep, l, t, ref) {
     var pages = [], p, y, cree = jour(ref - 5 * J), au = heure(t).slice(0, 16);
@@ -46,22 +46,25 @@
     l.forEach(function (x) {
       if (x.length === 1) { if (y > 230) page(); y += 4; p.push([105 - x[0].length * 0.9, y, 10, 1, x[0]]); y += 8; return; }
       if (y > 225) page();
-      p.push([11, y, 9, 1, x[0]], [69, y, 8, 0, /^\d+ (suivi|soin)|^$|^Pr/.test(x[1][0] || '') ? 'A faire le' : 'A administrer le'], [91, y, 8, 0, 'Validé par'], [120, y, 8, 0, 'Qté'], [141, y, 8, 0, 'Commentaire']); y += 5;
+      p.push([11, y, 9, 1, x[0]], [69, y, 8, 0, /^\d+ (suivi|soin)|^$|^Pr/.test(x[1][0] || '') ? 'A faire le' : 'A administrer le'], [91, y, 8, 0, 'Validé par'], [120, y, 8, 0, 'Qté'], [141, y, 8, 0, 'Commentaire']); y += 5; var haut = y;
+      (x[4] || []).forEach(function (f, i) { p.push([69, haut + i * 8, 8, 0, f[0]]); if (f[1]) p.push([91, haut + i * 8, 8, 0, f[1]], [91, haut + i * 8 + 4, 8, 0, '(' + f[2] + ')'], [120, haut + i * 8, 8, 0, f[3]]); });
       x[1].concat(['Prescription créée le ' + (x[3] || cree) + ' à 09:10 par', 'MEDECIN Fictif', 'Prescription signée le ' + (x[3] || cree) + ' à 09:12 par', 'MEDECIN Fictif'], x[2] || []).forEach(function (z) { p.push([11, y, 9, 0, z]); y += 4; });
-      y += 6;
+      y = Math.max(y, haut + (x[4] || []).length * 8) + 6;
     });
     p.push([88, 288, 9, 1, "Fin de l'historique"]); pages.forEach(function (q, i) { q.push([185, 293, 7, 0, 'Page ' + (i + 1) + '/' + pages.length]); });
     return pdfPlace(pages);
   }
   /** Prescriptions fictives d'un patient ; `ancien` : sauvegarde plus ancienne, avec un traitement changé et un autre absent. */
   function traitements(p, t, ancien) {
-    var d = function (n) { return jour(t + n * J); };
+    var d = function (n) { return jour(t + n * J); }, hier = d(-1).slice(0, 5);
+    // Prises notées dans le DPI la veille (0.190.0)
+    function prises(l, qte) { return l.map(function (h) { return [hier + ' ' + h + ':00', 'Mme INFIRMIERE FICTIVE', hier + ' ' + h + ':10', qte]; }); }
     var suivi = [['Constantes et paramètres vitaux'], ['PRESSION ARTERIELLE [Systolique / Diastolique]', ['1 suivi, matin, à partir du ' + d(-5) + ' matin']]];
     // Soins, surveillances et examens (0.188.0) : rôle propre, à signer par le médecin, hors liste, prévu une seule fois, sans posologie
     if (p.id === 'P01') suivi = suivi.concat([['TEMPERATURE', ['1 suivi, matin, soir, à partir du ' + d(-5) + ' matin']], ['Soins'], ['AIDE A LA TOILETTE', ['1 soin, par jour, à partir du ' + d(-5)]], ['SOIN DE CONFORT FICTIF', ['1 soin, soir, à partir du ' + d(-4) + ' soir']], ['ENTRETIEN INFIRMIER', ['1 soin, à H0, à partir du ' + d(-3) + ' 10h']],
       ['Surveillances'], ['RISQUE SUICIDAIRE', ['1 suivi, matin, midi, soir, à partir du ' + d(-5), 'matin']], ['TRANSIT', ['1 suivi, 2 fois par jour, à partir du ' + d(-5)]], ['PROTOCOLE FICTIF SANS POSOLOGIE', []], ['Examens de biologie'], ['LITHIEMIE', ['Prélèvement à jeun, avant la prise du matin (fictif)']]]);
     if (p.id === 'P01') return suivi.concat([['Voie orale'],
-      ['LOXAPINE 25 MG (FICTIVE) CPR', ['Voie orale : ' + (ancien ? 1 : 2) + ' cpr, matin, midi, soir, à partir', 'du ' + d(-5) + ' matin']],
+      ['LOXAPINE 25 MG (FICTIVE) CPR', ['Voie orale : ' + (ancien ? 1 : 2) + ' cpr, matin, midi, soir, à partir', 'du ' + d(-5) + ' matin'], [], '', prises(['08', '12', '19'], '2 cpr')],
       ['OXAZEPAM 10 MG (FICTIF) CPR SECABLE', ['Voie orale : 1 cpr, à 8h, 2 cpr, à 20h, 20 jours,', 'du ' + d(-5) + ' 20h au ' + d(15) + ' 20h30']],
       ['PARACETAMOL 500 MG (FICTIF) GELULE', ['Voie orale : 2 gelule; intervalle entre 2 prises :', '8h (mini), dose max cumulée : 6 gelule / 24h,', 'à partir du ' + d(-4) + ' 14h, Si douleur', 'd’intensité légère à modérée']],
       ['METFORMINE 500 MG (FICTIVE) CPR', ['Voie orale : 1 cpr, par jour, à partir du ' + d(-5) + ',', 'à prendre au cours d’un repas']],
@@ -70,7 +73,9 @@
       ['AMOXICILLINE 1 G (FICTIVE) CPR', ['Voie orale : 1 cpr, matin, soir, 3 jours, du', d(-5) + ' matin au ' + d(-3) + ' soir']],
       ['Injections'], ['MELANGE FICTIF SERINGUE', ['Composants:', '- LOXAPINE 50 MG (FICTIVE) SOL INJ AMP 2 ML', '- EAU POUR PREPARATION INJECTABLE 8 ML', 'Voie intramusculaire : 1 injection, à H0, 1 jour,', 'si agitation']],
       ['Voies diverses (autres)'], ['NICOTINE 21 MG/24 H (FICTIVE) DISPOSITIF', ['Voie transdermique : 1 dispositif, matin, à partir', 'du ' + d(-5) + ' matin'], ancien ? [] : ['Prescription arrêtée à partir du ' + d(-1) + ' à 8h00 par', 'MEDECIN Fictif']]]);
-    if (p.id === 'P02') return suivi.concat([['Voie orale'], ['MACROGOL 4000 10 G (FICTIF) PDR PR SOL BUV SACHET', ['Voie orale : ' + (ancien ? 2 : 1) + ' sachet, matin, à partir du', d(-5) + ' matin'], [], ancien ? '' : d(-1)], ['PARACETAMOL 1 G (FICTIF) CPR', ['Voie orale : 1 cpr, à 8h, 1 cpr, à 14h, 1 cpr, à 20h,', 'à partir du ' + d(-5) + ' 08h00']]]);
+    if (p.id === 'P02') return suivi.concat([['Voie orale'], ['MACROGOL 4000 10 G (FICTIF) PDR PR SOL BUV SACHET', ['Voie orale : ' + (ancien ? 2 : 1) + ' sachet, matin, à partir du', d(-5) + ' matin'], [], ancien ? '' : d(-1)], ['PARACETAMOL 1 G (FICTIF) CPR', ['Voie orale : 1 cpr, à 8h, 1 cpr, à 14h, 1 cpr, à 20h,', 'à partir du ' + d(-5) + ' 08h00']],
+      ['ALIMEMAZINE 40 MG/ML (FICTIVE) SOL BUV FL 30 ML', ['Voie orale : 20 mg, goûter, à partir du ' + d(-5), 'goûter, si anxiété']], ['Voies diverses (autres)'],
+      ['NICOTINE 7 MG/24 H (FICTIVE) DISPOSITIF TRANSDERMIQUE', ['Voie transdermique : 1 patch sur 24h en continu, à', 'partir du ' + d(-5) + ' 7h'], [], '', prises(['07'], '1 patch')]]);
     return suivi;
   }
   /** Patients de la sauvegarde ; `naissances` : dates connues du jeu de démonstration, { P01: 'AAAA-MM-JJ' }. */

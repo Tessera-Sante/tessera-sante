@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.190.0', date: '2026-12-29', lignes: [
+      { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : les prises déjà validées dans le DPI sont montrées au plan de soins (case « D ») et ne se valident pas une seconde fois.' },
+      { module: 'prescriptions', onglet: 'plan', texte: 'Nouveau rythme « Patch gardé X heures » : le patch se pose à toute heure, le suivant est attendu après son temps de port. Un retrait anticipé peut se noter.' }
+    ] },
     { version: '0.188.0', date: '2026-12-29', lignes: [
       { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : les soins, les surveillances et les examens se reprennent aussi, groupe par groupe. Ce que la liste du service ouvre à l’IDE relève du rôle propre ; le médecin signe le reste.' }
     ] },

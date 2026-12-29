@@ -9,7 +9,7 @@
   'use strict';
   var SIC = self.SIC, U = SIC.ui, h = U.h, P = SIC.prescriptions, PS = SIC.planSoins, PA = SIC.pancarte, PO = SIC.posologie, C = SIC.crypto, RX = U.prescriptions;
   var COLONNES = 12, vue = { pas: 2, decalage: 0, replies: {}, toutLire: false };
-  var SIGNES = { fait: '✓', partiel: '◐', nonfait: '✕', retard: '!', afaire: '○', avenir: '·' };
+  var SIGNES = { fait: '✓', partiel: '◐', nonfait: '✕', dpi: 'D', retard: '!', afaire: '○', avenir: '·' };
 
   function s() { return U.App.session; }
   function cfg() { return U.config(); }
@@ -73,7 +73,15 @@
       h('div', { text: RX.resume(p) }), p.consigne ? h('div', {}, h('b', { text: 'Consigne : ' }), p.consigne) : null,
       x.prevu ? h('div', { class: 'muted', text: 'Prévu le ' + PS.lib(x.prevu) + (x.deplacement ? ', déplacé au ' + PS.lib(x.deplacement.vers) + (x.deplacement.motif ? ' (' + x.deplacement.motif + ')' : '') : '') }) : null);
   }
+  /** Prise notée dans le DPI avant la reprise (0.190.0) : le nom écrit par le DPI, et l'agent de Tessera s'il n'y en a qu'un à ce nom. */
+  function auteurDpi(f) { var a = f.par ? SIC.repriseDpi.agent(f.par, s().comptes) : null; return !f.par ? '' : ' par ' + (a ? a.nom + ' (agent de Tessera)' : f.par); }
+  function libDpi(f) { return (f.etat === 'nonfait' ? 'non administré' : 'donné') + ' le ' + PS.lib(f.heure) + (f.qte ? ', ' + f.qte : '') + auteurDpi(f) + (f.note ? ' (' + f.note + ')' : ''); }
+  function modaleDpi(c, x) {
+    return U.modale(x.p.libelle + ' — ' + RX.nomP(c.f), h('div', { class: 'pile', 'data-prise-dpi': '' }, entetePrise(x), h('div', { text: 'Prévu le ' + PS.lib(x.dpi.prevu) + ' dans le DPI' }), h('b', { text: 'D’après le DPI : ' + libDpi(x.dpi) + '.' }),
+      h('p', { class: 'info', text: 'Cette prise a été notée dans le DPI avant la reprise, pas dans Tessera. Elle compte pour l’intervalle et le maximum prescrits, et ne se valide pas une seconde fois.' }), U.repriseDpi ? U.repriseDpi.boutonPdf(x.p) : null), [{ texte: 'Fermer' }]);
+  }
   function modalePrise(c, x) {
+    if (x.dpi) return modaleDpi(c, x);
     if (x.prise) return modaleDetail(c, x);
     var p = x.p, traitement = p.categorie === 'traitement', sansPrevu = !x.prevu, o = options(c.f.service);
     if (!c.ecrit || !peutAdm(p, c.roles)) { var bp = c.ecrit && droitAdm(p, c.roles) && U.postes && U.postes.blocage(p); return U.modale(p.libelle, h('div', { class: 'pile' }, entetePrise(x), bp ? h('p', { class: 'info', text: bp.texte }) : null), [{ texte: 'Fermer' }]); }
@@ -86,8 +94,8 @@
     function maj() { var d = etat() === 'deplacer'; if (G) G.el.hidden = d || etat() === 'nonfait'; F.el.hidden = d; zoneD.hidden = !d; if (!d) F.montrer(etat()); }
     maj();
     var tot = x.prevu ? P.local(PS.ms(x.attendu) - o.avance * PS.MIN) : '', trop = tot && P.local(Date.now()) < tot;
-    return U.modale((sansPrevu ? (p.perfusion ? 'Poser une poche' : 'Donner si besoin') : traitement ? 'Administration' : 'Valider') + ' — ' + RX.nomP(c.f), h('div', { class: 'pile' }, entetePrise(x),
-      trop ? h('p', { class: 'info', text: 'Validation possible à partir du ' + PS.lib(tot) + '. Pour donner plus tôt, déplacez la prise.' }) : null, at ? h('p', { class: 'alerte', text: 'Administration impossible : ' + at }) : null, choix ? choix.el : null, G ? G.el : null, F.el, zoneD),
+    return U.modale((sansPrevu ? (p.perfusion ? 'Poser une poche' : p.rythme.type === 'patch' ? 'Poser un patch' : 'Donner si besoin') : traitement ? 'Administration' : 'Valider') + ' — ' + RX.nomP(c.f), h('div', { class: 'pile' }, entetePrise(x),
+      trop ? h('p', { class: 'info', text: 'Validation possible à partir du ' + PS.lib(tot) + '. Pour donner plus tôt, déplacez la prise.' }) : null, p.rythme.type === 'patch' ? h('p', { class: 'info', text: 'Retirez le patch en place avant de poser le suivant : il sera attendu ' + String(p.rythme.intervalle).replace('.', ',') + ' h après cette pose.' }) : null, at ? h('p', { class: 'alerte', text: 'Administration impossible : ' + at }) : null, choix ? choix.el : null, G ? G.el : null, F.el, zoneD),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer et signer', classe: 'primaire', action: async function () {
         verifierPoste(p);
         var b = baseDe(x, c.f, c.sj);
@@ -154,8 +162,8 @@
     } }]);
   }
   function modaleProbleme(c, x, a) {
-    var sel = h('select', {}, [h('option', { value: '', text: 'À choisir' })].concat(PS.PROBLEMES.map(function (y) { return h('option', { value: y.code, text: y.libelle }); }))), prec = h('input', { type: 'text', maxlength: 300 }), quand = RX.champDate('Constaté le', P.local(Date.now()), true), effet = h('p', { class: 'info', 'aria-live': 'polite' });
-    function maj() { effet.hidden = !sel.value; effet.textContent = sel.value ? (probleme(sel.value).effet === 'partiel' ? 'La prise sera notée « prise en partie » ; elle compte toujours pour l’intervalle et le maximum prescrits.' : 'La prise sera notée « non administrée ».') + ' Prévenez le médecin si nécessaire.' : ''; }
+    var sel = h('select', {}, [h('option', { value: '', text: 'À choisir' })].concat(PS.PROBLEMES.filter(function (y) { return !y.patch || x.p.unite === 'patch' || x.p.rythme.type === 'patch'; }).map(function (y) { return h('option', { value: y.code, text: y.libelle }); }))), prec = h('input', { type: 'text', maxlength: 300 }), quand = RX.champDate('Constaté le', P.local(Date.now()), true), effet = h('p', { class: 'info', 'aria-live': 'polite' });
+    function maj() { effet.hidden = !sel.value; effet.textContent = sel.value === 'retire' ? 'La pose reste notée. Le patch suivant peut être posé à toute heure ; il sera attendu à la fin de son temps de port.' : sel.value ? (probleme(sel.value).effet === 'partiel' ? 'La prise sera notée « prise en partie » ; elle compte toujours pour l’intervalle et le maximum prescrits.' : 'La prise sera notée « non administrée ».') + ' Prévenez le médecin si nécessaire.' : ''; }
     sel.addEventListener('change', maj); maj();
     return U.modale('Signaler un problème — ' + x.p.libelle, h('div', { class: 'pile' }, h('p', { class: 'muted', text: libPrise(a) }), h('label', {}, 'Problème constaté', sel), effet, h('label', {}, 'Précisions', prec), quand.el), [{ texte: 'Annuler' }, { texte: 'Signaler et signer', classe: 'primaire', action: async function () {
       await s().enregistrer('ADMINISTRATION_SIGNALEMENT', Object.assign(baseDe(x, c.f, c.sj), { id: a.id, rx: x.p.id, saisie: x.p.saisie, probleme: sel.value, precision: prec.value, heure: quand.lire() })); U.toast('Problème signalé.');
@@ -234,6 +242,7 @@
     return l;
   }
   function libelleItem(x) {
+    if (x.dpi) return x.p.libelle + ', d’après le DPI : ' + libDpi(x.dpi);
     return x.p.libelle + (doseDe(x) ? ', ' + doseDe(x) : '') + ', ' + (x.prevu ? 'prévu ' + PS.lib(x.prevu) : 'donné') + (x.deplacement ? ', déplacé au ' + PS.lib(x.deplacement.vers) : '') + ' : ' + PS.STATUTS[x.statut] + (x.prise ? ' le ' + PS.lib(x.prise.heure) + ' par ' + RX.auteur(x.prise.par, x.prise.nom) + (x.prise.motif ? ', ' + x.prise.motif : '') + (x.prise.note ? ', note : ' + x.prise.note : '') : '') + (x.doubles.length ? ', validé plusieurs fois' : '');
   }
   function boutonItem(c, x) {
@@ -256,14 +265,15 @@
     return h('div', { class: 'ps-defile', tabindex: 0, role: 'region', 'aria-label': 'Plan de soins, du ' + PS.lib(de) + ' au ' + PS.lib(a) }, h('table', { class: 'ps-grille sans-tri sans-largeurs' }, h('thead', {}, tete), corps));
   }
   function ligne(c, p, items, ds, t) {
-    var stt = P.statut(p, t), type = p.rythme.type, libre = c.ecrit && peutAdm(p, c.roles) && (type === 'besoin' || (type === 'continu' && p.perfusion));
+    var stt = P.statut(p, t), type = p.rythme.type, libre = c.ecrit && peutAdm(p, c.roles) && (type === 'besoin' || type === 'patch' || (type === 'continu' && p.perfusion));
     return h('tr', { 'data-rx': p.id, class: stt === 'arretee' || stt === 'terminee' ? 'ps-finie' : null }, h('th', { scope: 'row' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.voie ? U.listesSoins.etiquetteVoie(p.voie, true) : null, stt !== 'cours' ? h('span', { class: 'badge ' + (stt === 'suspendue' ? 'warn' : ''), text: P.STATUTS[stt] }) : null, P.aSigner(p) ? h('span', { class: 'badge warn', title: attente(p), text: attente(p) ? 'Signature d’abord' : 'Non signée' }) : null, U.transmissionsCiblees.repere(c.f, function (y) { return y.lien.rx === p.id || y.id === p.transmission; }, p.transmission)), h('small', { text: [p.dosage, RX.resume(p)].filter(Boolean).join(' · ') }), U.repriseDpi ? U.repriseDpi.boutonPdf(p) : null),
       ds.slice(0, COLONNES).map(function (d, i) {
         var a = P.local(d), b = P.local(ds[i + 1]), l = items.filter(function (x) { return x.place >= a && x.place < b; }), ici = t >= d && t < ds[i + 1];
         // Si besoin : toute heure passée ou actuelle ; perfusion : poche posée hors de l'heure prévue, maintenant seulement
         var heure = ici ? P.local(t) : a, plus = libre && d <= t && (type === 'besoin' || ici) && !!PS.versionA(p, heure);
+        var geste = p.perfusion ? 'Poser une poche' : type === 'patch' ? 'Poser un patch' : 'Donner si besoin';
         return h('td', { class: ici ? 'ps-maintenant' : null }, l.map(function (x) { return boutonItem(c, x); }),
-          plus ? h('button', { type: 'button', class: 'ps-plus', title: p.perfusion ? 'Poser une poche' : 'Donner si besoin', 'aria-label': (p.perfusion ? 'Poser une poche : ' : 'Donner si besoin : ') + p.libelle + ', ' + PS.lib(heure), onclick: function () { modalePrise(c, { p: p, prevu: '', attendu: heure, heureProposee: heure, prise: null, doubles: [] }); } }, '+') : null);
+          plus ? h('button', { type: 'button', class: 'ps-plus', title: geste, 'aria-label': geste + ' : ' + p.libelle + ', ' + PS.lib(heure), onclick: function () { modalePrise(c, { p: p, prevu: '', attendu: heure, heureProposee: heure, prise: null, doubles: [] }); } }, '+') : null);
       }));
   }
   function legende() {

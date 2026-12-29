@@ -101,10 +101,11 @@ with parcours() as (a, ctx, nav):
 
     print('Lecture des prescriptions de la sauvegarde du DPI (0.178.0) : essai sur des documents fictifs')
     b.get_by_role('button', name='Essayer avec des prescriptions fictives').click(); z = b.locator('[data-prescriptions]'); z.wait_for(timeout=30000)
-    verifier('13 traitements lus chez 4 patients' in z.locator('[data-chiffres]').inner_text(), 'prescriptions : traitements lus et comptés')
+    verifier('18 traitements lus chez 4 patients' in z.locator('[data-chiffres]').inner_text(), 'prescriptions : traitements lus et comptés')
     verifier(z.locator('.rx-lue').count() == 3 and '1 cpr : 08:00 ; 2 cpr : 20:00' in z.inner_text(), 'prescriptions : quantité propre à chaque prise, à côté du texte du DPI')
     z.get_by_role('button', name='Lecture juste').first.click(); bilan = b.locator('[data-bilan]'); verifier('lecture juste, dite comprise : 1' in bilan.input_value(), 'prescriptions : contrôle de la personne repris dans le bilan')
     z.get_by_role('button', name='Patient suivant').click(); verifier('ni heure ni moment dans le DPI' in z.inner_text() and 'coupée par un changement de page' in z.inner_text(), 'prescriptions : lignes à relire signalées')
+    z.get_by_label('Patient', exact=True).select_option('3'); verifier('patch gardé 24 h' in z.inner_text() and 'crème hyperprotéinée' in z.inner_text() and z.locator('[data-prises]').count() == 3, 'prescriptions : patch, pot et tableau des prises lus (0.190.0)'); z.get_by_label('Patient', exact=True).select_option('1')
     z.get_by_label('Montrer aussi les soins et les surveillances').check(); verifier(z.locator('.rx-lue').count() == 4, 'prescriptions : soins et surveillances affichés sur demande')
     verifier(b.evaluate("() => { const t = document.querySelector('[data-bilan]').value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase(), E = SIC.analyseDpi.exemples; return E.NOMS_PAR_PATIENT.concat('loxapine', 'metformine', '2026').filter(n => t.includes(n)).join(); }") == '', 'prescriptions : aucune donnée de patient ni médicament dans le bilan'); capture(b, 'lecture-prescriptions-dpi')
     with b.expect_download() as d: b.get_by_role('button', name='Enregistrer le bilan').click()

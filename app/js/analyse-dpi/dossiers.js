@@ -85,7 +85,7 @@
     function bloc(titre, cle, vide) { var m = T[cle]; if (!m) { if (vide) { dire(); dire(titre + ' : ' + vide); } return; } dire(); dire(titre); Array.from(m).sort(function (a, b) { return b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1); }).slice(0, FORMES_MAX).forEach(function (e) { dire('  ' + e[0] + ' : ' + e[1].n + (e[1].chez.size > 1 ? ' (' + pluriel(e[1].chez.size, 'patient') + ')' : '')); }); if (m.size > FORMES_MAX) dire('  … et ' + (m.size - FORMES_MAX) + ' autres formes'); }
     dossiers.forEach(function (x, i) {
       var noms = Object.create(null); mots(x.patient).forEach(function (w) { if (w.length > 1) noms[norme(w)] = 1; });
-      var pr = x.docs.prescriptions; if (pr && pr.doc) pr.doc.prescriptions.forEach(function (p) { p.evenements.forEach(function (e) { mots(e.par).forEach(function (w) { if (w.length > 1) noms[norme(w)] = 1; }); }); });
+      var pr = x.docs.prescriptions; if (pr && pr.doc) pr.doc.prescriptions.forEach(function (p) { p.evenements.forEach(function (e) { mots(e.par).forEach(function (w) { if (w.length > 1) noms[norme(w)] = 1; }); }); p.faits.forEach(function (r) { mots(r.par).forEach(function (w) { if (w.length > 1) noms[norme(w)] = 1; }); }); });
       Object.keys(NOMS).forEach(function (s) { var d = x.docs[s]; compter('docs', NOMS[s] + ' : ' + (!d ? 'absent' : d.erreur ? 'non lu, ' + d.erreur : 'lu'), i); });
       alertes(x).forEach(function (a) { compter('alertes', a, i); });
       function controle(e, quoi) { if (verdicts.has(e)) compter('controle', quoi + ', ' + VERDICTS[verdicts.get(e)], i); }

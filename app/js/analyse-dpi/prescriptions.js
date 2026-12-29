@@ -70,13 +70,13 @@
 
   /** Bilan transmissible. `verdicts` : Map(prescription → clé de VERDICTS), ce que la personne a contrôlé à l'écran. */
   function bilan(lectures, verdicts, version) {
-    var L = [], C = communs(lectures), lus = lectures.filter(function (x) { return x.doc; }), niveaux = { oui: 0, relire: 0, non: 0 }, soins = { oui: 0, relire: 0, non: 0 }, etats = new Map(), raisons = new Map(), rythmes = new Map(), unites = new Map(), voies = new Map(), formesG = new Map(), dits = new Map(), titres = new Map(), non = new Map(), relire = new Map(), oui = new Map(), sansEntete = new Map(), hors = new Map(), al = new Map(), v = new Map(), nt = 0, erreurs = new Map();
+    var L = [], C = communs(lectures), lus = lectures.filter(function (x) { return x.doc; }), niveaux = { oui: 0, relire: 0, non: 0 }, soins = { oui: 0, relire: 0, non: 0 }, etats = new Map(), raisons = new Map(), rythmes = new Map(), unites = new Map(), voies = new Map(), formesG = new Map(), dits = new Map(), titres = new Map(), non = new Map(), relire = new Map(), oui = new Map(), sansEntete = new Map(), prises = new Map(), hors = new Map(), al = new Map(), v = new Map(), nt = 0, erreurs = new Map();
     verdicts = verdicts || new Map(); function dire(t) { L.push(t || ''); }
     function bloc(titre, m, max) { if (!m.size) return; dire(); dire(titre); tri(m).slice(0, max || 100).forEach(function (e) { dire('  ' + e[0] + ' : ' + e[1].n + (e[1].chez.size > 1 ? ' (' + pluriel(e[1].chez.size, 'patient') + ')' : '')); }); if (m.size > (max || 100)) dire('  … et ' + (m.size - (max || 100)) + ' autres formes'); }
     lectures.forEach(function (x, i) {
       if (x.erreur) compter(erreurs, x.erreur, i); else alertes(x).forEach(function (a) { compter(al, a, i); }); if (!x.doc) return;
       // Noms propres à ce document : patient et professionnels des mentions datées
-      var noms = Object.create(null); mots(x.patient).forEach(function (w) { if (w.length > 1) noms[norme(w)] = 1; }); x.doc.prescriptions.forEach(function (p) { p.evenements.forEach(function (e) { mots(e.par).forEach(function (w) { if (w.length > 1) noms[norme(w)] = 1; }); }); });
+      var noms = Object.create(null); mots(x.patient).forEach(function (w) { if (w.length > 1) noms[norme(w)] = 1; }); x.doc.prescriptions.forEach(function (p) { p.evenements.forEach(function (e) { mots(e.par).forEach(function (w) { if (w.length > 1) noms[norme(w)] = 1; }); }); p.faits.forEach(function (r) { mots(r.par).forEach(function (w) { if (w.length > 1) noms[norme(w)] = 1; }); }); });
       x.doc.horsTexte.forEach(function (t) { compter(hors, forme(t, C, noms), i); });
       x.doc.prescriptions.forEach(function (p) {
         (p.traitement ? niveaux : soins)[p.niveau]++; if (verdicts.has(p)) compter(v, VERDICTS[verdicts.get(p)] + (p.niveau === 'oui' ? ', dite comprise' : ', dite à vérifier'), i);
@@ -84,7 +84,8 @@
         p.evenements.forEach(function (e) { compter(dits, forme(e.quoi.toLowerCase(), C, noms), i); });
         var f = forme(p.texte, C, noms) || '(vide)'; if (!p.traitement) { if (p.niveau === 'non') compter(non, 'soin ou surveillance : ' + f, i); return; }
         nt++; compter(etats, { encours: 'en cours', terminee: 'terminée', arretee: 'arrêtée', avenir: 'à venir' }[p.etat] || 'impossible à dire', i);
-        compter(rythmes, { moments: 'moments (matin, midi…)', heures: 'heures écrites', besoin: 'si besoin', toutes: 'toutes les X heures', relatif: 'compté depuis la prescription', jour: 'par jour, sans moment' }[p.posologie.rythme] || 'non compris', i);
+        p.faits.forEach(function (r) { compter(prises, r.doute ? 'à vérifier (cases entre deux dates)' : r.valide ? 'validée' + (r.par ? ', avec un nom' : ', sans nom') : 'non validée', i); });
+        compter(rythmes, { moments: 'moments (matin, midi…)', heures: 'heures écrites', besoin: 'si besoin', toutes: 'toutes les X heures', relatif: 'compté depuis la prescription', jour: 'par jour, sans moment', patch: 'patch gardé un nombre d’heures' }[p.posologie.rythme] || 'non compris', i);
         p.posologie.prises.forEach(function (q) { compter(unites, q.unite ? forme(q.dit, C, noms) + ' = ' + q.unite : (/^[a-zà-ÿ]{1,10}$/.test(q.dit) && !noms[norme(q.dit)] ? q.dit : forme(q.dit, C, noms)) + ' = inconnue', i); });
         if (p.produit) { compter(formesG, p.produit.forme || 'non reconnue', i); if (p.produit.raisons.length) compter(titres, formeTitre(p, noms), i); }
         compter(p.niveau === 'non' ? non : p.niveau === 'relire' ? relire : oui, f, i);
@@ -97,7 +98,7 @@
     dire(); dire('TRAITEMENTS : ' + nt); dire('  compris : ' + niveaux.oui); dire('  compris, avec un point à relire : ' + niveaux.relire); dire('  non compris : ' + niveaux.non);
     dire('SOINS ET SURVEILLANCES : ' + (soins.oui + soins.relire + soins.non)); dire('  compris : ' + (soins.oui + soins.relire) + ' ; non compris : ' + soins.non);
     bloc('CONTRÔLÉ À L’ÉCRAN PAR LA PERSONNE', v); if (!v.size) { dire(); dire('CONTRÔLÉ À L’ÉCRAN PAR LA PERSONNE : aucune ligne'); }
-    bloc('RAISONS DE RELIRE', raisons); bloc('NOMS SANS EN-TÊTE DE RÉALISATIONS', sansEntete); bloc('ÉTAT À LA DATE DE LA SAUVEGARDE', etats); bloc('RYTHMES', rythmes); bloc('UNITÉS DE PRISE', unites); bloc('FORMES GALÉNIQUES', formesG); bloc('TITRES DES TABLEAUX', voies); bloc('MENTIONS DATÉES', dits);
+    bloc('RAISONS DE RELIRE', raisons); bloc('NOMS SANS EN-TÊTE DE RÉALISATIONS', sansEntete); bloc('ÉTAT À LA DATE DE LA SAUVEGARDE', etats); bloc('PRISES DU TABLEAU', prises); bloc('RYTHMES', rythmes); bloc('UNITÉS DE PRISE', unites); bloc('FORMES GALÉNIQUES', formesG); bloc('TITRES DES TABLEAUX', voies); bloc('MENTIONS DATÉES', dits);
     bloc('NOMS DONT LE DOSAGE OU LA FORME N’EST PAS RECONNU', titres, FORMES_MAX); bloc('PHRASES NON COMPRISES', non, FORMES_MAX); bloc('PHRASES COMPRISES, À RELIRE', relire, FORMES_MAX); bloc('PHRASES COMPRISES', oui, FORMES_MAX); bloc('LIGNES RATTACHÉES À AUCUNE PRESCRIPTION', hors, FORMES_MAX);
     return L.join('\n') + '\n';
   }
@@ -109,12 +110,12 @@
   /** Lignes [intitulé, valeur] de ce que Tessera a compris ; une valeur vide se lit « non compris ». */
   function compris(p) {
     var r = [], o = p.posologie, d = p.produit;
-    if (d) { r.push(['Produit', d.nom + (d.marque ? ' (' + d.marque + ')' : '')]); r.push(['Dosage', d.dosages.map(function (x) { return (d.dosages.length > 1 && x.s ? x.s.toLowerCase() + ' ' : '') + fr(x.v) + ' ' + x.mesure + (x.par ? ' par ' + x.par.replace(/^1 /, '') : ''); }).join(' + ')]); r.push(['Forme', d.forme]); }
+    if (d) { r.push(['Produit', d.nom + (d.marque ? ' (' + d.marque + ')' : '')]); r.push(['Dosage', (d.alternatives || d.dosages).map(function (x) { return (d.dosages.length > 1 && x.s ? x.s.toLowerCase() + ' ' : '') + fr(x.v) + ' ' + x.mesure + (x.par ? ' par ' + x.par.replace(/^1 /, '') : ''); }).join(d.alternatives ? ' ou ' : ' + ')]); r.push(['Forme', d.forme]); }
     if (p.composants.length) r.push(['Composants', p.composants.join(' + ')]);
     if (o.voie || p.traitement) r.push(['Voie', o.voie]);
     var prises = o.prises.map(function (q) { return dose(q) + (q.quand.length ? ' : ' + q.quand.map(function (x) { return x.h || x.m; }).join(', ') : ''); }).join(' ; ');
     r.push(['Prises', prises + (o.sur ? ' sur ' + o.sur : '')]);
-    var ry = [o.siBesoin ? 'si besoin' : '', o.parJour ? (o.parJour > 1 ? o.parJour + ' fois ' : '') + 'par jour, sans moment écrit' : '', o.toutes ? 'toutes les ' + o.toutes + ' h' : '', o.relatifs.length ? 'à compter de la prescription : ' + o.relatifs.map(function (x) { return 'H' + x; }).join(', ') : '', o.jours, o.semaine.join(', ')].filter(Boolean).join(' ; ');
+    var ry = [o.siBesoin ? 'si besoin' + (o.moments ? ' (moment écrit : ' + o.moments.join(', ') + ')' : '') : '', o.port ? 'patch gardé ' + o.port + ' h, posé à toute heure' : '', o.parJour ? (o.parJour > 1 ? o.parJour + ' fois ' : '') + 'par jour, sans moment écrit' : '', o.toutes ? 'toutes les ' + o.toutes + ' h' : '', o.relatifs.length ? 'à compter de la prescription : ' + o.relatifs.map(function (x) { return 'H' + x; }).join(', ') : '', o.jours, o.semaine.join(', ')].filter(Boolean).join(' ; ');
     if (ry) r.push(['Rythme', ry]);
     if (o.intervalle) r.push(['Entre deux prises', fr(o.intervalle) + ' h au moins']); if (o.max) r.push(['Maximum', fr(o.max.q) + ' ' + (o.max.unite || o.max.dit) + ' en ' + o.max.heures + ' h']);
     if (o.duree) r.push(['Durée', o.duree]); if (o.debut) r.push(['Dates', o.fin ? 'du ' + borne(o.debut) + ' au ' + borne(o.fin) : 'à partir du ' + borne(o.debut)]);

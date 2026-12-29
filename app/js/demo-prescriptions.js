@@ -17,7 +17,7 @@
     var liste = function (code, elements, service, h) { ajouter(t(h || -24 * 30), 'PRESCRIPTIONS_LISTE', { liste: code, service: service || '*', mode: 'ajouter', elements: elements }); };
     var TRT = {};
     var trt = [['T01', 'Paracétamol', 'cp 1 g', 'PO', '1', 'cp', 'ide'], ['T02', 'Lorazépam', 'cp sécable 1 mg', 'PO, SL', '1', 'cp'], ['T03', 'Cyamémazine', 'sol. buv. 40 mg/ml', 'PO', '25', 'goutte'], ['T04', 'Loxapine', 'sol. inj. 50 mg/2 ml', 'IM', '1', 'ampoule'],
-      ['T05', 'Quétiapine', 'cp LP 50 mg', 'PO', '1', 'cp', '', 'entier'], ['T06', 'Lactulose', 'sol. buv. 10 g/15 ml', 'PO', '1', 'sachet', 'ide'], ['T07', 'Nicotine', 'dispositif transdermique 21 mg/24 h', 'TD', '1', 'patch', 'ide'], ['T08', 'Salbutamol', 'aérosol 100 µg/bouffée', 'INH', '2', 'bouffée'],
+      ['T05', 'Quétiapine', 'cp LP 50 mg', 'PO', '1', 'cp', '', 'entier'], ['T06', 'Lactulose', 'sol. buv. 10 g/15 ml', 'PO', '1', 'sachet', 'ide'], ['T07', 'Nicotine', 'dispositif transdermique 21 mg/24 h', 'TD', '1', 'patch', 'ide'], ['T13', 'Nicotine', 'gomme à mâcher 2 mg', 'BUC', '1', 'gomme', 'ide'], ['T14', 'Nicotine', 'pastille 1,5 mg', 'BUC', '1', 'pastille', 'ide'], ['T08', 'Salbutamol', 'aérosol 100 µg/bouffée', 'INH', '2', 'bouffée'],
       ['T09', 'Chlorure de sodium 0,9 %', 'poche 500 ml', 'IV, HDC', '', ''], ['T10', 'Morphine', 'cp LP 10 mg', 'PO', '1', 'cp', '', 'entier', 'stup'], ['T11', 'Carbomère', 'gel ophtalmique 0,2 %', 'OPH', '1', 'goutte', 'ide'], ['T12', 'Oxygène', 'gaz médical', 'O2', '2', 'l/min']]
       .map(function (x) { return (TRT[x[0]] = { code: x[0], dci: x[1] + ' (fictif)', dosage: x[2], voies: x[3], quantite: x[4], unite: x[5], ide: x[6] === 'ide', entier: x[7] === 'entier', stupefiant: x[8] === 'stup' }); });
     liste('traitements', trt);
@@ -53,7 +53,7 @@
     // Rôle propre, décidée dans une transmission ciblée (demo-transmissions.js, 0.136.0)
     rx('P02', -30, acte('soin', 'surveillances', 'SUR-HYD', { origine: 'propre', transmission: 'TC-DEMO6', rythme: { type: 'heures', heures: ['08:00', '12:00', '18:00'] } }), U1, IDE);
     rx('P02', -4, acte('examen', 'examens', 'EXA-ION', { origine: 'protocole', protocole: 'PRO-HYP-01 · Hypoglycémie : resucrage (fictif)', rythme: { type: 'une' }, jeun: true, debut: dh(16) }), U1, IDE);
-    rx('P04', -50, trait('T07', { origine: 'liste', rythme: { type: 'heures', heures: ['08:00'] } }), U2, IDE);
+    rx('P04', -50, trait('T07', { origine: 'liste', rythme: { type: 'patch', intervalle: 24 } }), U2, IDE);
 
     // Lignes reprises du DPI par l'IDE, à signer (0.179.0) : conforme au DPI, différente du DPI, sans heure dans le DPI
     var reprise = function (code, texte, lu, d) {

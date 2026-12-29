@@ -12,6 +12,9 @@
  *   - une prise validée n'est jamais effacée : seul l'agent qui l'a validée la corrige ; tout agent qui administre peut
  *     signaler un problème (vomie, recrachée…), qui la rend partielle ou non prise ;
  *   - un changement de traitement est lu par chaque infirmier (« J'ai lu »), sans bloquer ; réglable par service.
+ *   - un patch se pose à toute heure ; le suivant est attendu un nombre d'heures après la dernière pose, même avancée (0.190.0) ;
+ *   - une prise notée dans le DPI avant la reprise est montrée comme telle, jamais comme une validation de Tessera ; elle ne se valide pas
+ *     une seconde fois et compte pour l'intervalle et le maximum (0.190.0).
  * Heures locales à la minute (« 2026-12-22T19:40 »), comparables comme du texte.
  */
 (function (root, factory) {
@@ -23,11 +26,12 @@
   var MIN = 60000, H = 60 * MIN, JOUR = 24 * H;
   var MOTIF_DH = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
   var ETATS = { fait: 'Administré', partiel: 'Pris en partie', nonfait: 'Non administré' };
-  var STATUTS = { fait: 'administré', partiel: 'pris en partie', nonfait: 'non administré', retard: 'en retard', afaire: 'à faire', avenir: 'à venir' };
+  var STATUTS = { fait: 'administré', partiel: 'pris en partie', nonfait: 'non administré', dpi: 'noté dans le DPI', retard: 'en retard', afaire: 'à faire', avenir: 'à venir' };
   var MOTIFS = ['Refus du patient', 'Patient absent du service', 'Patient endormi', 'Vomissements', 'Médicament indisponible', 'Patient à jeun'];
   /** Problème signalé après une prise ; `effet` : ce que devient la prise. */
   var PROBLEMES = [{ code: 'vomie', libelle: 'Prise vomie', effet: 'partiel' }, { code: 'recrachee', libelle: 'Prise recrachée', effet: 'partiel' }, { code: 'partie', libelle: 'Prise en partie seulement', effet: 'partiel' },
-    { code: 'retrouvee', libelle: 'Prise retrouvée non avalée', effet: 'nonfait' }, { code: 'jetee', libelle: 'Gardée en bouche puis jetée', effet: 'nonfait' }, { code: 'autre', libelle: 'Autre problème : prise partielle', effet: 'partiel' }, { code: 'annulee', libelle: 'Autre problème : traitement non pris', effet: 'nonfait' }];
+    { code: 'retrouvee', libelle: 'Prise retrouvée non avalée', effet: 'nonfait' }, { code: 'jetee', libelle: 'Gardée en bouche puis jetée', effet: 'nonfait' }, { code: 'autre', libelle: 'Autre problème : prise partielle', effet: 'partiel' }, { code: 'annulee', libelle: 'Autre problème : traitement non pris', effet: 'nonfait' },
+    { code: 'retire', libelle: 'Patch retiré avant la fin', effet: '', patch: true }];
   var LECTURES = [{ code: 'chaque', libelle: 'Chaque infirmier confirme sa lecture' }, { code: 'equipe', libelle: 'La lecture d’un infirmier vaut pour l’équipe' }, { code: 'non', libelle: 'Pas de confirmation demandée' }];
   var CHANGEMENTS = { nouvelle: 'Nouveau traitement', modifiee: 'Modifié', suspendue: 'Suspendu', reprise: 'Repris', arretee: 'Arrêté' };
 
@@ -99,9 +103,20 @@
   }
   function dureePoche(f) { return !f || !(f.valeur > 0) || !(f.poche > 0) ? 0 : (f.mode === 'duree' ? f.valeur : f.mode === '24h' ? f.poche * 24 / f.valeur : f.poche / f.valeur) * H; }
 
+  // ------------------------------------------------------------ Prises notées dans le DPI avant la reprise (0.190.0)
+  function faitsDpi(p) { return (p && p.source && p.source.faits) || []; }
+  /** Prise du DPI qui répond à l'heure prévue `t` : à deux heures près au plus, et à moins de la moitié de l'écart entre deux prises. */
+  function dejaDpi(p, t) {
+    var ry = (p && p.rythme) || {}, ecart = JOUR, hs = (ry.heures || []).map(function (h) { return (+h.slice(0, 2) * 60 + +h.slice(3)) * MIN; });
+    if (!faitsDpi(p).length || ['heures', 'jours', 'toutes'].indexOf(ry.type) < 0) return null;
+    if (ry.type === 'toutes') ecart = ry.intervalle * H;
+    else hs.forEach(function (h, i) { ecart = Math.min(ecart, i + 1 < hs.length ? hs[i + 1] - h : hs[0] + JOUR - h); });
+    return faitsDpi(p).filter(function (f) { var d = Math.abs(ms(f.prevu) - ms(t)); return d <= 2 * H && d < ecart / 2; })[0] || null;
+  }
+
   /** Heures prévues d'une prescription dans [de, a[ ; `prises` : ses administrations. */
   function horaires(p, prises, de, a) {
-    var r = {}, ajouter = function (x, t) { if (t >= de && t < a && t >= x.de && (!x.a || t < x.a) && !suspendueA(p, t)) r[t] = 1; };
+    var r = {}, ajouter = function (x, t) { if (t >= de && t < a && t >= x.de && (!x.a || t < x.a) && !suspendueA(p, t) && !dejaDpi(p, t)) r[t] = 1; };
     prises = prises || [];
     periodes(p).forEach(function (x) {
       var ry = x.rythme, d0 = new Date(x.debut), d1, i, k;
@@ -123,6 +138,12 @@
       } else if (ry.type === 'une' || (ry.type === 'continu' && !x.perfusion)) {
         // Une seule fois : une version remplacée n'attend plus rien, sauf si sa prise a été tracée
         if (x.derniere || prises.some(function (y) { return y.prevu === x.debut; })) ajouter(x, x.debut);
+      } else if (ry.type === 'patch' && x.derniere && ry.intervalle >= 1) {
+        // Patch : attendu au début, puis à la fin du temps de port de la dernière pose, DPI compris
+        var der = prises.filter(function (y) { return etatDe(y) !== 'nonfait'; }).concat(faitsDpi(p).filter(function (y) { return y.etat !== 'nonfait'; })).map(function (y) { return y.heure; }).sort().pop(), du = der ? local(ms(der) + ry.intervalle * H) : periodes(p)[0].de;
+        if (du < x.de) du = x.de;
+        for (var su = suspendueA(p, du); su; su = suspendueA(p, du)) { if (!su.a) return; du = su.a; }
+        for (i = ms(du); i < ms(a); i += ry.intervalle * H) ajouter(x, local(i));
       } else if (ry.type === 'continu' && x.derniere) {
         // Perfusion : première poche au début, puis à la fin calculée de la dernière poche posée
         var poses = prises.filter(function (y) { return etatDe(y) !== 'nonfait'; }).map(function (y) { return y.heure; }).sort(), t = poses.length ? local(ms(poses[poses.length - 1]) + dureePoche(x.perfusion)) : periodes(p)[0].de;
@@ -145,7 +166,7 @@
   /** État d'une prise, problèmes signalés compris. */
   function etatDe(x) {
     var e = x.etat;
-    (x.signalements || []).forEach(function (s) { var pb = PROBLEMES.filter(function (y) { return y.code === s.probleme; })[0]; if (pb && e !== 'nonfait') e = pb.effet; });
+    (x.signalements || []).forEach(function (s) { var pb = PROBLEMES.filter(function (y) { return y.code === s.probleme; })[0]; if (pb && pb.effet && e !== 'nonfait') e = pb.effet; });
     return e;
   }
   function lirePrise(d) {
@@ -219,6 +240,7 @@
         r.push({ p: p, cle: cle(p.id, prevu || 'x' + x.id), prevu: prevu, attendu: attendu, place: place, heure: h, prise: x || null, doubles: x && prevu ? prises.filter(function (y) { return y.prevu === prevu && y !== x; }) : [], deplacement: dep, statut: stt });
       }
       prises.forEach(function (x) { if (x.prevu) { if (vus[x.prevu]) return; vus[x.prevu] = 1; } ajouter(x.prevu, x); });
+      faitsDpi(p).forEach(function (f, i) { if (f.prevu >= de && f.prevu < a) r.push({ p: p, cle: cle(p.id, 'd' + i), prevu: '', attendu: f.prevu, place: f.prevu, heure: f.heure, prise: null, dpi: f, doubles: [], deplacement: null, statut: 'dpi' }); });
       horaires(p, prises, large[0], large[1]).forEach(function (t) { if (!vus[t]) ajouter(t, null); });
     });
     return r.sort(function (x, y) { return x.place < y.place ? -1 : x.place > y.place ? 1 : x.p.libelle.localeCompare(y.p.libelle, 'fr'); });
@@ -236,6 +258,9 @@
     if (!r.minimum && !r.maximum) return '';
     var l = (enPlus || []).slice();
     tous.forEach(function (q) { if (norme(q.libelle) === norme(p.libelle)) (st.parRx[q.id] || []).forEach(function (y) { if (y.id !== sauf && etatDe(y) !== 'nonfait') l.push(ms(y.heure)); }); });
+    // Prises notées dans le DPI ; deux lignes reprises du même traitement portent les mêmes : comptées une fois
+    var dpi = {}; tous.forEach(function (q) { if (norme(q.libelle) === norme(p.libelle)) faitsDpi(q).forEach(function (f) { if (f.etat !== 'nonfait') dpi[f.heure] = 1; }); });
+    Object.keys(dpi).forEach(function (h) { l.push(ms(h)); });
     if (r.minimum) {
       var pres = l.filter(function (y) { return Math.abs(y - x) < r.minimum * H; });
       if (pres.length) { var d = Math.max.apply(null, pres); return 'Administration impossible : ' + p.libelle + ' déjà donné le ' + lib(local(d)) + ', et la prescription impose ' + String(r.minimum).replace('.', ',') + ' h entre deux prises. Prochaine prise possible le ' + lib(local(d + r.minimum * H)) + '.'; }
@@ -306,6 +331,7 @@
           var k = cle(p.id, x.prevu), deja = l.filter(function (z) { return z.prevu === x.prevu; })[0], dep = st.deplacements[k], att = dep ? dep.vers : x.prevu;
           if (deja || vus[k]) throw new Error('« ' + p.libelle + ' » de ' + String(y.prevu).slice(11) + ' : déjà validé' + (deja && deja.nom ? ' par ' + deja.nom : '') + '.');
           vus[k] = 1;
+          var note = x.prevu && dejaDpi(p, x.prevu); if (note) throw new Error('« ' + p.libelle + ' » : prise déjà notée dans le DPI' + (note.par ? ' par ' + note.par : '') + ', le ' + lib(note.heure) + '.');
           if (!x.prevu || horaires(p, l, x.prevu, local(ms(x.prevu) + MIN)).indexOf(x.prevu) < 0) throw new Error('« ' + p.libelle + ' » : aucune prise prévue à cette heure (prescription modifiée, suspendue ou arrêtée ?).');
           var tot = local(ms(att) - c.o.avance * MIN);
           if (now < tot) throw new Error('« ' + p.libelle + ' » : validation impossible avant le ' + lib(tot) + '. Pour donner plus tôt, déplacez la prise.');
@@ -313,7 +339,7 @@
         } else {
           var v = x.heure && versionA(p, x.heure);
           if (x.heure && !v) throw new Error('« ' + p.libelle + ' » : la prescription ne s’applique pas à cette heure (à venir, suspendue ou arrêtée).');
-          if (v && ['besoin', 'continu'].indexOf(v.rythme.type) < 0 && (p.categorie !== 'soin' || v.rythme.type === 'une')) throw new Error('« ' + p.libelle + ' » : choisissez l’heure prévue.');
+          if (v && ['besoin', 'continu', 'patch'].indexOf(v.rythme.type) < 0 && (p.categorie !== 'soin' || v.rythme.type === 'une')) throw new Error('« ' + p.libelle + ' » : choisissez l’heure prévue.');
           if (x.etat === 'nonfait') throw new Error('« ' + p.libelle + ' » : rien n’était prévu, il n’y a rien à déclarer non administré.');
         }
         if (c.o.lecture.bloquant && x.etat !== 'nonfait' && aLire(st, [p], c.agent, c.maintenant, c.o).length) throw new Error('« ' + p.libelle + ' » : la prescription a changé, confirmez d’abord votre lecture (« J’ai lu »).');
@@ -357,6 +383,6 @@
     }
   }
 
-  return { MIN: MIN, H: H, JOUR: JOUR, ETATS: ETATS, STATUTS: STATUTS, MOTIFS: MOTIFS, PROBLEMES: PROBLEMES, LECTURES: LECTURES, CHANGEMENTS: CHANGEMENTS, DEFAUT: DEFAUT, local: local, ms: ms, dateHeure: dateHeure, lib: lib, options: options, lireReglage: lireReglage, controlerReglage: controlerReglage,
+  return { faitsDpi: faitsDpi, dejaDpi: dejaDpi, MIN: MIN, H: H, JOUR: JOUR, ETATS: ETATS, STATUTS: STATUTS, MOTIFS: MOTIFS, PROBLEMES: PROBLEMES, LECTURES: LECTURES, CHANGEMENTS: CHANGEMENTS, DEFAUT: DEFAUT, local: local, ms: ms, dateHeure: dateHeure, lib: lib, options: options, lireReglage: lireReglage, controlerReglage: controlerReglage,
     periodes: periodes, versionA: versionA, suspendueA: suspendueA, doseA: doseA, dureePoche: dureePoche, horaires: horaires, prevuPour: prevuPour, etatInitial: etatInitial, etatDe: etatDe, appliquer: appliquer, plan: plan, attendues: attendues, blocage: blocage, dernierChangement: dernierChangement, aLire: aLire, controler: controler };
 });
