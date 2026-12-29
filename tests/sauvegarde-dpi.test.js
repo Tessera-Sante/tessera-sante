@@ -120,6 +120,21 @@ test('Écarts entre deux sauvegardes : patients, identité, lit, documents', asy
   const rien = L.ecarts(a, a); assert.ok(['partis', 'arrives', 'identites', 'lits', 'documents'].every((k) => !rien[k].length));
 });
 
+test('Tableau des changements : entrées, sorties, retour, sauvegarde incomplète jamais comparée, unité non lue', async () => {
+  const t = Date.UTC(2026, 11, 24, 5), src = (l) => ({ noms: l.map((x) => x.nom), lire: async (n) => l.find((x) => x.nom === n).contenu });
+  const lire = (p, f) => L.lire(src(DD.fichiers({ t, patients: p }).filter(f || (() => true)))), P = DD.patients(t), sauf = (...i) => P.filter((x) => !i.includes(x.id));
+  const mod = sauf('K').map((x) => (x.id === 'P02' ? Object.assign({}, x, { lit: 'HD1-P', naissance: '1950-01-01' }) : x));
+  const j1 = await lire(sauf('K')), j2 = await lire(P, (x) => !/900101.*donneesPatient/.test(x.nom)), j3 = await lire(sauf('P01', 'K')), j4 = await lire(P), j5 = await lire(mod);
+  const r = L.tableau([j1, j2, j3, j4, j5].map((unites) => ({ unites })), { identites: 1, absents: 30, nouveaux: 0, documents: 0 }), et = (ipp) => r.lignes.find((x) => x.patient.ipp === ipp).cellules.map((x) => x.etat);
+  assert.deepEqual(et('900101'), ['present', 'inconnu', 'sortie', 'retour', 'meme']); assert.deepEqual(et('900121'), ['absent', 'inconnu', 'absent', 'entree', 'sortie']);
+  assert.deepEqual(et('900102'), ['present', 'inconnu', 'meme', 'meme', 'change']); assert.deepEqual(et('900105'), ['present', 'inconnu', 'meme', 'meme', 'meme']);
+  assert.deepEqual(r.colonnes.map((c) => [c.patients, c.entrees, c.sorties, c.modifies, c.incomplete]), [[3, 0, 0, 0, false], [4, 0, 0, 0, true], [2, 0, 1, 0, false], [4, 2, 0, 0, false], [3, 0, 1, 1, false]]);
+  assert.deepEqual(r.colonnes.map((c) => c.alertes.map((a) => a.cle)), [[], [], ['absents'], [], ['identites']]); assert.equal(r.lignes.find((x) => x.patient.ipp === '900105').change, false);
+  // Une autre unité seule dans la sauvegarde suivante : personne n'est dit parti
+  const autre = JSON.parse(JSON.stringify(j1)); autre[0].code = '999'; autre[0].patients = [];
+  assert.deepEqual(L.tableau([{ unites: j1 }, { unites: autre }, { unites: j1 }], {}).lignes.map((x) => x.cellules.map((y) => y.etat).join()), Array(3).fill('present,inconnu,meme'));
+});
+
 test('Choix de la sauvegarde : pendant l’incident, rôle autorisé, le dernier l’emporte, import signalé', () => {
   const E = { etat: 'accord', date: '2026-12-22', auteur: 'Direction (fictif)', dpoInforme: '2026-12-21' }, cfg = { validations: { etats: { 'secours-dpi': E, 'copie-sauvegarde-dpi': E } }, services: [{ code: 'U1', libelle: 'U1' }] };
   const c = (j) => '202612' + j + '-070000-' + 'a'.repeat(32) + '.lot.tdpi', ev = (id, h, type, data) => ({ v: 1, id, at: '2026-12-24T' + h + ':00.000Z', by: 'ide', type, data: Object.assign({ service: 'U1', incident: 'I1', saisie: 'e1' }, data) });

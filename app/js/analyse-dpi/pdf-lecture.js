@@ -266,5 +266,5 @@
       return { y: hauteur - l.y, seg: seg.map(function (x) { return { x: x.x, t: x.t.replace(/\s+/g, ' ').trim(), corps: x.corps, gras: x.gras, bouts: x.bouts }; }) };
     });
   }
-  return { lire: lire };
+  return { lire: lire, Lecteur: Lecteur, latin: latin, degonfler: degonfler };
 });

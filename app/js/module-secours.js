@@ -221,7 +221,7 @@
       var V = SIC_validations();
       if (V && !V.actif(cfg, 'copie-sauvegarde-dpi')) throw new Error('Copie de la sauvegarde du DPI : fonction désactivée par l’établissement (onglet « Validations »).');
       if (!peutLireSauvegarde(st, cfg, d.service, roles)) throw new Error('La sauvegarde du DPI se lit avec un rôle autorisé, pendant que le mode secours est activé dans le service.');
-      if (!COPIE.test(d.copie) || (d.iep !== undefined && !/^[0-9A-Za-z-]{1,20}$/.test(d.iep)) || ['lu', 'telecharge', 'import'].indexOf(d.forme) < 0) throw new Error('Copie inconnue.');
+      if (!COPIE.test(d.copie) || (d.iep !== undefined && !/^[0-9A-Za-z-]{1,20}$/.test(d.iep)) || ['lu', 'telecharge', 'import', 'imprime'].indexOf(d.forme) < 0 || (d.documents !== undefined && !(Number.isInteger(d.documents) && d.documents > 0))) throw new Error('Copie inconnue.');
       return;
     }
     if (type === 'SECOURS_ACTIVATION') {
@@ -275,7 +275,7 @@
     { code: 'secours.ressaisir', libelle: 'Marquer ce qui a été ressaisi dans le DPI (administrations, mesures, soins)', types: [LECTURE, 'SECOURS_REPRISE'] },
     { code: 'secours.medecin', libelle: 'Marquer les prescriptions médicales ressaisies (médecins, ou rôle créé par l’établissement : sans effet pour les autres rôles)', types: [LECTURE, 'SECOURS_REPRISE', MEDECIN] },
     { code: 'secours.valider', libelle: 'Valider la fin de la reprise dans le DPI, faire le bilan ; rappel de l’exercice de panne', types: [LECTURE, 'SECOURS_REPRISE', 'SECOURS_FIN', 'SECOURS_BILAN'] },
-    { code: 'secours.sauvegarde', libelle: 'Lire la copie de la sauvegarde du DPI pendant un incident (données cliniques du service)', types: [LECTURE, 'SECOURS_SAUVEGARDE'] },
+    { code: 'secours.sauvegarde', libelle: 'Lire et imprimer la copie de la sauvegarde du DPI pendant un incident (données cliniques du service)', types: [LECTURE, 'SECOURS_SAUVEGARDE'] },
     { code: 'secours.choisir', libelle: 'Choisir la sauvegarde du DPI à lire pendant un incident, pour tout le service (mettre de côté les dernières si elles sont suspectes)', types: [LECTURE, 'SECOURS_CHOIX'] },
     { code: 'secours.postes', libelle: 'Travail à plusieurs postes : déclarer un poste, attribuer les patients', types: [LECTURE, 'SECOURS_POSTE', 'SECOURS_ATTRIBUTION'] },
     { code: 'secours.relire', libelle: 'Travail à plusieurs postes : relire les saisies d’un poste retiré, les accepter ou les écarter', types: [LECTURE, 'SECOURS_RELECTURE'] },
