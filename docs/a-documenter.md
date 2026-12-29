@@ -4,6 +4,25 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 27 décembre 2026 (version 0.176.1) : le contenu des versions 0.166.0 à 0.176.1 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.192.0 — soins, allergies et antécédents du DPI : lecture corrigée (29 décembre 2026)
+
+- Demande du porteur (29 décembre 2026, 17 h 17, d'après un soin de pansement contrôlé à l'écran) : lecture attendue = nom du soin, puis consigne en étapes.
+- **Champs du DPI** (`lireSoin`, `prescriptions-lecture.js`) : la liste entre crochets qui suit le nom est celle des champs à remplir. Coupée dans le nom, sa fin arrive en tête de la consigne, jusqu'au « ] » : elle est remise avec la liste. Fin introuvable : ligne à relire (`champs`).
+- Porteur, 17 h 19 : ce qui est entre crochets, pour tous les soins, « correspond aux rubriques à remplir lorsqu'on coche le soin ». Elles sont montrées à part, dans l'essai et dans la reprise, et restent dans la source (titre et texte du DPI). « DOULEUR : ÉVALUATION » : titre gardé, rattaché à la mesure de la douleur. Leur saisie dans Tessera n'est pas faite : question posée au porteur.
+- **Étapes** (`etapes`) : « ¿ » entre deux espaces et suivi d'un mot = puce, une étape par ligne ; suivi d'un nombre, il peut remplacer un signe de comparaison : à relire (`signe`). Précision du nom répétée à la fin de la consigne : retirée. « +/- » et les autres mots du DPI sont gardés. Le texte du DPI affiché à côté ne change pas.
+- **Bilan du porteur sur 26 dossiers** (0.190.0) : causes déduites des emplacements masqués, à confirmer sur de vrais documents.
+- **Antécédents, statut** : « Actif » est écrit au-dessus du milieu du titre et la certitude au-dessous ; « Actif » était donné à l'élément du dessus. Rattachement au titre le plus proche en hauteur ; à égale distance : à relire.
+- **Allergies** : une allergie disparaissait dans le commentaire de la précédente (signalé par le porteur, 17 h 24, avec la mise en page du DPI). Tableau « Libellé, Sévérité, Depuis, Manifestation/Commentaire, Inactif », familles en bandeau ; un nom en gras ouvre toujours une allergie ; « Classes ATC » et « Composants », en italique dessous, vont à l'allergie concernée ; case « Inactif » recopiée si un texte y est lu.
+- **Recoupement** (`ecarts`) : les allergies et antécédents lus sont comparés aux mots écrits en tête des prescriptions ; tout écart est affiché en rouge. Le bilan ne donne que leur nombre.
+- **Partie vide (« null »)** : la phrase écrite en tête des prescriptions est citée (« Allergies non renseignées »). « Aucune allergie déclarée » et « Allergies non renseignées » restent deux informations distinctes ; écrites ensemble, les deux sont montrées (`deux`).
+- **Soins « par jour »** et « à H0 » une seule fois : ne sont plus à relire (l'IDE choisit l'heure, comme décidé pour la reprise) ; les traitements le restent.
+- **Qui a créé, planifié et signé dans le DPI** (demande du porteur, 17 h 32) : `source.auteurs` [{ quoi, le, par }], montré dans l'essai, la reprise, l'ordonnance, la signature et le détail d'une prise. Le signataire du DPI n'est pas toujours un médecin : information seulement, les règles de signature de Tessera ne changent pas. Jamais dans les bilans. À valider : noms de professionnels gardés avec la ligne (délégué à la protection des données), comme pour les prises.
+- **« Validé par »** coupé n'importe où sur trois lignes : la case finit à la parenthèse fermante ; toutes les validations du tableau sont gardées, même hors du rythme écrit.
+- Bilan : cases du tableau des allergies (emplacements, mots masqués), nom retrouvé en partie.
+- Consigne affichée avec ses retours à la ligne dans l'essai, la reprise, l'ordonnance et le plan de soins. Une condition s'arrête à la fin de sa ligne.
+- **Nom, dosage et forme d'un produit** (`lireProduit`), contrôlés sur place avec une liste de spécialités qui n'est pas dans le dépôt : le poids d'un tube n'est plus lu comme un dosage ; un gel n'est plus lu comme une gélule ; une association garde un dosage par substance (« A / B 600 MG/300 MG », « A+B 37,5/325 MG »), et « 4 G/0,5 G » n'est plus « 4 g pour 0,5 g » ; « IU », « UG », « µg » et « U/ML » d'une insuline sont reconnus, sans conversion ; une mesure restée non lue rend la ligne à relire (`dosage`).
+- À reporter : avec la 0.190.0.
+
 ## 0.191.0 — prescriptions du DPI : deux prescriptions en une, noms du livret (29 décembre 2026)
 
 - Demandes du porteur (29 décembre 2026, 16 h 35, d'après cinq lignes contrôlées et le bilan de la 0.190.0) : une phrase « … ET … » contient deux prescriptions ; « 80.000 OU 100.000 UI » est le nom du produit au livret ; le poids et la teneur d'un complément nutritionnel restent dans le nom, car il existe plusieurs formats ; « coucher, insomnie » est « probablement si besoin ».

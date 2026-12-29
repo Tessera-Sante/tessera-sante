@@ -147,11 +147,19 @@
     var dh = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
     return (Array.isArray(l) ? l : []).slice(-200).map(function (f) { f = f || {}; return { prevu: dh.test(f.prevu) ? f.prevu : '', heure: dh.test(f.heure) ? f.heure : '', etat: f.etat === 'nonfait' ? 'nonfait' : 'fait', qte: texte(f.qte, 60), par: texte(f.par, 120), note: texte(f.note, 300) }; }).filter(function (f) { return f.prevu && f.heure; });
   }
+  /** Mentions du DPI en fin de tableau : [{ quoi (« Créée », « Planifiée », « Signée »…), le, par }]. */
+  function lireAuteurs(l) {
+    return (Array.isArray(l) ? l : []).slice(0, 20).map(function (e) { e = e || {}; return { quoi: texte(e.quoi, 60), le: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(e.le) ? e.le : '', par: texte(e.par, 120) }; }).filter(function (e) { return e.quoi; });
+  }
+  /** « Dans le DPI : créée le … par … ; signée le … par … » ; '' sans mention. Une signature du DPI n'est jamais celle de Tessera. */
+  function libAuteurs(s) {
+    var l = lireAuteurs(s && s.auteurs); return l.length ? 'Dans le DPI : ' + l.map(function (e) { return e.quoi[0].toLowerCase() + e.quoi.slice(1) + (e.le ? ' le ' + jourHeure(e.le) : '') + (e.par ? ' par ' + e.par : ''); }).join(' ; ') + '.' : '';
+  }
   function lireSource(s) {
     if (!s || typeof s !== 'object') return null;
     var l = s.lu && typeof s.lu === 'object' ? s.lu : null, ry = (l && l.rythme) || {};
     function repere(v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; }
-    return { texte: texte(s.texte, 1000), titre: texte(s.titre, 200), date: texte(s.date, 16), creee: texte(s.creee, 16), copie: repere(s.copie, 200), iep: texte(s.iep, 40), fichier: repere(s.fichier, 400), page: +s.page > 0 ? Math.floor(+s.page) : 0, faits: lireFaits(s.faits), lu: l ? { dosages: lireDosages(l.dosages), forme: texte(l.forme, 80), voie: texte(l.voie, 8), unite: texte(l.unite, 30), quantite: texte(l.quantite, 12), choix: (Array.isArray(l.choix) ? l.choix : []).slice(0, 4).map(function (d) { return lireDosages([d]); }).filter(function (d) { return d.length; }), sansHoraire: l.sansHoraire === true, fin: typeof l.fin === 'string' ? texte(l.fin, 16) : null,
+    return { texte: texte(s.texte, 1000), titre: texte(s.titre, 200), date: texte(s.date, 16), creee: texte(s.creee, 16), copie: repere(s.copie, 200), iep: texte(s.iep, 40), fichier: repere(s.fichier, 400), page: +s.page > 0 ? Math.floor(+s.page) : 0, auteurs: lireAuteurs(s.auteurs), faits: lireFaits(s.faits), lu: l ? { dosages: lireDosages(l.dosages), forme: texte(l.forme, 80), voie: texte(l.voie, 8), unite: texte(l.unite, 30), quantite: texte(l.quantite, 12), choix: (Array.isArray(l.choix) ? l.choix : []).slice(0, 4).map(function (d) { return lireDosages([d]); }).filter(function (d) { return d.length; }), sansHoraire: l.sansHoraire === true, fin: typeof l.fin === 'string' ? texte(l.fin, 16) : null,
       rythme: { type: texte(ry.type, 10), intervalle: nombre(ry.intervalle) || 0, minimum: nombre(ry.minimum) || 0, maximum: nombre(ry.maximum) || 0, condition: texte(ry.condition, 300) },
       prises: (Array.isArray(l.prises) ? l.prises : []).slice(0, 24).map(function (p) { p = p || {}; return { h: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.h) ? p.h : '', mot: TRANCHES[p.mot] ? p.mot : '', q: texte(p.q, 12) }; }) } : null };
   }
@@ -208,5 +216,5 @@
   }
 
   return { MESURES: MESURES, PARS: PARS, FORMES: FORMES, INDICATIONS: INDICATIONS, CONSIGNES: CONSIGNES, TRANCHES: TRANCHES, nombre: nombre, accorder: accorder, formeDe: formeDe, lireDosages: lireDosages, libDosage: libDosage, libProduit: libProduit, refusDosages: refusDosages, deviner: deviner,
-    lireQuantites: lireQuantites, quantiteA: quantiteA, libQuantites: libQuantites, contenu: contenu, libCondition: libCondition, conversion: conversion, conversions: conversions, lireSource: lireSource, memeQuantite: memeQuantite, ecarts: ecarts };
+    lireQuantites: lireQuantites, quantiteA: quantiteA, libQuantites: libQuantites, contenu: contenu, libCondition: libCondition, conversion: conversion, conversions: conversions, lireSource: lireSource, libAuteurs: libAuteurs, memeQuantite: memeQuantite, ecarts: ecarts };
 });

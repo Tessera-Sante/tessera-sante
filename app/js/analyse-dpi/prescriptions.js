@@ -112,16 +112,23 @@
     var r = [], o = p.posologie, d = p.produit;
     if (p.partie) r.push(['Partie', p.partie.rang + ' sur ' + p.partie.sur + ' de la même prescription']);
     if (d) { r.push(['Produit', d.nom + (d.marque ? ' (' + d.marque + ')' : '')]); r.push(['Dosage', d.complement ? 'gardé dans le nom' : (d.alternatives || d.dosages).map(function (x) { return (d.dosages.length > 1 && x.s ? x.s.toLowerCase() + ' ' : '') + fr(x.v) + ' ' + x.mesure + (x.par ? ' par ' + x.par.replace(/^1 /, '') : ''); }).join(d.alternatives ? ' ou ' : ' + ')]); r.push(['Forme', d.forme]); }
+    if (p.soin) { r.push(['Nom', p.soin.nom]); }
     if (p.composants.length) r.push(['Composants', p.composants.join(' + ')]);
     if (o.voie || p.traitement) r.push(['Voie', o.voie]);
     var prises = o.prises.map(function (q) { return dose(q) + (q.quand.length ? ' : ' + q.quand.map(function (x) { return x.h || x.m; }).join(', ') : ''); }).join(' ; ');
     r.push(['Prises', prises + (o.sur ? ' sur ' + o.sur : '')]);
-    var ry = [o.sousCondition ? 'à ce moment, seulement si la condition est remplie' : o.siBesoin ? 'si besoin' : '', o.port ? 'patch gardé ' + o.port + ' h, posé à toute heure' : '', o.parJour ? (o.parJour > 1 ? o.parJour + ' fois ' : '') + 'par jour, sans moment écrit' : '', o.toutes ? 'toutes les ' + o.toutes + ' h' : '', o.relatifs.length ? 'à compter de la prescription : ' + o.relatifs.map(function (x) { return 'H' + x; }).join(', ') : '', o.jours, o.semaine.join(', ')].filter(Boolean).join(' ; ');
+    var ry = [o.sousCondition ? 'à ce moment, seulement si la condition est remplie' : o.siBesoin ? 'si besoin' : '', o.port ? 'patch gardé ' + o.port + ' h, posé à toute heure' : '', o.parJour ? (o.parJour > 1 ? o.parJour + ' fois ' : '') + 'par jour, sans moment écrit' : '', o.toutes ? 'toutes les ' + o.toutes + ' h' : '', o.uneFois ? 'une seule fois, à la prescription (H0)' : o.relatifs.length ? 'à compter de la prescription : ' + o.relatifs.map(function (x) { return 'H' + x; }).join(', ') : '', o.jours, o.semaine.join(', ')].filter(Boolean).join(' ; ');
     if (ry) r.push(['Rythme', ry]);
     if (o.intervalle) r.push(['Entre deux prises', fr(o.intervalle) + ' h au moins']); if (o.max) r.push(['Maximum', fr(o.max.q) + ' ' + (o.max.unite || o.max.dit) + ' en ' + o.max.heures + ' h']);
     if (o.duree) r.push(['Durée', o.duree]); if (o.debut) r.push(['Dates', o.fin ? 'du ' + borne(o.debut) + ' au ' + borne(o.fin) : 'à partir du ' + borne(o.debut)]);
     if (o.consigne) r.push(['Consigne, recopiée', o.consigne]);
+    if (p.soin && p.soin.champs) r.push(['Rubriques à remplir', p.soin.champs]);
     return r;
   }
-  return { lireTout: lireTout, alertes: alertes, bilan: bilan, compris: compris, forme: forme, VERDICTS: VERDICTS };
+  /** Qui a créé, planifié, signé : lignes [intitulé, valeur], à l'écran seulement, jamais dans le bilan. */
+  function auteurs(p) {
+    var l = R.auteurs(p).map(function (e) { return [e.quoi + ' dans le DPI', 'le ' + e.date + ' à ' + e.heure + (e.par ? ' par ' + e.par : ', nom non lu')]; });
+    if (!p.signee) l.push(['Signée dans le DPI', 'aucune signature lue']); return l;
+  }
+  return { lireTout: lireTout, alertes: alertes, bilan: bilan, compris: compris, auteurs: auteurs, forme: forme, VERDICTS: VERDICTS };
 });

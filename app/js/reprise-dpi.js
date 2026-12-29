@@ -28,6 +28,7 @@
   /** Ce qui empêche de tenir la phrase pour comprise en entier : le médecin signe avant toute prise. */
   var DOUTE = ['condition', 'relatif', 'consigne', 'examen', 'titre', 'motif', 'besoin-ajout'];
   var DIRE = {
+    champs: 'Le DPI coupe la liste des rubriques de ce soin : relisez la consigne avec le PDF.', signe: 'Un signe du DPI est illisible (« ¿ ») dans la consigne : relisez le PDF.',
     'sans-horaire': 'Le DPI ne donne ni heure ni moment : choisissez les heures ; le médecin signera avant toute prise.',
     relatif: 'Heures comptées depuis la prescription (H0) : choisissez les heures.', condition: 'Moment fixe et condition à la fois : la condition est dans la consigne.',
     consigne: 'La consigne contient un nombre, une étape ou une exception : relisez-la.', dosage: 'Dosage non compris : à saisir.', forme: 'Forme non reconnue : à choisir.',
@@ -64,7 +65,7 @@
   var PAR_JOUR = { 1: ['08:00'], 2: ['08:00', '18:00'], 3: ['08:00', '12:00', '18:00'], 4: ['08:00', '12:00', '18:00', '22:00'] };
   // Nom d'une constante → mesures de la pancarte ; nom entier seulement : « pression artérielle debout » n'est pas reconnue
   var MESURES = [[/^(pression|tension) arterielle$|^ta$|^pa$/, ['pas', 'pad'], 'Pression artérielle'], [/^pouls$|^(frequence|rythme) cardiaque$/, ['fc'], 'Pouls'], [/^temperature( corporelle)?$/, ['temp'], 'Température'], [/^saturation( en (oxygene|o2))?$|^spo2$|^sao2$/, ['spo2'], 'Saturation en oxygène'], [/^(frequence|rythme) respiratoire$/, ['fr'], 'Fréquence respiratoire'],
-    [/^glycemie capillaire$|^dextro$/, ['gly'], 'Glycémie capillaire'], [/^(evaluation de la )?douleur$/, ['dou'], 'Douleur'], [/^score de glasgow$|^glasgow$/, ['gcs'], 'Score de Glasgow'], [/^poids$/, ['poids'], 'Poids'], [/^taille$/, ['taille'], 'Taille'], [/^diurese$/, ['sor'], 'Diurèse'], [/^selles$/, ['sel'], 'Selles']];
+    [/^glycemie capillaire$|^dextro$/, ['gly'], 'Glycémie capillaire'], [/^(evaluation de la )?douleur$/, ['dou'], 'Douleur'], [/^douleur ?:? ?evaluation$/, ['dou'], 'Douleur : évaluation'], [/^score de glasgow$|^glasgow$/, ['gcs'], 'Score de Glasgow'], [/^poids$/, ['poids'], 'Poids'], [/^taille$/, ['taille'], 'Taille'], [/^diurese$/, ['sor'], 'Diurèse'], [/^selles$/, ['sel'], 'Selles']];
   /** 'traitement', 'examen' ou 'soin' (soins et surveillances). */
   function genre(rx) { return rx.traitement ? 'traitement' : /^examen/.test(plat(rx.categorie)) || /^\d+ examens?(?!\p{L})/iu.test(rx.texte || '') ? 'examen' : 'soin'; }
   /** Nom du DPI sans le détail entre crochets (« PRESSION ARTERIELLE [Systolique / Diastolique…] »). */
@@ -141,7 +142,7 @@
     if (rx.produit && rx.produit.alternatives && rx.raisons.indexOf('dosages') < 0) points.push('Le livret nomme ce produit avec deux dosages : les deux sont gardés dans le nom.');
     if (!c.voie && g === 'traitement') points.push('Voie ' + (pos.voie ? '« ' + pos.voie + ' »' : 'non écrite') + ' : à choisir.');
     // Consigne : tout ce que les autres champs ne disent pas, dans les mots du DPI
-    var texte = pos.consigne || '', m = (pos.rythme === 'besoin' || pos.sousCondition) && /^((?:si|en cas (?:de |d['’]))(?:[^,;.]|[.,](?=\d))*)[,;.]?\s*(.*)$/i.exec(texte);
+    var texte = pos.consigne || '', m = (pos.rythme === 'besoin' || pos.sousCondition) && /^((?:si|en cas (?:de |d['’]))(?:[^,;.\n]|[.,](?=\d))*)[,;.]?\s*([\s\S]*)$/i.exec(texte);
     var cond = m ? m[1].replace(/^(?:si(?: besoin)?|en cas (?:de |d['’]))\s*/i, '').trim() : '';
     // « coucher, insomnie » : probablement si besoin (porteur, 29 décembre 2026) ; proposé ainsi, le médecin signe d'abord
     if (rx.raisons.indexOf('motif') >= 0 && /^insomnie[ .]*$/i.test(texte) && c.rythme.heures) { c.rythme.condition = 'insomnie'; texte = ''; }
@@ -213,7 +214,7 @@
   }
 
   /** Source gardée avec la ligne : de quoi relire le texte et rouvrir le PDF. `d` : { date, copie, iep, fichier }. */
-  function source(rx, lu, d) { return { texte: [rx.composants.length ? 'Composants : ' + rx.composants.join(' ; ') + '. ' : '', rx.texte, rx.partie ? ' (partie ' + rx.partie.rang + ' sur ' + rx.partie.sur + ' de : « ' + rx.partie.entier + ' »)' : ''].join('') || rx.titre, titre: rx.titre, date: d.date, creee: creee(rx), copie: d.copie, iep: d.iep, fichier: d.fichier, page: rx.page, faits: faits(rx, d.date), lu: lu }; }
+  function source(rx, lu, d) { return { texte: [rx.composants.length ? 'Composants : ' + rx.composants.join(' ; ') + '. ' : '', rx.texte, rx.partie ? ' (partie ' + rx.partie.rang + ' sur ' + rx.partie.sur + ' de : « ' + rx.partie.entier + ' »)' : ''].join('') || rx.titre, titre: rx.titre, date: d.date, creee: creee(rx), copie: d.copie, iep: d.iep, fichier: d.fichier, page: rx.page, auteurs: R.auteurs(rx).map(function (e) { return { quoi: e.quoi, le: iso(e.date) + 'T' + e.heure, par: e.par }; }), faits: faits(rx, d.date), lu: lu }; }
   function cle(s) { return plat(s.titre) + '|' + plat(s.texte) + '|' + (s.creee || ''); }
 
   /**

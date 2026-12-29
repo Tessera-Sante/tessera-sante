@@ -12,6 +12,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.192.0', date: '2026-12-29', lignes: [
+      { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : la consigne d’un soin (pansement, par exemple) est séparée des champs à remplir du DPI, et ses étapes sont écrites l’une sous l’autre.' },
+      { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : chaque ligne montre qui l’a créée, planifiée et signée dans le DPI.' }
+    ] },
     { version: '0.191.0', date: '2026-12-29', lignes: [
       { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : une prescription écrite en deux parties (« … ET … ») donne maintenant deux lignes, à contrôler et à reprendre toutes les deux.' }
     ] },

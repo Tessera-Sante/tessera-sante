@@ -35,10 +35,10 @@
       groupe.append(juste, faute); afficher();
       return h('article', { class: 'rx-lue', 'data-niveau': p.niveau },
         h('div', { class: 'rx-face' }, h('h4', { text: 'Dans le DPI, page ' + p.page }), h('strong', { text: p.titre || '(nom introuvable)' }), h('p', { text: p.texte || '(aucune posologie lue)' }), p.partie ? h('p', { class: 'muted', text: 'Phrase entière : ' + p.partie.entier }) : null, p.composants.length ? h('p', { text: 'Composants : ' + p.composants.join(' + ') }) : null, p.mentions.length ? h('p', { class: 'muted', text: p.mentions.join(' ; ') }) : null,
-          h('p', { class: 'muted', text: p.evenements.map(function (e) { return e.quoi + ' le ' + e.date + ' à ' + e.heure; }).join(' ; ') || 'Aucune mention datée lue' })),
+          h('p', { class: 'muted', text: p.evenements.map(function (e) { return e.quoi + ' le ' + e.date + ' à ' + e.heure + (e.par ? ' par ' + e.par : ''); }).join(' ; ') || 'Aucune mention datée lue' })),
         h('div', { class: 'rx-face' }, h('h4', { text: 'Ce que Tessera comprend' }), h('p', {}, h('span', { class: 'badge ' + c[0], text: c[1] }), ' ', h('span', { class: 'muted', text: ETATS[p.etat] ? ETATS[p.etat] + ' à la date de la sauvegarde' : '' })),
           p.raisons.length ? h('ul', { class: 'rx-raisons' }, p.raisons.map(function (z) { return h('li', { text: R.RAISONS[z][1] }); })) : null,
-          h('dl', { class: 'rx-compris' }, B.compris(p).map(function (x) { return [h('dt', { text: x[0] }), h('dd', { text: x[1] || 'non compris' })]; })), prises(p), groupe));
+          h('dl', { class: 'rx-compris' }, B.compris(p).concat(B.auteurs(p)).map(function (x) { return [h('dt', { text: x[0] }), h('dd', { text: x[1] || 'non compris' })]; })), prises(p), groupe));
     }
     function patient() {
       var x = lectures[rang], l = x.doc ? x.doc.prescriptions : [], n = l.length, vus = l.filter(function (p) { return (soins || p.traitement) && (!aVoir || p.niveau !== 'oui'); }), cat = null, titre = h('h3', { tabindex: '-1', text: x.patient }); choix.value = rang;

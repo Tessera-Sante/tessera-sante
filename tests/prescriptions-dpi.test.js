@@ -47,6 +47,20 @@ test('produit : dosage, mesure et forme séparés ; un dosage ambigu n’est pas
   for (const t of ['FICTIF 1.250 MG CPR', 'FICTIF 80/400 MG CPR', 'FICTIF 1.250 OU 2.500 MG CPR', 'FICTIF CPR']) assert.ok(R.lireProduit(t).raisons.includes('dosage') && !R.lireProduit(t).dosages.length, t);
 });
 
+test('produit : contenu d’un tube, associations et écritures des mesures (exemples inventés)', () => {
+  const d = (t) => { const p = R.lireProduit(t); return [p.nom, p.dosages.map((x) => (x.s && p.dosages.length > 1 ? x.s + ' ' : '') + x.v + ' ' + x.mesure + (x.par && ' par ' + x.par)).join(' + '), p.forme]; };
+  assert.deepEqual(d('FICTICREME 0,05% POMMADE TUBE 15 G'), ['FICTICREME', '0.05 %', 'crème, gel ou pommade'], 'le poids du tube n’est pas un dosage');
+  assert.deepEqual(d('FICTIGEL 0,2% GEL OPH TB 10G'), ['FICTIGEL', '0.2 %', 'crème, gel ou pommade'], 'un gel n’est pas une gélule');
+  assert.deepEqual(d('FICTIMOL / INVENTINE 600 MG/300 MG CPR'), ['FICTIMOL / INVENTINE', 'FICTIMOL 600 mg + INVENTINE 300 mg', 'comprimé']);
+  assert.deepEqual(d('FICTIMOL+INVENTINE 37,5/325 MG CPR'), ['FICTIMOL / INVENTINE', 'FICTIMOL 37.5 mg + INVENTINE 325 mg', 'comprimé']);
+  assert.deepEqual(d('FICTIMOL / INVENTINE 4G/0,5G PDR INJ').slice(0, 2), ['FICTIMOL / INVENTINE', 'FICTIMOL 4 g + INVENTINE 0.5 g'], 'jamais 4 g pour 0,5 g');
+  assert.deepEqual(d('FICTIVITE 70 MG/5600 IU CPR')[1].match(/5600 UI/)[0], '5600 UI');
+  assert.equal(d('FICTIPOIETINE 300 µg SOL INJ SRG 0,6 ML')[1], '300 µg par 0,6 ml');
+  assert.deepEqual(d('INSULINE FICTIVE 100 U/ML STYLO INJ 3 ML'), ['INSULINE FICTIVE', '100 UI par ml', 'solution injectable']);
+  for (const t of ['FICTIMOL 1,5MUI/250MG CPR', 'FICTIMOL G5% / KCL 0,2% SOL INJ']) assert.ok(R.lireProduit(t).raisons.includes('dosage') && !R.lireProduit(t).dosages.length, t + ' : un dosage non lu se dit');
+  for (const t of ['FICTIMOL INVENTINE 500 MG/62,5 MG CPR', 'FICTIMARQUE 800/160MG CPR']) assert.ok(R.lireProduit(t).raisons.length, t + ' : substances non séparées, à relire');
+});
+
 test('document : prescriptions de la sauvegarde fictive, pages coupées, mélange, arrêt', async () => {
   const l = await B.lireTout(E.fichiersPrescriptions()), tout = l.flatMap((x) => x.doc.prescriptions), par = (n) => tout.find((p) => p.titre.startsWith(n));
   assert.equal(l.length, 4); l.forEach((x) => assert.deepEqual(B.alertes(x), [], x.patient));
