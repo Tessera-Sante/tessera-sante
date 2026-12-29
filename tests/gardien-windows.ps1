@@ -176,6 +176,18 @@ $un = @(Get-ChildItem $dpi -Directory)[0]; Remove-Item $un.FullName -Recurse; Vi
 Verifier ($r.Code -eq 3 -and (Resultat-De 'dpi').texte -match 'incompl' -and (Copies-Dpi $copies).Count -eq 3) 'sauvegarde entière incomplète : signalée, non copiée'
 $dpi = Join-Path $base 'plusieurs'; New-Item -ItemType Directory $dpi | Out-Null; Copy-Item (Join-Path $base 'uf_fictif') $dpi -Recurse; Regler-Dpi $env:COMPUTERNAME 7
 $r = Gardien @('-Action', 'dpi'); Verifier ($r.Code -eq 3 -and (Resultat-De 'dpi').texte -match 'plusieurs unit' -and (Copies-Dpi $copies).Count -eq 3) 'dossier de plusieurs unités : demander celui du service'
+# Plusieurs unités dans un même dossier (0.183.0) : une copie par service, unité inconnue signalée, unité écartée laissée
+$dpi = Join-Path $base 'toutes'; foreach ($u in 'uf_1_FICTIF', 'uf_2_FICTIF') { New-Item -ItemType Directory (Join-Path $dpi $u) -Force | Out-Null; & node $lotJs $depot 'faire' (Join-Path $dpi $u) }; Vieillir 15
+function Regler-Unites([string]$sources) { Regler ((Reglages 'true' 1).Replace(',"exports"', ',"dpi":{"actif":true,"frequence":60,"garde":7,"delai":36,"cle":{"g":4,"publique":"' + $cleDpi[0] + '"},"sources":[' + $sources + ']},"exports"')) }
+function Unite([string]$nom, [string]$service) { return '{"poste":"' + $env:COMPUTERNAME + '","service":"' + $service + '","rangement":"' + $service + '","dossier":"' + $dpi.Replace('\', '\\') + '","unite":"' + $nom + '"}' }
+$avantU1 = (Copies-Dpi $copies).Count; $copies2 = Join-Path $data 'sauvegarde-dpi\U2'
+Regler-Unites (Unite 'uf_1_FICTIF' 'U1'); $r = Gardien @('-Action', 'dpi'); $t = (Resultat-De 'dpi').texte; Write-Host $t
+Verifier ($r.Code -eq 3 -and $t -match 'sans service dans les r.glages, non copi.e\(s\) : uf_2_FICTIF\.' -and (Copies-Dpi $copies).Count -eq $avantU1 + 1 -and -not (Test-Path $copies2)) 'plusieurs unités : celle du service copiée, unité inconnue signalée'
+Regler-Unites ((Unite 'uf_1_FICTIF' 'U1') + ',' + (Unite 'uf_2_FICTIF' '')); $r = Gardien @('-Action', 'dpi'); Write-Host (Resultat-De 'dpi').texte
+Verifier ($r.Code -eq 0 -and -not (Test-Path $copies2)) 'plusieurs unités : unité écartée, ni copiée ni signalée'
+Regler-Unites ((Unite 'uf_1_FICTIF' 'U1') + ',' + (Unite 'uf_2_FICTIF' 'U2')); $r = Gardien @('-Action', 'dpi'); Write-Host (Resultat-De 'dpi').texte
+$s = & node $lotJs $depot 'lire' $copies2 | Out-String; Write-Host $s
+Verifier ($r.Code -eq 0 -and (Copies-Dpi $copies).Count -eq $avantU1 + 1 -and (Copies-Dpi $copies2).Count -eq 1 -and $s -match '^uf_2_FICTIF\.zip\|4\|') 'plusieurs unités : une copie séparée par service'
 $dpi = $dpiSeul
 
 # ------------------------------------------------------------------ Fenêtre

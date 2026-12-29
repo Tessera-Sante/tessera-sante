@@ -126,10 +126,16 @@ with parcours() as (a, ctx, nav):
     pd.get_by_role('button', name='Vérifier les copies').click(); pd.locator('[data-dpi-essai=ok]').wait_for(timeout=15000)
     verifier('intact' in pd.locator('[data-dpi-essai]').inner_text(), 'sauvegarde du DPI : dernière copie rouverte et contrôlée'); pd.scroll_into_view_if_needed(); capture(a, 'gardien-sauvegarde-dpi')
     gar.get_by_label('Clés de reconstitution autorisées').fill('') if gar.get_by_label('Clés de reconstitution autorisées').count() else None
-    pd.get_by_label('Dossier de la sauvegarde de ce service').fill('SauvegardeDPI'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); time.sleep(0.4)
+    # Plusieurs unités dans un même dossier (0.183.0) : un service par unité, ou « Ne pas copier »
+    verifier(pd.locator('[data-dpi-unite]').count() == 2 and pd.get_by_label('Service de l’unité').nth(1).locator('option:checked').inner_text() == 'Ne pas copier', 'sauvegarde du DPI : unités du même dossier réunies, une écartée')
+    pd.get_by_role('button', name='Ajouter une unité').click(); pd.get_by_label('Dossier de l’unité').nth(2).fill('uf_nouvelle_fictif'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); time.sleep(0.4)
+    verifier(a.get_by_text('choisissez le service de l’unité « uf_nouvelle_fictif »').count() == 1, 'sauvegarde du DPI : unité sans service refusée'); capture(a, 'gardien-unites-dpi')
+    pd.get_by_role('button', name='Retirer cette unité').nth(2).click(); verifier(pd.locator('[data-dpi-unite]').count() == 2, 'sauvegarde du DPI : unité retirée')
+    pd.get_by_label('Dossier qui contient toutes les unités').fill('SauvegardeDPI'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); time.sleep(0.4)
     verifier(a.get_by_text('écrivez le chemin complet du dossier').count() == 1, 'sauvegarde du DPI : chemin incomplet refusé')
-    pd.get_by_label('Dossier de la sauvegarde de ce service').fill('C:\\SauvegardeDPI'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); attendre_vrai(a, 'SIC.ui.config().gardien.dpiDepose !== null && !!SIC.ui.config().gardien.dpiDepose')
+    pd.get_by_label('Dossier qui contient toutes les unités').fill('C:\\SauvegardeDPI'); gar.get_by_role('button', name='Enregistrer pour les postes…').click(); attendre_vrai(a, 'SIC.ui.config().gardien.dpiDepose !== null && !!SIC.ui.config().gardien.dpiDepose')
     verifier(a.evaluate('JSON.parse(SIC.gardien.fichier(SIC.ui.config())).dpi.actif') is True and not gar.locator('[data-dpi-ecart]').is_visible(), 'sauvegarde du DPI : réglages et clé publique remis aux postes')
+    verifier(a.evaluate('JSON.parse(SIC.gardien.fichier(SIC.ui.config())).dpi.sources.map(x => x.unite + "=" + x.service).join()') == 'uf_fictif=U1,uf_hopital_de_jour_fictif=', 'sauvegarde du DPI : service de chaque unité remis au poste')
     # Vérifier la copie de secours (0.155.0) : copie fictive dont une saisie est abîmée et une autre absente
     verifier('jamais faite' in a.locator('[data-derniere-verification]').inner_text() and a.get_by_label('Rappel : vérifier une copie de secours').input_value() == '90', 'copie de secours : jamais vérifiée, rappel réglable')
     a.get_by_role('button', name='Vérifier la copie de secours…').click()
