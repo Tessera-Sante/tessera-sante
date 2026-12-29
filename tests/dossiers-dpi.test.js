@@ -12,8 +12,8 @@ const lire = async (contenu) => N.lireAllergies(await P.lire(await E.allergiesPd
 
 test('allergies et antécédents : famille, statut, certitude, commentaire et titre sur deux lignes', async () => {
   const d = await lire(E.contenuAllergies(0)), a = d.allergies.elements, b = d.antecedents.elements;
-  assert.deepEqual(a.map((x) => [x.titre, x.statut, x.certitude, x.commentaire, x.raisons.join()]), [['ARACHIDE (FICTIF)', '', '', 'Urticaire du visage en 2019 (fictif).', 'inactif'], ['PENICILLINE (FICTIVE)', '', '', '', 'inactif']]);
-  assert.deepEqual(a.map((x) => [x.famille, x.cases, x.precision || '']), [['Alimentaires', [{ nom: 'Sévérité', t: 'Modérée' }], ''], ['Medicamenteuses', [], 'Substances : exemple un, exemple deux (fictif)']], 'chaque case sous sa colonne');
+  assert.deepEqual(a.map((x) => [x.famille, x.titre, x.commentaire, x.cases.map((c) => c.nom + '=' + c.t).join(), x.raisons.join()]), [['Medicamenteuses', 'PENICILLINE (FICTIVE)', '', '', ''],
+    ['Medicamenteuses', 'PRODUIT FICTIF', 'Urticaire du visage, selon le patient', 'Sévérité=Modérée,Classes ATC=CLASSE FICTIVE,Composants=SUBSTANCE FICTIVE', ''], ['Alimentaires', 'ARACHIDE (FICTIF)', '', '', '']], 'une ligne du tableau, une allergie');
   assert.deepEqual(b.map((x) => [x.famille, x.titre, x.statut, x.page, x.raisons.length]), [['MEDICAL', 'Hypothyroïdie substituée depuis 2015, suivie par le médecin traitant (fictif)', 'Actif', 1, 0], ['MEDICAL', 'Asthme (fictif)', 'Inactif', 1, 0], ['CHIRURGICAL', 'Appendicectomie 1998 (fictif)', 'Actif', 2, 0]]);
   assert.deepEqual(d.horsTexte, []);
 });
@@ -46,6 +46,21 @@ test('soins : en continu, prise unique, réalisations rattachées à leur date',
   assert.ok(ambigu.prescriptions[0].faits.every((f) => f.doute));
 });
 
+test('une allergie ne disparaît jamais dans une autre : tableau et rappel comparés (0.192.0)', async () => {
+  const T = E.contenuAllergies(0)[1], tab = (...l) => lire([['Allergies'], T, { ligne: [[9, 'Medicamenteuses']], haut: 6 }, ...l]);
+  // Commentaire sur trois lignes, centré : à l'allergie de sa hauteur, pas à celle du dessus
+  const d = await tab({ ligne: [[8, 'UN FICTIF', 1]], haut: 10 }, { ligne: [[8, 'DEUX FICTIF', 1], [98, 'deux'], [98, 'un', 0, -3.5], [98, 'trois', 0, 3.5]], haut: 9.5 }, { ligne: [[8, 'TROIS FICTIF', 1], [173, 'Oui']], haut: 6 });
+  assert.deepEqual(d.allergies.elements.map((x) => [x.titre, x.commentaire, x.inactif]), [['UN FICTIF', '', ''], ['DEUX FICTIF', 'un deux trois', ''], ['TROIS FICTIF', '', 'Oui']]);
+  const env = await lire([['Allergies'], T, { ligne: [[9, 'Environnementales']], haut: 6 }, { ligne: [[8, 'POUSSIERE FICTIVE', 1]], haut: 5.4 }, { ligne: [[8, 'POLLEN FICTIF', 1]], haut: 12 }, ['Antécédents'], { famille: 'null' }]);
+  assert.deepEqual(env.allergies.elements.map((x) => [x.famille, x.titre, x.raisons.length]), [['Environnementales', 'POUSSIERE FICTIVE', 0], ['Environnementales', 'POLLEN FICTIF', 0]], 'deux lignes qui se suivent, sans rien d’autre');
+  const colle = await tab({ ligne: [[8, 'NOM TRES LONG', 1]], haut: 3.6 }, { ligne: [[8, 'SUITE FICTIVE', 1]], haut: 6 }); assert.deepEqual(colle.allergies.elements.map((x) => [x.titre, x.raisons.join()]), [['NOM TRES LONG SUITE FICTIVE', 'limite']]);
+  const x = (rappel) => ({ rappel, docs: { allergies: { doc: d } } }), ra = (t) => [{ intitule: 'Allergies médicamenteuses :', texte: t }];
+  assert.deepEqual(D.ecarts(x(ra('UN FICTIF, DEUX FICTIF, TROIS FICTIF')), 'allergies'), []); assert.match(D.ecarts(x(ra('UN FICTIF, DEUX FICTIF, TROIS FICTIF, OUBLIEE')), 'allergies').join(), /Écart à vérifier.*OUBLIEE/);
+  assert.match(D.ecarts(x([{ intitule: 'Allergies non renseignées', texte: '' }]), 'allergies').join(), /Écart à vérifier.*non renseignées/); assert.match(D.ecarts(x(ra('UN FICTIF')), 'allergies').join(), /Non retrouvé.*DEUX FICTIF/);
+  assert.match(D.ecarts({ rappel: ra('OUBLIEE'), docs: { allergies: { doc: await lire([['Allergies'], { famille: 'null' }]) } } }, 'allergies').join(), /OUBLIEE/, 'partie vide, mais rappel rempli');
+  const b = D.bilan([Object.assign(x(ra('OUBLIEE')), { patient: 'X' })], null, '0'); assert.match(b, /rappel qui en dit plus/); assert.ok(!/oubliee/i.test(b));
+});
+
 test('statut et certitude vont au titre dont ils entourent le milieu, jamais à l’élément voisin (0.192.0)', async () => {
   const el = (n, s, c) => ({ titre: [].concat(n), droite: [s, c] });
   const d = await lire([['Antécédents'], { famille: 'MEDICAL' }, el('Un (fictif)', 'Actif', 'Confirmé'), el('Deux (fictif)', 'Inactif', 'Non Confirmé'), el(['Trois, sur quatre lignes', 'deuxième', 'troisième', 'quatrième (fictif)'], 'Actif', 'Non Confirmé'), el('Quatre (fictif)', 'Inactif', 'Confirmé')]);
@@ -74,7 +89,7 @@ test('soins : liste des champs du DPI coupée, consigne en étapes (0.192.0)', a
 });
 
 test('bilan : aucun patient, élément, date ni valeur, même pour un antécédent fréquent', async () => {
-  const l = await D.lireTout(E.fichiersDossiers()); assert.equal(l.length, 5); assert.equal(N.retrouve('ARACHIDE (FICTIF)', l[0].rappel), true); assert.equal(N.retrouve('PENICILLINE (FICTIVE)', l[0].rappel), false);
+  const l = await D.lireTout(E.fichiersDossiers()); assert.equal(l.length, 5); assert.equal(N.retrouve('ARACHIDE (FICTIF)', l[0].rappel), true); assert.equal(N.retrouve('LATEX (FICTIF)', l[0].rappel), false);
   const v = new Map([[l[0].docs.allergies.doc.allergies.elements[0], 'juste']]), t = D.bilan(l, v, '0'), bas = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   assert.match(t, /allergie, lecture juste : 1/); assert.match(t, /actif \+ non confirmé/);
   ['arachide', 'penicilline', 'asthme', 'migraine', 'hypothyroidie', 'fracture', 'urticaire', 'confiance :', 'fictif'].concat(E.NOMS_PAR_PATIENT, E.PAR_PATIENT.map((p) => p.ipp)).forEach((n) => assert.ok(!bas.includes(n), n));

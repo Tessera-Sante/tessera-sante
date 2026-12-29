@@ -14,7 +14,7 @@
   var PAGES = 200, TAILLE_MAX = 25 * 1024 * 1024, FORMES_MAX = 60, COMMUN = 3;
   var NOMS = { prescriptions: 'Prescriptions et réalisations', allergies: 'Allergies et antécédents', obstetrique: 'Antécédents obstétricaux' };
   // Mots des colonnes et des intitulés de ces documents, en plus du vocabulaire de l'outil
-  var MOTS = Object.create(null); 'allergie allergies antecedent antecedents aucun aucune inactif inactive actif active confirme confirmee probable suspecte suspectee certain certaine douteux douteuse null manifestation manifestations commentaire commentaires medical medicale medicaux chirurgical chirurgicale chirurgicaux familial familiale familiaux psychiatrique psychiatriques gynecologique gynecologiques obstetrical obstetricaux personnel personnels alimentaire alimentaires medicamenteuse medicamenteuses environnementale contact respiratoire severite criticite gravite reaction moderee severe legere non renseignee renseignees renseigne renseignes note notee declaree connue connues traitement'.split(' ').forEach(function (x) { MOTS[x] = 1; });
+  var MOTS = Object.create(null); 'allergie allergies antecedent antecedents aucun aucune inactif inactive actif active confirme confirmee probable suspecte suspectee certain certaine douteux douteuse null manifestation manifestations commentaire commentaires medical medicale medicaux chirurgical chirurgicale chirurgicaux familial familiale familiaux psychiatrique psychiatriques gynecologique gynecologiques obstetrical obstetricaux personnel personnels alimentaire alimentaires medicamenteuse medicamenteuses environnementale contact respiratoire libelle depuis classes atc composants composant classe severite criticite gravite reaction moderee severe legere non renseignee renseignees renseigne renseignes note notee declaree connue connues traitement'.split(' ').forEach(function (x) { MOTS[x] = 1; });
 
   function norme(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
   function propre(t) { return String(t).replace(/\s+/g, ' ').trim(); }
@@ -56,6 +56,14 @@
     var ra = !p.elements.length && (x.rappel || []).filter(function (c) { return /non renseign|^aucun|^pas d/.test(norme(c.intitule)) && norme(c.intitule).indexOf(quoi === 'allergie' ? 'allergi' : 'antecedent') >= 0; })[0];
     if (ra) return 'Rien n’est écrit dans cette partie du document. En tête des prescriptions, le DPI écrit : « ' + propre(ra.intitule + ' ' + ra.texte) + ' ».';
     return p.elements.length ? p.elements.length + ' ' + quoi + (p.elements.length > 1 ? 's' : '') + ' dans le DPI.' : 'Rien n’est écrit dans cette partie du document : cela ne veut pas dire qu’il n’y en a pas.';
+  }
+  /** Écarts avec le rappel en tête des prescriptions, montrés en rouge ; ils nomment des éléments : jamais dans le bilan. */
+  function ecarts(x, partie) {
+    var d = x.docs.allergies, e = d && d.doc && N.ecarts(elements(x, partie), x.rappel, partie === 'allergies' ? 'allergi' : 'antecedent'), r = []; if (!e) return r;
+    if (e.reste.length) r.push('Écart à vérifier dans le document : en tête des prescriptions, le DPI écrit « ' + e.reste.join(' ; ') + ' », et tout n’est pas retrouvé ici.');
+    if (e.dit) r.push('Écart à vérifier dans le document : en tête des prescriptions, le DPI écrit « ' + e.dit + ' ».');
+    else if (e.absents.length) r.push('Non retrouvé en tête des prescriptions : ' + e.absents.join(' ; ') + '.');
+    return r;
   }
   function alertes(x) {
     var r = [];
@@ -99,6 +107,7 @@
       if (al) {
         ['allergies', 'antecedents'].forEach(function (k) {
           var p = al[k], nom = k === 'allergies' ? 'allergies' : 'antécédents';
+          var ec = N.ecarts(p.elements, x.rappel, k === 'allergies' ? 'allergi' : 'antecedent'); compter('ecarts', nom + ' : ' + (!ec ? 'pas de rappel à comparer' : [ec.reste.length ? 'rappel qui en dit plus' : '', ec.dit ? 'rappel qui dit « aucun » ou « non renseigné »' : ec.absents.length ? 'éléments absents du rappel' : ''].filter(Boolean).join(' + ') || 'aucun écart'), i);
           compter('parties', nom + ' : ' + (!p.trouvee ? 'partie introuvable' : p.sens === 'contradiction' ? 'phrase et éléments à la fois' : p.sens === 'deux' ? '« aucune » et « non renseignées » à la fois' : p.sens === 'aucun' ? 'le DPI dit qu’il n’y en a pas' : p.sens ? 'non renseignées ou inconnues' : p.elements.length ? 'avec des éléments' : p.nul ? 'partie vide (« null »)' : 'partie vide'), i);
           p.elements.forEach(function (e) {
             controle(e, k === 'allergies' ? 'allergie' : 'antécédent'); compter('elements', nom + ' : éléments', i); if (e.commentaire) compter('elements', nom + ' : avec un commentaire', i);
@@ -137,10 +146,10 @@
     dire('Essai de la lecture des allergies, antécédents, soins et examens dans la sauvegarde du DPI' + (version ? ' (Tessera ' + version + ')' : ''));
     dire('Sans patient, professionnel, allergie, antécédent, date ni valeur : 9 remplace les nombres, [texte] les mots non reconnus.'); dire(); dire(pluriel(dossiers.length, 'dossier'));
     bloc('DOCUMENTS', 'docs'); bloc('À SIGNALER', 'alertes'); bloc('CONTRÔLÉ À L’ÉCRAN PAR LA PERSONNE', 'controle', 'aucune ligne');
-    dire(); dire('=== ALLERGIES ET ANTÉCÉDENTS ==='); bloc('PARTIES', 'parties'); bloc('ÉLÉMENTS', 'elements'); bloc('STATUTS', 'statuts'); bloc('FAMILLES', 'familles'); bloc('RAISONS DE RELIRE', 'raisons'); bloc('NOM RETROUVÉ EN TÊTE DES PRESCRIPTIONS', 'rappel'); bloc('INTITULÉS EN TÊTE DES PRESCRIPTIONS', 'intitules'); bloc('LIGNES SANS PLACE', 'hors'); bloc('TABLEAU DES ALLERGIES, CASE PAR CASE', 'tableau'); bloc('EMPLACEMENTS, ALLERGIES ET ANTÉCÉDENTS', 'miseallergies'); bloc('EMPLACEMENTS, ANTÉCÉDENTS OBSTÉTRICAUX', 'miseobstetrique');
+    dire(); dire('=== ALLERGIES ET ANTÉCÉDENTS ==='); bloc('PARTIES', 'parties'); bloc('ÉLÉMENTS', 'elements'); bloc('STATUTS', 'statuts'); bloc('FAMILLES', 'familles'); bloc('RAISONS DE RELIRE', 'raisons'); bloc('NOM RETROUVÉ EN TÊTE DES PRESCRIPTIONS', 'rappel'); bloc('ÉCARTS AVEC LA TÊTE DES PRESCRIPTIONS, PAR PATIENT', 'ecarts'); bloc('INTITULÉS EN TÊTE DES PRESCRIPTIONS', 'intitules'); bloc('LIGNES SANS PLACE', 'hors'); bloc('TABLEAU DES ALLERGIES, CASE PAR CASE', 'tableau'); bloc('EMPLACEMENTS, ALLERGIES ET ANTÉCÉDENTS', 'miseallergies'); bloc('EMPLACEMENTS, ANTÉCÉDENTS OBSTÉTRICAUX', 'miseobstetrique');
     dire(); dire('=== SOINS, SURVEILLANCES ET EXAMENS ==='); bloc('LECTURE', 'soins'); bloc('TITRES DES TABLEAUX', 'titres'); bloc('RAISONS DE RELIRE', 'raisonsSoins'); bloc('NOMS', 'titresSoins'); bloc('PHRASES COMPTÉES DEPUIS LA PRESCRIPTION (H0)', 'relatifs'); bloc('PHRASES NON COMPRISES', 'phrasesNon'); bloc('EMPLACEMENTS DES SOINS NON COMPRIS', 'miseSoins'); bloc('PHRASES COMPRISES', 'phrases'); bloc('PHRASES DES EXAMENS', 'phrasesExamens'); bloc('MENTIONS DES EXAMENS', 'mentionsExamens'); bloc('EMPLACEMENTS DES EXAMENS', 'miseExamens');
     bloc('RÉALISATIONS, PAR SOIN', 'realises'); bloc('RÉALISATIONS, PAR DATE', 'faits'); bloc('DATES PRÉVUES', 'prevus'); bloc('COLONNE QUANTITÉ', 'qte'); bloc('COLONNE COMMENTAIRE', 'commentaires');
     return L.join('\n') + '\n';
   }
-  return { lireTout: lireTout, alertes: alertes, etat: etat, elements: elements, soins: soins, examens: examens, derniere: derniere, bilan: bilan, NOMS: NOMS, VERDICTS: VERDICTS };
+  return { lireTout: lireTout, alertes: alertes, ecarts: ecarts, etat: etat, elements: elements, soins: soins, examens: examens, derniere: derniere, bilan: bilan, NOMS: NOMS, VERDICTS: VERDICTS };
 });

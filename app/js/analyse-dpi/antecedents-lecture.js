@@ -10,7 +10,7 @@
  * quand le DPI n'en a pas) ; chaque élément en gras à gauche, avec à droite son statut (« Actif ») et sa certitude (« Non
  * Confirmé »), écrits au-dessus et au-dessous du milieu du titre ; puis « Manifestation / Commentaire » et le texte saisi. Allergies
  * (0.192.0) : un tableau à colonnes (« Sévérité », « Manifestation/Commentaire », « Inactif »), par famille (« Médicamenteuses »).
- * La case « Inactif » n'est pas un texte : elle n'est pas lue, et chaque allergie du tableau le dit.
+ * Sous une allergie, en italique : « Classes ATC : … », « Composants : … ».
  */
 (function (root, fabrique) {
   if (typeof module === 'object' && module.exports) module.exports = fabrique();
@@ -19,7 +19,7 @@
   'use strict';
   var MM = 72 / 25.4, ENTETE = 42, DROITE = 150, VALEUR = 28, INTERLIGNE = 6.5;   // mm
   var RAISONS = {
-    statut: 'statut absent ou inconnu', famille: 'famille non précisée dans le DPI', limite: 'peut-être deux éléments collés', ligne: 'ligne à la place inattendue', coupe: 'coupé par un changement de page', inactif: 'case « Inactif » non lue : à voir dans le document', colonnes: 'colonnes mal séparées : à comparer avec le document'
+    statut: 'statut absent ou inconnu', famille: 'famille non précisée dans le DPI', limite: 'peut-être deux éléments collés', ligne: 'ligne à la place inattendue', coupe: 'coupé par un changement de page', colonnes: 'colonnes mal séparées : à comparer avec le document'
   };
   function sansAccent(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
   function propre(s) { return String(s).replace(/<br\s*\/?>/gi, ' ').replace(/(\p{L})¿(?=\p{L})/gu, '$1’').replace(/\s+/g, ' ').trim(); }
@@ -62,12 +62,12 @@
    * elements } ; élément : { famille, titre, statut, certitude, autres, commentaire, page, raisons }.
    */
   function lireAllergies(doc) {
-    var r = { sorte: 'allergies', pages: doc.pages, tronque: doc.lues.length < doc.pages, allergies: partie(), antecedents: partie(), horsTexte: [], formes: [] }, P = null, fam = null, e = null, fin = null, statuts = [], table = null, avant = null;
+    var r = { sorte: 'allergies', pages: doc.pages, tronque: doc.lues.length < doc.pages, allergies: partie(), antecedents: partie(), horsTexte: [], formes: [] }, P = null, fam = null, e = null, fin = null, statuts = [], table = null, avant = null, rangees = [];
     function partie() { return { trouvee: false, nul: false, dit: '', sens: '', elements: [] }; }
     function raison(x, z) { if (x.raisons.indexOf(z) < 0) x.raisons.push(z); }
     lignes(doc).forEach(function (l) {
       var n = sansAccent(l.t), nature, entete = P === r.allergies && /severite/.test(n) && /manifestation/.test(n), saut = avant && avant.page === l.page ? l.y - avant.y : 99; avant = l;
-      if (l.droite && entete) table = null; else if (l.droite && P) statuts.push({ page: l.page, y: l.y, t: l.droite, p: P }); else if (l.droite) r.horsTexte.push(l.droite);
+      if (l.droite && P && (entete || table)) { if (!entete && l.t === '' && !l.valeur) rangees.push({ page: l.page, y: l.y, l: [], d: l.droite, e: null }); } else if (l.droite && P) statuts.push({ page: l.page, y: l.y, t: l.droite, p: P }); else if (l.droite) r.horsTexte.push(l.droite);
       if (!l.t && !l.valeur) nature = 'statut';
       else if (l.x > 60 && /^(allergies|antecedents)$/.test(n)) { P = r[n]; P.trouvee = true; fam = null; e = null; table = null; nature = 'partie'; }
       else if (entete) { table = l.cases.map(function (c) { return { x: c.x, nom: c.t }; }); e = null; nature = 'en-tête'; }
@@ -75,14 +75,19 @@
       else if (!e && rien(l.t)) { // Deux phrases du DPI (« … : aucune allergie déclarée, … » puis « Allergies non renseignées ») : les deux sont recopiées, aucune n'est choisie
         var z = rien(l.t); P.sens = P.sens && P.sens !== z ? 'deux' : z; P.dit = P.dit ? P.dit + ' » puis « ' + l.t : l.t; nature = 'rien'; }
       else if (table && !l.gras && l.cases.length === 1 && l.x < 11 && !/[\d:]/.test(l.t) && l.t.length < 40 && (FAMILLES.test(n) || (!e || saut > 6.3))) { fam = l.t; e = null; nature = 'famille'; }
-      // Ligne du tableau des allergies : le nom, en gras dans la première colonne, puis ses autres cases, chacune sous son intitulé
+      // Ligne du tableau des allergies : un nom en gras dans la première colonne ouvre toujours une allergie. Seul un nom collé au précédent
+      // (moins de 4,7 mm) en est la suite, et c'est signalé : une allergie ne doit jamais disparaître dans une autre (porteur, 29 décembre 2026)
       else if (table && l.cases[0] && l.cases[0].gras && l.x < VALEUR) {
-        var meme = e && fin && fin.page === l.page && l.y - fin.y < INTERLIGNE && !e.precise; nature = meme ? 'suite de l’élément' : 'élément';
-        if (!meme) { e = { famille: fam || '', titre: '', statut: '', certitude: '', autres: [], commentaire: '', cases: [], page: l.page, y: l.y, y1: l.y, table: true, raisons: [] }; P.elements.push(e); raison(e, 'inactif'); if (table.length < 3) raison(e, 'colonnes'); }
-        ranger(e, l); fin = l;
+        var meme = e && fin && fin.page === l.page && l.y - fin.y < 4.7 && !e.precise; nature = meme ? 'suite de l’élément' : 'élément';
+        if (!meme) { e = { famille: fam || '', titre: '', statut: '', certitude: '', autres: [], commentaire: '', cases: [], inactif: '', page: l.page, y: l.y, y1: l.y, table: table, raisons: [] }; P.elements.push(e); if (table.length < 4) raison(e, 'colonnes'); } else { raison(e, 'limite'); e.y1 = l.y; }
+        e.titre = propre(e.titre + ' ' + l.cases[0].t); if (l.cases.length > 1 || l.droite) rangees.push({ page: l.page, y: l.y, l: l.cases.slice(1), d: l.droite, e: e }); fin = l;
       }
-      else if (table && e && l.cases.every(function (c) { return c.x >= VALEUR; })) { nature = 'suite des cases'; ranger(e, l); }
-      else if (table && e) { nature = 'précision'; e.precise = true; e.precision = propre((e.precision || '') + ' ' + [l.t, l.valeur].filter(Boolean).join(' ')); }
+      else if (table && l.cases.every(function (c) { return c.x >= VALEUR; })) { nature = 'suite des cases'; rangees.push({ page: l.page, y: l.y, l: l.cases, d: l.droite, e: null, table: table }); }
+      // Sous l'allergie, en italique : « Classes ATC : … », « Composants : … »
+      else if (table && e) {
+        nature = 'précision'; e.precise = true; var pr = /^([^:]{3,30}?) ?: ?(.*)$/.exec(propre([l.t, l.valeur].join(' '))), der = e.cases[e.cases.length - 1];
+        if (pr) e.cases.push({ nom: pr[1], t: pr[2], sous: true }); else if (der && der.sous) der.t = propre(der.t + ' ' + l.t); else { e.cases.push({ nom: '', t: l.t, sous: true }); raison(e, 'ligne'); }
+      }
       else if (l.intitule) { nature = 'intitulé'; if (e) { e.commente = true; e.commentaire = propre(e.commentaire + ' ' + l.valeur); } else r.horsTexte.push(propre(l.t + ' ' + l.valeur)); }
       else if (l.x >= VALEUR && l.x < 60 && !l.gras) { nature = 'suite du commentaire'; if (e && e.commente) e.commentaire = propre(e.commentaire + ' ' + l.t); else if (e) { e.commentaire = propre(e.commentaire + ' ' + l.t); raison(e, 'ligne'); } else r.horsTexte.push(l.t); }
       else if (!l.gras && (n === 'null' || (l.t.length < 60 && l.t === l.t.toUpperCase() && /\p{L}{3}/u.test(l.t)))) { fam = n === 'null' ? '' : l.t; if (n === 'null') P.nul = true; e = null; nature = 'famille'; }
@@ -96,21 +101,25 @@
       if (e && l.page > e.page && nature !== 'élément') raison(e, 'coupe');
       r.formes.push({ page: l.page, y: l.y, x: l.x, gras: l.gras, nature: nature, t: l.t, valeur: l.valeur, droite: l.droite, cases: table || nature === 'en-tête' ? l.cases : null });
     });
-    /** Cases d'une ligne sous la colonne qui commence le plus près avant elles ; loin de tout intitulé, elles sont à comparer. */
-    function ranger(x, l) {
-      l.cases.forEach(function (c, i) {
-        var k = 0; table.forEach(function (t, j) { if (t.x <= c.x + 4) k = j; });
-        if (!k && (i === 0 && c.x < VALEUR)) { x.titre = propre(x.titre + ' ' + c.t); x.y1 = l.y; return; }
-        var t = table[k], nom = k ? t.nom : ''; if (!k || Math.abs(c.x - t.x) > 8) raison(x, 'colonnes');
-        if (/^manifestation/.test(sansAccent(nom))) { x.commentaire = propre(x.commentaire + ' ' + c.t); return; }
-        var d = x.cases.filter(function (y) { return y.nom === nom; })[0]; if (d) d.t = propre(d.t + ' ' + c.t); else x.cases.push({ nom: nom, t: c.t });
+    // Cases du tableau : chacune sous la colonne qui commence le plus près avant elle ; un texte sur plusieurs lignes, centré en hauteur, va à
+    // l'allergie dont le nom est le plus proche. Loin de tout intitulé ou à mi-hauteur de deux noms : à comparer
+    rangees.forEach(function (g) {
+      function ecart(x) { return Math.max(x.y - g.y, g.y - x.y1, 0); }
+      var c = r.allergies.elements.filter(function (x) { return x.table && x.page === g.page; }).sort(function (a, b) { return ecart(a) - ecart(b); }), x = g.e || c[0];
+      if (!x) { r.horsTexte.push(g.l.map(function (z) { return z.t; }).concat(g.d || []).join(' ')); return; }
+      if (!g.e && c[1] && ecart(c[1]) - ecart(x) < 0.6) { raison(x, 'colonnes'); raison(c[1], 'colonnes'); }
+      if (g.d) x.inactif = propre(x.inactif + ' ' + g.d);
+      g.l.forEach(function (z) {
+        var k = 0; x.table.forEach(function (t, j) { if (t.x <= z.x + 4) k = j; }); var t = x.table[k], nom = k ? t.nom : ''; if (!k || Math.abs(z.x - t.x) > 8) raison(x, 'colonnes');
+        if (/^manifestation/.test(sansAccent(nom))) { x.commentaire = propre(x.commentaire + ' ' + z.t); return; }
+        var d = x.cases.filter(function (y) { return !y.sous && y.nom === nom; })[0]; if (d) d.t = propre(d.t + ' ' + z.t); else x.cases.unshift({ nom: nom, t: z.t });
       });
-    }
+    });
     // Statut et certitude : écrits à droite, l'un au-dessus et l'autre au-dessous du milieu du titre. Ils vont à l'élément dont le titre est le
     // plus proche de leur hauteur (0.192.0) ; avant, « Actif » allait à l'élément du dessus
     statuts.forEach(function (s) {
       function ecart(x) { return Math.max(x.y - s.y, s.y - x.y1, 0); }
-      var c = s.p.elements.filter(function (x) { return x.page === s.page && ecart(x) <= 5; }).sort(function (a, b) { return ecart(a) - ecart(b); }), x = c[0];
+      var c = s.p.elements.filter(function (x) { return !x.table && x.page === s.page && ecart(x) <= 5; }).sort(function (a, b) { return ecart(a) - ecart(b); }), x = c[0];
       if (c[1] && ecart(c[1]) - ecart(x) < 0.6) raison(x, 'limite');
       if (x) statut(x, s.t); else r.horsTexte.push(s.t);
     });
@@ -153,8 +162,20 @@
     if (!rappel || !rappel.length) return null; function n(s) { return ' ' + sansAccent(s).replace(/[^a-z0-9]+/g, ' ').trim() + ' '; }
     return n(rappel.map(function (x) { return x.intitule + ' ' + x.texte; }).join(' ')).indexOf(n(titre)) >= 0;
   }
+  /**
+   * Écarts entre une partie du document et le rappel écrit en tête des prescriptions : { reste: mots du rappel qu'aucun élément lu ne contient,
+   * absents: titres introuvables dans le rappel, dit: phrase « aucune… » alors que des éléments sont lus }, ou null sans rappel.
+   */
+  function ecarts(elements, rappel, quoi) {
+    function n(s) { return sansAccent(s).replace(/[^a-z0-9]+/g, ' ').trim(); }
+    var l = (rappel || []).filter(function (c) { return n(c.intitule).indexOf(quoi) >= 0; }); if (!l.length) return null;
+    var lu = ' ' + elements.map(function (e) { return n([e.titre, e.commentaire, e.famille].concat((e.cases || []).map(function (c) { return c.nom + ' ' + c.t; })).join(' ')); }).join(' ') + ' ';
+    var vide = l.filter(function (c) { return /non renseign|^aucun|^pas d/.test(n(c.intitule)); });
+    return { reste: l.filter(function (c) { return (n(c.texte).match(/[a-z]{4,}/g) || []).some(function (w) { return lu.indexOf(' ' + w + ' ') < 0; }); }).map(function (c) { return c.texte; }),
+      absents: elements.filter(function (e) { return !retrouve(e.titre, l); }).map(function (e) { return e.titre; }), dit: elements.length && vide.length === l.length ? vide[0].intitule : '' };
+  }
   /** Un mot du titre au moins (quatre lettres ou plus) se retrouve-t-il dans le rappel ? */
   function partage(titre, rappel) { return (sansAccent(titre).match(/[a-z]{4,}/g) || []).some(function (w) { return retrouve(w, rappel); }); }
   function lire(sorteDoc, doc) { return sorteDoc === 'allergies' ? lireAllergies(doc) : lireObstetrique(doc); }
-  return { RAISONS: RAISONS, sorte: sorte, lire: lire, lireAllergies: lireAllergies, lireObstetrique: lireObstetrique, lireRappel: lireRappel, retrouve: retrouve, partage: partage };
+  return { RAISONS: RAISONS, sorte: sorte, lire: lire, lireAllergies: lireAllergies, lireObstetrique: lireObstetrique, lireRappel: lireRappel, retrouve: retrouve, partage: partage, ecarts: ecarts };
 });
