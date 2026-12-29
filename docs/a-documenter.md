@@ -158,6 +158,16 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Limites** : texte déplacé d'une ligne à l'autre montré comme retiré puis ajouté ; « Comparer deux sauvegardes » ne compare toujours pas le contenu.
 - À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/13`, `kit/17`.
 
+## 0.188.0 — reprendre aussi les soins, les surveillances et les examens (29 décembre 2026)
+
+- **Demande du porteur (29 décembre 2026)** : « il faudrait pouvoir reprendre les soins et examens aussi ». Même fonction soumise à avis, livrée désactivée ; aucun nouveau type de saisie. Remplace la limite « traitements seulement » de la 0.187.0.
+- **Fichiers** : `reprise-dpi.js` (`genre`, `placer`, `examen`, rythme d'un soin), `ui-reprise-dpi.js` (groupes par titre du DPI, une case par groupe de soins, correspondance avec la liste du service), `module-prescriptions.js` (`surveillancePour` ; `source` gardée aussi pour l'origine « rôle propre »), `posologie.js` (écarts d'un soin sans quantité), `prescriptions-lecture.js` (durée d'un soin).
+- **Règles choisies par Claude, à confirmer** : ce que la liste du service ouvre à l'IDE est repris en « rôle propre », sans signature du médecin, même s'il diffère du DPI (écart affiché) ; le reste est à signer ; soin sans heure : 8 h, 8 h et 18 h, 8 h, 12 h et 18 h, ou 8 h, 12 h, 18 h et 22 h proposés, sans attendre le médecin ; une case vaut pour tout un groupe de soins comparé au PDF, jamais pour les traitements, les examens, ni une ligne déjà au plan, changée ou mal comprise ; soin « H0 » : une seule fois, mis à part s'il date d'avant la sauvegarde ; « H0, H4 » : à saisir ; examen recopié mot pour mot, une seule fois ; nom reconnu dans la liste au nom entier seulement ; constantes reliées à la pancarte.
+- **Conseil au cadre** : reprendre dans les listes du service les noms de soins du DPI ; ils sont alors reconnus d'office.
+- **Limites** : tableau des changements entre sauvegardes limité aux traitements ; soins « en continu » et jours de la semaine à saisir ; lecture des soins jamais contrôlée ligne par ligne sur de vrais documents.
+- **À valider** : reprise en rôle propre et case de groupe (direction des soins).
+- À reporter : mêmes documents que la 0.187.0.
+
 ## 0.187.0 — reprendre les prescriptions de la sauvegarde du DPI (29 décembre 2026)
 
 - **Décisions du porteur (28 et 29 décembre 2026)** : l'IDE prépare, les lignes vont au plan de soins « Non signée » et sont administrables si elles sont conformes au DPI ; le médecin signe, ligne par ligne ou en une fois ; PDF d'origine toujours accessible ; ligne différente du DPI, ou DPI sans heure ni moment : le médecin signe d'abord (réglable, après avis du pharmacien) ; « matin, midi, soir » : heures du service ; rien n'est arrêté ni remplacé d'office par une nouvelle sauvegarde ; signaler les changements trop importants entre deux sauvegardes ; une sauvegarde peut contenir plusieurs services.

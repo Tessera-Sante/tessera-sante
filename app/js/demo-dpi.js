@@ -46,7 +46,7 @@
     l.forEach(function (x) {
       if (x.length === 1) { if (y > 230) page(); y += 4; p.push([105 - x[0].length * 0.9, y, 10, 1, x[0]]); y += 8; return; }
       if (y > 225) page();
-      p.push([11, y, 9, 1, x[0]], [69, y, 8, 0, /^\d+ (suivi|soin)/.test(x[1][0]) ? 'A faire le' : 'A administrer le'], [91, y, 8, 0, 'Validé par'], [120, y, 8, 0, 'Qté'], [141, y, 8, 0, 'Commentaire']); y += 5;
+      p.push([11, y, 9, 1, x[0]], [69, y, 8, 0, /^\d+ (suivi|soin)|^$|^Pr/.test(x[1][0] || '') ? 'A faire le' : 'A administrer le'], [91, y, 8, 0, 'Validé par'], [120, y, 8, 0, 'Qté'], [141, y, 8, 0, 'Commentaire']); y += 5;
       x[1].concat(['Prescription créée le ' + (x[3] || cree) + ' à 09:10 par', 'MEDECIN Fictif', 'Prescription signée le ' + (x[3] || cree) + ' à 09:12 par', 'MEDECIN Fictif'], x[2] || []).forEach(function (z) { p.push([11, y, 9, 0, z]); y += 4; });
       y += 6;
     });
@@ -57,6 +57,9 @@
   function traitements(p, t, ancien) {
     var d = function (n) { return jour(t + n * J); };
     var suivi = [['Constantes et paramètres vitaux'], ['PRESSION ARTERIELLE [Systolique / Diastolique]', ['1 suivi, matin, à partir du ' + d(-5) + ' matin']]];
+    // Soins, surveillances et examens (0.188.0) : rôle propre, à signer par le médecin, hors liste, prévu une seule fois, sans posologie
+    if (p.id === 'P01') suivi = suivi.concat([['TEMPERATURE', ['1 suivi, matin, soir, à partir du ' + d(-5) + ' matin']], ['Soins'], ['AIDE A LA TOILETTE', ['1 soin, par jour, à partir du ' + d(-5)]], ['SOIN DE CONFORT FICTIF', ['1 soin, soir, à partir du ' + d(-4) + ' soir']], ['ENTRETIEN INFIRMIER', ['1 soin, à H0, à partir du ' + d(-3) + ' 10h']],
+      ['Surveillances'], ['RISQUE SUICIDAIRE', ['1 suivi, matin, midi, soir, à partir du ' + d(-5), 'matin']], ['TRANSIT', ['1 suivi, 2 fois par jour, à partir du ' + d(-5)]], ['PROTOCOLE FICTIF SANS POSOLOGIE', []], ['Examens de biologie'], ['LITHIEMIE', ['Prélèvement à jeun, avant la prise du matin (fictif)']]]);
     if (p.id === 'P01') return suivi.concat([['Voie orale'],
       ['LOXAPINE 25 MG (FICTIVE) CPR', ['Voie orale : ' + (ancien ? 1 : 2) + ' cpr, matin, midi, soir, à partir', 'du ' + d(-5) + ' matin']],
       ['OXAZEPAM 10 MG (FICTIF) CPR SECABLE', ['Voie orale : 1 cpr, à 8h, 2 cpr, à 20h, 20 jours,', 'du ' + d(-5) + ' 20h au ' + d(15) + ' 20h30']],
