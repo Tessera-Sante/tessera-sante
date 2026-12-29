@@ -4,6 +4,14 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 27 décembre 2026 (version 0.176.1) : le contenu des versions 0.166.0 à 0.176.1 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.192.0 — soins du DPI : consigne séparée des champs à remplir (29 décembre 2026)
+
+- Demande du porteur (29 décembre 2026, 17 h 17, d'après un soin de pansement contrôlé à l'écran) : lecture attendue = nom du soin, puis consigne en étapes.
+- **Champs du DPI** (`lireSoin`, `prescriptions-lecture.js`) : la liste entre crochets qui suit le nom est celle des champs à remplir. Coupée dans le nom, sa fin arrive en tête de la consigne, jusqu'au « ] » : elle est remise avec la liste. Fin introuvable : ligne à relire (`champs`).
+- **Étapes** (`etapes`) : « ¿ » entre deux espaces et suivi d'un mot = puce, une étape par ligne ; suivi d'un nombre, il peut remplacer un signe de comparaison : à relire (`signe`). Précision du nom répétée à la fin de la consigne : retirée. « +/- » et les autres mots du DPI sont gardés. Le texte du DPI affiché à côté ne change pas.
+- Consigne affichée avec ses retours à la ligne dans l'essai, la reprise, l'ordonnance et le plan de soins. Une condition s'arrête à la fin de sa ligne.
+- À reporter : avec la 0.190.0.
+
 ## 0.191.0 — prescriptions du DPI : deux prescriptions en une, noms du livret (29 décembre 2026)
 
 - Demandes du porteur (29 décembre 2026, 16 h 35, d'après cinq lignes contrôlées et le bilan de la 0.190.0) : une phrase « … ET … » contient deux prescriptions ; « 80.000 OU 100.000 UI » est le nom du produit au livret ; le poids et la teneur d'un complément nutritionnel restent dans le nom, car il existe plusieurs formats ; « coucher, insomnie » est « probablement si besoin ».

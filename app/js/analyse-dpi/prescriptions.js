@@ -112,6 +112,7 @@
     var r = [], o = p.posologie, d = p.produit;
     if (p.partie) r.push(['Partie', p.partie.rang + ' sur ' + p.partie.sur + ' de la même prescription']);
     if (d) { r.push(['Produit', d.nom + (d.marque ? ' (' + d.marque + ')' : '')]); r.push(['Dosage', d.complement ? 'gardé dans le nom' : (d.alternatives || d.dosages).map(function (x) { return (d.dosages.length > 1 && x.s ? x.s.toLowerCase() + ' ' : '') + fr(x.v) + ' ' + x.mesure + (x.par ? ' par ' + x.par.replace(/^1 /, '') : ''); }).join(d.alternatives ? ' ou ' : ' + ')]); r.push(['Forme', d.forme]); }
+    if (p.soin) { r.push(['Nom', p.soin.nom]); }
     if (p.composants.length) r.push(['Composants', p.composants.join(' + ')]);
     if (o.voie || p.traitement) r.push(['Voie', o.voie]);
     var prises = o.prises.map(function (q) { return dose(q) + (q.quand.length ? ' : ' + q.quand.map(function (x) { return x.h || x.m; }).join(', ') : ''); }).join(' ; ');
@@ -121,6 +122,7 @@
     if (o.intervalle) r.push(['Entre deux prises', fr(o.intervalle) + ' h au moins']); if (o.max) r.push(['Maximum', fr(o.max.q) + ' ' + (o.max.unite || o.max.dit) + ' en ' + o.max.heures + ' h']);
     if (o.duree) r.push(['Durée', o.duree]); if (o.debut) r.push(['Dates', o.fin ? 'du ' + borne(o.debut) + ' au ' + borne(o.fin) : 'à partir du ' + borne(o.debut)]);
     if (o.consigne) r.push(['Consigne, recopiée', o.consigne]);
+    if (p.soin && p.soin.champs) r.push(['Champs à remplir dans le DPI', p.soin.champs]);
     return r;
   }
   return { lireTout: lireTout, alertes: alertes, bilan: bilan, compris: compris, forme: forme, VERDICTS: VERDICTS };

@@ -70,7 +70,7 @@
   function entetePrise(x) {
     var p = x.p;
     return h('div', { class: 'pile serre' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.dosage ? h('span', { text: p.dosage }) : null, p.voie ? U.listesSoins.etiquetteVoie(p.voie) : null, p.stupefiant ? h('span', { class: 'badge bad', text: 'Stupéfiant' }) : null),
-      h('div', { text: RX.resume(p) }), p.consigne ? h('div', {}, h('b', { text: 'Consigne : ' }), p.consigne) : null,
+      h('div', { text: RX.resume(p) }), p.consigne ? h('div', { class: 'rx-consigne' }, h('b', { text: 'Consigne : ' }), p.consigne) : null,
       x.prevu ? h('div', { class: 'muted', text: 'Prévu le ' + PS.lib(x.prevu) + (x.deplacement ? ', déplacé au ' + PS.lib(x.deplacement.vers) + (x.deplacement.motif ? ' (' + x.deplacement.motif + ')' : '') : '') }) : null);
   }
   /** Prise notée dans le DPI avant la reprise (0.190.0) : le nom écrit par le DPI, et l'agent de Tessera s'il n'y en a qu'un à ce nom. */

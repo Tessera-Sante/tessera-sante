@@ -28,6 +28,7 @@
   /** Ce qui empêche de tenir la phrase pour comprise en entier : le médecin signe avant toute prise. */
   var DOUTE = ['condition', 'relatif', 'consigne', 'examen', 'titre', 'motif', 'besoin-ajout'];
   var DIRE = {
+    champs: 'Le DPI coupe la liste des champs de ce soin : relisez la consigne avec le PDF.', signe: 'Un signe du DPI est illisible (« ¿ ») dans la consigne : relisez le PDF.',
     'sans-horaire': 'Le DPI ne donne ni heure ni moment : choisissez les heures ; le médecin signera avant toute prise.',
     relatif: 'Heures comptées depuis la prescription (H0) : choisissez les heures.', condition: 'Moment fixe et condition à la fois : la condition est dans la consigne.',
     consigne: 'La consigne contient un nombre, une étape ou une exception : relisez-la.', dosage: 'Dosage non compris : à saisir.', forme: 'Forme non reconnue : à choisir.',
@@ -141,7 +142,7 @@
     if (rx.produit && rx.produit.alternatives && rx.raisons.indexOf('dosages') < 0) points.push('Le livret nomme ce produit avec deux dosages : les deux sont gardés dans le nom.');
     if (!c.voie && g === 'traitement') points.push('Voie ' + (pos.voie ? '« ' + pos.voie + ' »' : 'non écrite') + ' : à choisir.');
     // Consigne : tout ce que les autres champs ne disent pas, dans les mots du DPI
-    var texte = pos.consigne || '', m = (pos.rythme === 'besoin' || pos.sousCondition) && /^((?:si|en cas (?:de |d['’]))(?:[^,;.]|[.,](?=\d))*)[,;.]?\s*(.*)$/i.exec(texte);
+    var texte = pos.consigne || '', m = (pos.rythme === 'besoin' || pos.sousCondition) && /^((?:si|en cas (?:de |d['’]))(?:[^,;.\n]|[.,](?=\d))*)[,;.]?\s*([\s\S]*)$/i.exec(texte);
     var cond = m ? m[1].replace(/^(?:si(?: besoin)?|en cas (?:de |d['’]))\s*/i, '').trim() : '';
     // « coucher, insomnie » : probablement si besoin (porteur, 29 décembre 2026) ; proposé ainsi, le médecin signe d'abord
     if (rx.raisons.indexOf('motif') >= 0 && /^insomnie[ .]*$/i.test(texte) && c.rythme.heures) { c.rythme.condition = 'insomnie'; texte = ''; }

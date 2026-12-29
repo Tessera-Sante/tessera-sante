@@ -124,7 +124,7 @@
         if (ex) { compter('phrasesExamens', f, i); p.mentions.forEach(function (t) { compter('mentionsExamens', B.forme(t, null, noms), i); }); p.evenements.forEach(function (e) { compter('mentionsExamens', B.forme(e.quoi.toLowerCase(), null, noms) + ' (mention datée)', i); }); }
         else compter(p.posologie.relatifs.length ? 'relatifs' : p.niveau === 'non' ? 'phrasesNon' : 'phrases', f, i);
         if (p.niveau === 'non' || ex) compter(ex ? 'miseExamens' : 'miseSoins', p.lignes.slice(0, 6).map(function (l, k) { return (k ? '+' + (l.page === p.lignes[k - 1].page ? mm(l.y - p.lignes[k - 1].y) : 'page') + ' ' : '') + B.forme(l.t, C, noms); }).join(' | ').slice(0, 260), i);
-        compter('titresSoins', (/\[/.test(p.titre) ? 'avec une liste entre crochets' + (/\[[^\]]*$/.test(p.titre) ? ', non fermée' : '') : 'sans crochets') + (ex ? ' (examens)' : ''), i);
+        compter('titresSoins', (/\[/.test(p.titre) ? 'avec une liste entre crochets' + (/\[[^\]]*$/.test(p.titre) ? (p.raisons.indexOf('champs') >= 0 ? ', coupée, fin introuvable' : ', coupée') : '') : 'sans crochets') + (ex ? ' (examens)' : ''), i);
         compter('realises', quoi + ' : ' + (!p.faits.length ? 'aucune date prévue lue' : derniere(p) ? 'validé au moins une fois' : 'dates prévues, aucune validée'), i);
         p.faits.forEach(function (r) { compter('faits', r.doute ? 'à vérifier (cases entre deux dates)' : r.valide ? 'validée' : 'non validée', i); if (r.qte) compter('qte', B.forme(r.qte, null, noms), i); if (r.commentaire) compter('commentaires', B.forme(r.commentaire, null, noms), i); if (r.prevu) compter('prevus', B.forme(r.prevu, null, noms), i); });
       });

@@ -43,6 +43,18 @@ test('soins : en continu, prise unique, réalisations rattachées à leur date',
   assert.ok(ambigu.prescriptions[0].faits.every((f) => f.doute));
 });
 
+test('soins : liste des champs du DPI coupée, consigne en étapes (0.192.0)', async () => {
+  const x = R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], E.contenuSoins(0)), { pages: 200 })).prescriptions.find((p) => /DRAIN/.test(p.titre));
+  const attendu = 'compresse sèche +/- bande\n- désinfection du site\n- Peau autour : crème.\n- pose du recueil';
+  assert.deepEqual([x.soin.nom, x.soin.champs, x.posologie.consigne, x.raisons], ['SOIN DE DRAIN FICTIF ( : compresse sèche )', 'Site / Aspect , Volume / Couleur , Odeur , Avis demandé', attendu, []]);
+  assert.match(x.texte, /Avis demandé\]compresse/, 'texte du DPI affiché tel quel');
+  const c = RD.proposer(x, Date.parse('2026-12-24T10:00')).champs; assert.deepEqual([c.libelle, c.consigne], ['SOIN DE DRAIN FICTIF ( : compresse sèche )', 'C' + attendu.slice(1)]);
+  const lu = async (nom, corps) => R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], [['voie', 'Soins'], { nom: [nom], corps: [corps] }]), { pages: 200 })).prescriptions[0];
+  assert.ok((await lu('SOIN FICTIF [Site / Aspect', '1 soin, matin, à partir du 20/12/2026, laver')).raisons.includes('champs'), 'fin de la liste introuvable : à relire');
+  assert.ok((await lu('SOIN FICTIF [Site]', '1 soin, matin, à partir du 20/12/2026, prévenir : TA ¿ 160')).raisons.includes('signe'), '« ¿ » devant un nombre n’est jamais une puce');
+  assert.deepEqual((await lu('SOIN FICTIF [Site]', '1 soin, matin, à partir du 20/12/2026, laver [eau]')).posologie.consigne, 'laver [eau]');
+});
+
 test('bilan : aucun patient, élément, date ni valeur, même pour un antécédent fréquent', async () => {
   const l = await D.lireTout(E.fichiersDossiers()); assert.equal(l.length, 5); assert.equal(N.retrouve('ARACHIDE (FICTIF)', l[0].rappel), true); assert.equal(N.retrouve('PENICILLINE (FICTIVE)', l[0].rappel), false);
   const v = new Map([[l[0].docs.allergies.doc.allergies.elements[0], 'juste']]), t = D.bilan(l, v, '0'), bas = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

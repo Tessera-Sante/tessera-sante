@@ -177,6 +177,8 @@
       ['voie', 'Constantes et paramètres vitaux'], { nom: ['TEMPÉRATURE [Température]'], corps: ['1 suivi, matin, à partir du 12/12/2026 matin'].concat(SIGNEE), cases: fait },
       ['voie', 'Soins'], { nom: ['PERSONNE DE CONFIANCE : INFO DONNÉE'], corps: ['1 soin, à H0, 1 jour, , si patient souhaite', 'désigner une personne, le préciser'].concat(SIGNEE), cases: i % 2 ? [] : [[0, 69, '22/12/2026 09:15'], [0, 91, 'RAGONDEAU Philomène', -1.5], [0, 91, '(22/12/2026 10:00)', 1.2], [0, 120, '1 soin']] },
       { nom: ['PRÉCAUTIONS RISQUE SUICIDAIRE'], corps: ['1 soin en continu, à partir du 22/12/2026 9h'].concat(SIGNEE) },
+      // Liste des champs coupée par le DPI, sa fin en tête de la consigne ; puces écrites « ¿ » (0.192.0)
+      { nom: ['SOIN DE DRAIN FICTIF ( : compresse sèche ) [Site /', 'Aspect , Volume / Couleur'], corps: ['1 soin, matin, à partir du 20/12/2026 matin, , Odeur ,', 'Avis demandé]compresse sèche +/- bande ¿', 'désinfection du site ¿ Peau autour : crème.', '¿ pose du recueil : compresse sèche'].concat(SIGNEE) },
       ['voie', 'Examen(s) de biologie'], { nom: ['BILAN SANGUIN FICTIF (NFS, IONO)'], corps: ['Demandé le 22/12/2026', 'Au plus tard le 24/12/2026'].concat(SIGNEE) }
     ];
   }
