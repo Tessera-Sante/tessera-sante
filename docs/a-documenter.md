@@ -136,3 +136,13 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Fichiers** : `gardien.js`, `ui-sauvegarde-dpi.js`, `lecture-dpi.js` (`unitesDe`), `kit/outils/gardien.ps1` (0.5.0), `kit/outils/tester-poste.ps1`. Tests : `tests/gardien.test.js`, `tests/gardien-windows.ps1`, parcours partie 2.
 - **À savoir** : un gardien plus ancien refuse le dossier à plusieurs unités (il le signale, rien n'est copié) : mettre à jour les outils du dossier réseau d'abord.
 - `kit/22` § 6 à jour. À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/14`, `kit/15`, PDF.
+
+## 0.185.0 — lecture des prescriptions corrigée après l'essai sur de vrais documents (29 décembre 2026)
+
+- **Essai du porteur** (29 décembre 2026, bilan masqué, rien de ce bilan n'est dans le dépôt) : sur tous les documents, fin non trouvée et nombre de prescriptions différent du nombre de tableaux.
+- **Cause, reproduite sur des exemples fictifs** : « Fin de l'historique » est à la hauteur de l'étoile de la note de bas de page ; l'étoile était prise pour un nom de prescription. Les allergies, répétées en haut de chaque page, se collaient à la prescription en cours et empêchaient de réunir une prescription coupée par la page.
+- **Corrections** : étoile et allergies écartées ; prescription coupée réunie, y compris quand seules ses réalisations continuent ; « Dispensé par la pharmacie » séparé de la phrase ; jours abrégés, « toutes les heures », moment suivi d'une heure, unités « gt », « pot », « unité » ; examens recopiés sans interprétation. Une seconde posologie restée dans la consigne rend la ligne « non comprise » ; un texte resté après les mentions datées est signalé.
+- **Bilan** : unités inconnues écrites (mots courts en minuscules, hors noms), noms sans en-tête de réalisations rangés par place dans la page.
+- **À confirmer** par un nouvel essai : la cause est déduite du bilan, les documents réels n'ont pas été vus.
+- **Fichiers** : `app/js/analyse-dpi/prescriptions-lecture.js`, `prescriptions.js`, `exemples.js`. Tests : `tests/prescriptions-dpi.test.js`.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`.

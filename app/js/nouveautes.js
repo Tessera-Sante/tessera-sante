@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.185.0', date: '2026-12-29', lignes: [
+      { roles: ['ADMIN'], texte: 'Analyse de la sauvegarde du DPI : l’essai de lecture des prescriptions suit mieux les vrais documents (prescriptions coupées par une page, allergies en tête de page, fin du document).' }
+    ] },
     { version: '0.183.0', date: '2026-12-29', lignes: [
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'sauvegardes', fonction: 'copie-sauvegarde-dpi', texte: 'Gardien des postes, « Sauvegarde du dossier patient informatisé » : si la sauvegarde contient plusieurs unités, indiquez une seule fois le dossier qui les contient toutes, puis le service de chaque unité.' }
     ] },
