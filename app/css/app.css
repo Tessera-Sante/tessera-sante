@@ -1882,6 +1882,8 @@ body.cadre-module { margin: 0; padding: 4px; background: var(--bg); }
 .voie-respiratoire { --voie: #2f6fb0; }
 .voie-locale { --voie: #7a4fb0; }
 .rx-segment { flex-wrap: wrap; }
+.rx-proto-ligne { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.rx-proto-ligne .rx-actions { margin-top: 8px; }
 .rx-voies-choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; }
 .rx-listes .barre { margin-bottom: 0; }
 .rx-patient { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 14px; border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: var(--radius); background: var(--surface); }
@@ -2179,7 +2181,8 @@ main.analyse-dpi { max-width: 1100px; }
 .analyse-dpi .rx-raisons { margin: 0 0 8px; padding-left: 20px; }
 .analyse-dpi .rx-compris { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 10px; }
 .analyse-dpi .rx-compris dt { color: var(--ink-2); }
-.analyse-dpi .rx-compris dd { margin: 0; font-weight: 600; }
+.analyse-dpi .rx-compris dd { margin: 0; font-weight: 600; white-space: pre-line; }
+.rx-consigne { white-space: pre-line; }
 .analyse-dpi .rx-voie { margin: 8px 0 0; }
 .analyse-dpi select { max-width: 100%; }
 [data-dpi-unites] { grid-column: 1 / -1; }

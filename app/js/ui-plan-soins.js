@@ -70,7 +70,7 @@
   function entetePrise(x) {
     var p = x.p;
     return h('div', { class: 'pile serre' }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), p.dosage ? h('span', { text: p.dosage }) : null, p.voie ? U.listesSoins.etiquetteVoie(p.voie) : null, p.stupefiant ? h('span', { class: 'badge bad', text: 'Stupéfiant' }) : null),
-      h('div', { text: RX.resume(p) }), p.consigne ? h('div', {}, h('b', { text: 'Consigne : ' }), p.consigne) : null,
+      h('div', { text: RX.resume(p) }), p.consigne ? h('div', { class: 'rx-consigne' }, h('b', { text: 'Consigne : ' }), p.consigne) : null, SIC.posologie.libAuteurs(p.source) ? h('div', { class: 'muted', 'data-dpi-auteurs': true, text: SIC.posologie.libAuteurs(p.source) }) : null,
       x.prevu ? h('div', { class: 'muted', text: 'Prévu le ' + PS.lib(x.prevu) + (x.deplacement ? ', déplacé au ' + PS.lib(x.deplacement.vers) + (x.deplacement.motif ? ' (' + x.deplacement.motif + ')' : '') : '') }) : null);
   }
   /** Prise notée dans le DPI avant la reprise (0.190.0) : le nom écrit par le DPI, et l'agent de Tessera s'il n'y en a qu'un à ce nom. */
@@ -290,7 +290,7 @@
         h('div', { class: 'segment', role: 'group', 'aria-label': 'Durée d’une colonne' }, [1, 2, 4].map(function (n) { return h('button', { type: 'button', class: 'segment-choix' + (vue.pas === n ? ' actif' : ''), 'aria-pressed': vue.pas === n ? 'true' : 'false', onclick: function () { vue.pas = n; vue.decalage = 0; U.rendreContenu(); } }, n + ' h'); }))),
       grille(c, ps), ps.length ? legende() : h('p', { class: 'muted', text: 'Aucune prescription pour ce séjour.' }));
   }
-  function vuePlan() { return RX.ecranPatient('Plan de soins', function (f) { return RX.dossier(f, function (c) { return [RX.boutonNouvelle(c), U.repriseDpi ? U.repriseDpi.bouton(c) : null, U.impressionSoins.bouton([c.f], 'Imprimer sur 24 h')]; }, corpsPlan); }); }
+  function vuePlan() { return RX.ecranPatient('Plan de soins', function (f) { return RX.dossier(f, function (c) { return [RX.boutonNouvelle(c), U.protocoles.bouton(c), U.repriseDpi ? U.repriseDpi.bouton(c) : null, U.impressionSoins.bouton([c.f], 'Imprimer sur 24 h')]; }, corpsPlan); }); }
 
   // ------------------------------------------------------------ Tour du service
   /** Prises attendues que l'agent peut valider, pour ses patients présents : [{ c, x }]. */

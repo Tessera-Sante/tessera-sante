@@ -167,6 +167,13 @@ with parcours() as (a, ctx, nav):
     verifier(dp.locator('.rx-historique li').count() >= 2, 'prescriptions : historique d’une prescription modifiée')
     capture(a, 'prescriptions-historique'); a.keyboard.press('Escape'); time.sleep(0.4)
     # Posologie en champs séparés, quantité par prise, lignes reprises du DPI à signer (0.179.0)
+    # Protocole appliqué en une fois (0.193.0) : déjà prescrit et réservé au médecin non cochés, facultatif à cocher, ligne réglée
+    a.get_by_role('button', name='Appliquer un protocole…').click(); time.sleep(0.5)
+    dp.get_by_label('Protocole', exact=True).select_option('PRO-ACC-01'); time.sleep(0.4); pl = dp.locator('[data-proto-ligne]'); coche = lambda c: dp.locator('[data-proto-ligne=' + c + '] input[type=checkbox]').first
+    verifier(pl.count() == 8 and coche('SOI-ENT').is_checked() and not coche('SUR-PAR').is_checked() and coche('EXA-LIT').is_disabled() and not coche('SUR-SOM').is_checked(), 'protocole : contenu proposé, déjà prescrit et facultatif non cochés, réservé au médecin fermé'); capture(a, 'prescriptions-protocole')
+    coche('SUR-SOM').check(); dp.get_by_role('button', name='Régler Entretien infirmier').click(); time.sleep(0.3); dp.locator('[data-proto-ligne=SOI-ENT]').get_by_label('Consigne (facultative)').fill('Avec la famille (fictif)')
+    dp.get_by_role('button', name='Enregistrer et signer').click(); time.sleep(2.5)
+    verifier(a.locator('dialog[open]').count() == 0 and a.locator('.rx-ligne', has_text='PRO-ACC-01').count() == 4 and a.locator('.rx-ligne', has_text='Avec la famille (fictif)').count() == 1, 'protocole : quatre prescriptions enregistrées en une fois, avec la référence du protocole')
     a.locator('.rx-choix-patient').select_option('P02'); time.sleep(0.8); sg = a.locator('[data-signer]')
     verifier(sg.count() == 3 and sg.filter(has_text='Signature d’abord').count() == 2 and sg.get_by_role('button', name=re.compile('^Signer')).count() == 0, 'reprises du DPI : trois lignes non signées, deux attendent le médecin, l’IDE ne signe pas'); capture(a, 'prescriptions-a-signer')
     sg.filter(has_text='Paracétamol').get_by_role('button', name=re.compile('^Modifier')).click(); time.sleep(0.5)
@@ -181,6 +188,7 @@ with parcours() as (a, ctx, nav):
     for l in ['traitements', 'dm', 'soins', 'surveillances', 'examens', 'protocoles']:
         a.locator('[data-liste=' + l + ']').click(); time.sleep(0.4); codes[l] = a.locator('table.rx-liste tbody tr td:first-child').all_inner_texts()
     verifier(all(codes.values()) and not set(codes['traitements']) & set(codes['dm']), 'prescriptions : six listes, traitements et dispositifs médicaux séparés (' + str({k: len(v) for k, v in codes.items()}) + ')')
+    verifier('8 prescriptions, dont 3 facultatives' in a.locator('table.rx-liste').inner_text(), 'protocole : contenu résumé dans la liste')
     a.locator('[data-liste=traitements]').click(); time.sleep(0.4); capture(a, 'prescriptions-listes')
     a.get_by_role('button', name='Importer…').click(); time.sleep(0.5)
     dp.locator('input[type=file]').set_input_files({'name': 'dm.csv', 'mimeType': 'text/csv', 'buffer': 'Code;Dispositif médical\nX1;Bande (fictif)'.encode('utf-8')}); time.sleep(0.8)

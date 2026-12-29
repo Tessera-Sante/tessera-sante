@@ -128,7 +128,8 @@
       U.vider(zone);
       var t = sel.value, H, n, a, b, c;
       function condition() { return champListe('Seulement si (facultatif) : la prise est proposée à son heure, sans être attendue', P.options(cfg()).indications, r.condition); }
-      if (t === 'heures') { H = heures(); a = condition(); zone.append(H.el, a.el); lire = function () { return { type: t, heures: H.lire(), condition: a.lire() }; }; }
+      if (t === 'une') { a = condition(); zone.append(a.el); lire = function () { return { type: t, condition: a.lire() }; }; }
+      else if (t === 'heures') { H = heures(); a = condition(); zone.append(H.el, a.el); lire = function () { return { type: t, heures: H.lire(), condition: a.lire() }; }; }
       else if (t === 'toutes') { n = num('Nombre d’heures', r.intervalle); zone.append(h('div', { class: 'en-ligne' }, 'Toutes les', n, 'heures, à partir du début')); lire = function () { return { type: t, intervalle: n.value }; }; }
       else if (t === 'patch') { n = num('Heures de port', r.intervalle || 24); zone.append(h('div', { class: 'en-ligne' }, 'Gardé', n, 'heures ; posé à toute heure, le suivant est attendu ce temps après la pose')); lire = function () { return { type: t, intervalle: n.value }; }; }
       else if (t === 'jours') { n = num('Nombre de jours', r.intervalle); H = heures(); zone.append(h('div', { class: 'en-ligne' }, 'Tous les', n, 'jours, à'), H.el, (a = condition()).el); lire = function () { return { type: t, intervalle: n.value, heures: H.lire(), condition: a.lire() }; }; }
@@ -382,8 +383,8 @@
       h('ul', { class: 'rx-lignes' }, l.map(function (p) {
         var k = constat(p), at = P.attenteSignature(p, cfg()), agir = ecrit && P.peutAgir(p, roles, cfg());
         return h('li', { class: 'rx-ligne rx-face' + (at ? ' rx-suspendue' : ''), 'data-signer': p.id }, h('div', { class: 'rx-tete' }, h('b', { text: p.libelle }), at ? h('span', { class: 'badge warn', text: 'Signature d’abord' }) : h('span', { class: 'badge', text: 'Non signée' })),
-          h('div', { class: 'grille-2' }, h('div', {}, h('small', { class: 'muted', text: 'Écrit dans le DPI' + (p.source && p.source.date ? ', sauvegarde du ' + P.libDate(p.source.date) : '') }), p.source && p.source.titre ? h('div', { text: p.source.titre }) : null, h('div', { text: (p.source && p.source.texte) || '' })),
-            h('div', {}, h('small', { class: 'muted', text: 'Dans Tessera' }), h('div', { text: [p.dosage, p.voie ? L.voie(p.voie).libelle : '', resume(p)].filter(Boolean).join(' · ') }), p.consigne ? h('div', { text: 'Consigne : ' + p.consigne }) : null)),
+          h('div', { class: 'grille-2' }, h('div', {}, h('small', { class: 'muted', text: 'Écrit dans le DPI' + (p.source && p.source.date ? ', sauvegarde du ' + P.libDate(p.source.date) : '') }), p.source && p.source.titre ? h('div', { text: p.source.titre }) : null, h('div', { text: (p.source && p.source.texte) || '' }), PO.libAuteurs(p.source) ? h('div', { class: 'muted', 'data-dpi-auteurs': true, text: PO.libAuteurs(p.source) }) : null),
+            h('div', {}, h('small', { class: 'muted', text: 'Dans Tessera' }), h('div', { text: [p.dosage, p.voie ? L.voie(p.voie).libelle : '', resume(p)].filter(Boolean).join(' · ') }), p.consigne ? h('div', { class: 'rx-consigne', text: 'Consigne : ' + p.consigne }) : null)),
           h('div', { class: k.ecart ? 'rx-attention' : 'rx-conforme', text: k.texte }), k.l ? h('ul', { class: 'rx-ecarts' }, k.l.map(function (x) { return h('li', { text: x.quoi + ' : ' + valeur(x, x.dpi) + ' dans le DPI, ' + valeur(x, x.tessera) + ' dans Tessera' }); })) : null,
           h('div', { class: 'rx-actions' }, U.repriseDpi ? U.repriseDpi.boutonPdf(p) : null, agir ? [medecin ? h('button', { class: 'btn primaire petit', type: 'button', 'aria-label': 'Signer ' + p.libelle, onclick: function () { signer([p]); } }, 'Signer') : null, h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Modifier ' + p.libelle, onclick: function () { modaleModifier(f, p); } }, 'Modifier'), h('button', { class: 'btn petit', type: 'button', 'aria-label': 'Arrêter ' + p.libelle, onclick: function () { modaleEtat(p, 'arretee'); } }, 'Arrêter')] : null));
       })));
@@ -396,7 +397,7 @@
     return h('li', { class: 'rx-ligne rx-' + stt, 'data-rx': p.id },
       h('div', { class: 'rx-tete' }, h('b', { class: 'rx-nom', text: p.libelle }), p.dosage ? h('span', { text: p.dosage }) : null, p.voie ? U.listesSoins.etiquetteVoie(p.voie) : null,
         h('span', { class: 'badge ' + BADGES[stt], text: P.STATUTS[stt] }), P.aSigner(p) ? h('span', { class: 'badge warn', text: 'Non signée' }) : null, p.stupefiant ? h('span', { class: 'badge bad', text: 'Stupéfiant' }) : null, !p.element && p.origine !== 'propre' ? h('span', { class: 'badge', text: 'Hors liste' }) : null),
-      h('div', { text: resume(p) }), p.consigne ? h('div', {}, h('b', { text: 'Consigne : ' }), p.consigne) : null,
+      h('div', { text: resume(p) }), p.consigne ? h('div', { class: 'rx-consigne' }, h('b', { text: 'Consigne : ' }), p.consigne) : null, PO.libAuteurs(p.source) ? h('div', { class: 'muted', 'data-dpi-auteurs': true, text: PO.libAuteurs(p.source) }) : null,
       p.suspension && stt === 'suspendue' ? h('div', { class: 'rx-attention', text: 'Suspendue le ' + quand(p.suspension.le) + (p.suspension.motif ? ' : ' + p.suspension.motif : '') }) : null,
       p.arret ? h('div', { text: 'Arrêtée le ' + quand(p.arret.le) + ' par ' + auteur(p.arret.par, p.arret.nom) + (p.arret.motif ? ' : ' + p.arret.motif : '') }) : null,
       h('small', { class: 'muted', text: 'Du ' + P.libDate(p.debut) + (p.fin ? ' au ' + P.libDate(p.fin) : ', sans date de fin') + ' · ' + P.ORIGINES[p.origine] + (p.protocole ? ' (' + p.protocole + ')' : '') + ' · ' + auteur(p.modifiePar || p.par, p.modifieNom || p.nom) + ', ' + quand(p.modifieLe || p.le) + (p.signature ? ' · signée par ' + auteur(p.signature.par, p.signature.nom) + ', ' + quand(p.signature.le) : '') }),
@@ -429,7 +430,7 @@
       relit ? h('p', { class: 'alerte', text: 'Mode secours arrêté : lecture seule, le temps de tout ressaisir dans le DPI. Les nouvelles saisies se font dans le DPI.' }) : null, corps(c));
   }
   function boutonNouvelle(c) { return c.ecrit && P.peutPrescrire(c.roles, cfg()) ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { modaleNouvelle(c.f, c.sj); } }, 'Nouvelle prescription') : null; }
-  function ordonnance(f) { return dossier(f, function (c) { return [boutonNouvelle(c), U.repriseDpi ? U.repriseDpi.bouton(c) : null]; }, lignesOrdonnance); }
+  function ordonnance(f) { return dossier(f, function (c) { return [boutonNouvelle(c), U.protocoles.bouton(c), U.repriseDpi ? U.repriseDpi.bouton(c) : null]; }, lignesOrdonnance); }
   function lignesOrdonnance(c0) {
     var f = c0.f, roles = c0.roles, ecrit = c0.ecrit, l = P.dePatient(st(), idsDe(f), c0.sj.id), t = Date.now();
     var actives = l.filter(function (p) { var x = P.statut(p, t); return x !== 'arretee' && x !== 'terminee'; }), passees = l.filter(function (p) { return actives.indexOf(p) < 0; });

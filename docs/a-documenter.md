@@ -12,6 +12,38 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - À valider : rythme réel des sauvegardes déposées par le DPI (service informatique) ; une seule par jour déclencherait l'alerte tous les jours.
 - À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, PDF du kit 22.
 
+## 0.193.0 — protocoles avec leur contenu, appliqués en une fois (29 décembre 2026)
+
+- **Demande du porteur** (29 décembre 2026) : il transmet des exemples de protocoles infirmiers, la liste de ce que l'IDE peut prescrire et un livret. Lecture retenue par Claude, à confirmer : s'en servir dans Prescriptions et surveillance. Ces éléments sont propres à un établissement : aucun n'est dans le dépôt.
+- **Liste « Protocoles »** : nouvelle colonne « Contenu » (soins, surveillances et examens des listes, jamais de médicament ; 80 au plus) avec rythme (une fois, chaque jour, tous les X jours, toutes les X heures), heures (vide : heure du début), durée en jours, facultatif, condition, consigne. Éditeur dans la fenêtre de l'élément ; export et import en tableur, une prescription par ligne de la cellule : « surveillance SUR-POI | tous les 7 jours à 08:00 | pendant 30 jours | facultatif | si : … | consigne : … ». Un protocole sans contenu reste une référence, comme avant. Une faute est nommée et refuse la ligne importée ; un code absent des listes est signalé.
+- **« Appliquer un protocole… »** (Prescriptions et Plan de soins) : contenu coché d'office, facultatif à cocher, chaque ligne réglable, une seule signature. Chaque ligne devient une prescription ordinaire qui cite le protocole. Droits inchangés, élément par élément (`origines`) : rôle propre, ou application d'un protocole pour ce que la liste réserve au médecin (soins et surveillances, examens « avec un protocole ») ; le reste est montré fermé. Tout est contrôlé avant la première écriture ; après un échec d'écriture, ce qui est déjà enregistré n'est pas réécrit.
+- **« Déjà prescrit »** : même élément, même nom, ou surveillance en cours qui remplit déjà les mêmes mesures ; signalé et non coché, jamais bloqué.
+- **Condition sur un soin prévu une seule fois** : `rythme.condition` accepté aussi pour `une` (proposé à son heure, jamais en retard).
+- **Fichiers** : `app/js/ui-protocoles.js` (nouveau), `listes-soins.js` (`lireLignes`), `module-prescriptions.js` (`contenuProtocole`, `valeursLigne`, `dejaPrescrite`). Saisie `PRESCRIPTIONS_LISTE` : `lignes` dans un élément de la liste `protocoles`. Aucune saisie ni réglage nouveaux. Une version plus ancienne ignore le contenu : tous les postes à jour.
+- **Choix de Claude, à confirmer** : « déjà prescrit » non coché ; pas de médicament dans un protocole ; pas encore de circuit de validation ni de date de validité des protocoles.
+- **À valider** : direction des soins et commission médicale (contenu des protocoles, qui les applique).
+- **Tests** : `tests/prescriptions.test.js`, parcours des écrans partie 9.
+- À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md` § 7 sexdecies, `kit/17` et guides (prescriptions).
+
+## 0.192.0 — soins, allergies et antécédents du DPI : lecture corrigée (29 décembre 2026)
+
+- Demande du porteur (29 décembre 2026, 17 h 17, d'après un soin de pansement contrôlé à l'écran) : lecture attendue = nom du soin, puis consigne en étapes.
+- **Champs du DPI** (`lireSoin`, `prescriptions-lecture.js`) : la liste entre crochets qui suit le nom est celle des champs à remplir. Coupée dans le nom, sa fin arrive en tête de la consigne, jusqu'au « ] » : elle est remise avec la liste. Fin introuvable : ligne à relire (`champs`).
+- Porteur, 17 h 19 : ce qui est entre crochets, pour tous les soins, « correspond aux rubriques à remplir lorsqu'on coche le soin ». Elles sont montrées à part, dans l'essai et dans la reprise, et restent dans la source (titre et texte du DPI). « DOULEUR : ÉVALUATION » : titre gardé, rattaché à la mesure de la douleur. Leur saisie dans Tessera n'est pas faite : question posée au porteur.
+- **Étapes** (`etapes`) : « ¿ » entre deux espaces et suivi d'un mot = puce, une étape par ligne ; suivi d'un nombre, il peut remplacer un signe de comparaison : à relire (`signe`). Précision du nom répétée à la fin de la consigne : retirée. « +/- » et les autres mots du DPI sont gardés. Le texte du DPI affiché à côté ne change pas.
+- **Bilan du porteur sur 26 dossiers** (0.190.0) : causes déduites des emplacements masqués, à confirmer sur de vrais documents.
+- **Antécédents, statut** : « Actif » est écrit au-dessus du milieu du titre et la certitude au-dessous ; « Actif » était donné à l'élément du dessus. Rattachement au titre le plus proche en hauteur ; à égale distance : à relire.
+- **Allergies** : une allergie disparaissait dans le commentaire de la précédente (signalé par le porteur, 17 h 24, avec la mise en page du DPI). Tableau « Libellé, Sévérité, Depuis, Manifestation/Commentaire, Inactif », familles en bandeau ; un nom en gras ouvre toujours une allergie ; « Classes ATC » et « Composants », en italique dessous, vont à l'allergie concernée ; case « Inactif » recopiée si un texte y est lu.
+- **Recoupement** (`ecarts`) : les allergies et antécédents lus sont comparés aux mots écrits en tête des prescriptions ; tout écart est affiché en rouge. Le bilan ne donne que leur nombre.
+- **Partie vide (« null »)** : la phrase écrite en tête des prescriptions est citée (« Allergies non renseignées »). « Aucune allergie déclarée » et « Allergies non renseignées » restent deux informations distinctes ; écrites ensemble, les deux sont montrées (`deux`).
+- **Soins « par jour »** et « à H0 » une seule fois : ne sont plus à relire (l'IDE choisit l'heure, comme décidé pour la reprise) ; les traitements le restent.
+- **Qui a créé, planifié et signé dans le DPI** (demande du porteur, 17 h 32) : `source.auteurs` [{ quoi, le, par }], montré dans l'essai, la reprise, l'ordonnance, la signature et le détail d'une prise. Le signataire du DPI n'est pas toujours un médecin : information seulement, les règles de signature de Tessera ne changent pas. Jamais dans les bilans. À valider : noms de professionnels gardés avec la ligne (délégué à la protection des données), comme pour les prises.
+- **« Validé par »** coupé n'importe où sur trois lignes : la case finit à la parenthèse fermante ; toutes les validations du tableau sont gardées, même hors du rythme écrit.
+- Bilan : cases du tableau des allergies (emplacements, mots masqués), nom retrouvé en partie.
+- Consigne affichée avec ses retours à la ligne dans l'essai, la reprise, l'ordonnance et le plan de soins. Une condition s'arrête à la fin de sa ligne.
+- **Nom, dosage et forme d'un produit** (`lireProduit`), contrôlés sur place avec une liste de spécialités qui n'est pas dans le dépôt : le poids d'un tube n'est plus lu comme un dosage ; un gel n'est plus lu comme une gélule ; une association garde un dosage par substance (« A / B 600 MG/300 MG », « A+B 37,5/325 MG »), et « 4 G/0,5 G » n'est plus « 4 g pour 0,5 g » ; « IU », « UG », « µg » et « U/ML » d'une insuline sont reconnus, sans conversion ; une mesure restée non lue rend la ligne à relire (`dosage`).
+- À reporter : avec la 0.190.0.
+
 ## 0.191.0 — prescriptions du DPI : deux prescriptions en une, noms du livret (29 décembre 2026)
 
 - Demandes du porteur (29 décembre 2026, 16 h 35, d'après cinq lignes contrôlées et le bilan de la 0.190.0) : une phrase « … ET … » contient deux prescriptions ; « 80.000 OU 100.000 UI » est le nom du produit au livret ; le poids et la teneur d'un complément nutritionnel restent dans le nom, car il existe plusieurs formats ; « coucher, insomnie » est « probablement si besoin ».

@@ -20,31 +20,33 @@
   function libPortee(c) { return c === '*' ? 'Établissement' : U.libService(c); }
 
   // ------------------------------------------------------------ Un élément
-  function champ(c, v) {
+  function champ(c, v, portee) {
     if (c.type === 'oui') return h('input', { type: 'checkbox', checked: !!v });
     if (c.type === 'choix') return h('select', {}, c.choix.map(function (x) { return h('option', { value: x.code, text: x.libelle, selected: x.code === (v || c.defaut) }); }));
     if (c.type === 'voies') return h('div', { class: 'rx-voies-choix', role: 'group', 'aria-label': c.libelle }, L.VOIES.map(function (x) { return h('label', { class: 'case' }, h('input', { type: 'checkbox', value: x.code, checked: (v || []).indexOf(x.code) >= 0 }), h('span', { text: x.libelle })); }));
     if (c.type === 'mesures') return h('div', { class: 'rx-voies-choix', role: 'group', 'aria-label': c.libelle }, PA.MESURES.map(function (x) { return h('label', { class: 'case' }, h('input', { type: 'checkbox', value: x.code, checked: (v || []).indexOf(x.code) >= 0 }), h('span', { text: x.libelle })); }));
+    if (c.type === 'lignes') return U.protocoles.editeur(v || [], portee);
     if (c.cle === 'unite') { var id = 'unites-' + C.hex(C.aleatoire(4)); return h('span', {}, h('input', { type: 'text', maxlength: c.max, list: id, value: v || '', 'aria-label': c.libelle }), h('datalist', { id: id }, L.UNITES.map(function (u) { return h('option', { value: u }); }))); }
     return h('input', { type: 'text', maxlength: c.max, value: v || '', autocomplete: 'off' });
   }
   function valeur(c, el) {
     if (c.type === 'oui') return el.checked;
+    if (c.type === 'lignes') return el.lire();
     if (c.type === 'voies' || c.type === 'mesures') return Array.prototype.filter.call(el.querySelectorAll('input'), function (x) { return x.checked; }).map(function (x) { return x.value; });
     return (el.querySelector('input') || el).value;
   }
   function modaleElement(portee, e, apres) {
     var l = L.liste(choix.liste), herite = e && e.portee !== portee;
-    var champs = l.colonnes.map(function (c) { var el = champ(c, e ? e[c.cle] : undefined); if (c.cle === 'code' && e) el.disabled = true; return { c: c, el: el }; });
+    var champs = l.colonnes.map(function (c) { var el = champ(c, e ? e[c.cle] : undefined, portee); if (c.cle === 'code' && e) el.disabled = true; return { c: c, el: el }; });
     return U.modale((e ? 'Modifier' : 'Ajouter') + ' ' + l.un, h('div', { class: 'pile' },
       herite ? h('p', { class: 'info', text: 'Cet élément vient de l’établissement : votre version ne s’appliquera qu’à ' + libPortee(portee) + '.' }) : null,
-      champs.map(function (x) { return x.c.type === 'voies' || x.c.type === 'mesures' ? h('div', {}, h('b', { text: x.c.libelle }), x.el) : x.c.type === 'oui' ? h('label', { class: 'case' }, x.el, h('span', { text: x.c.libelle })) : h('label', {}, x.c.libelle + (x.c.requis ? ' (obligatoire)' : ''), x.el); })),
+      champs.map(function (x) { return x.c.type === 'lignes' ? x.el.el : x.c.type === 'voies' || x.c.type === 'mesures' ? h('div', {}, h('b', { text: x.c.libelle }), x.el) : x.c.type === 'oui' ? h('label', { class: 'case' }, x.el, h('span', { text: x.c.libelle })) : h('label', {}, x.c.libelle + (x.c.requis ? ' (obligatoire)' : ''), x.el); })),
       [{ texte: 'Annuler' }, { texte: 'Enregistrer', classe: 'primaire', action: async function () {
         var b = {}; champs.forEach(function (x) { b[x.c.cle] = valeur(x.c, x.el); });
         if (!e && L.trouver(etat().listes, l.code, portee, b.code)) throw new Error('Le code ' + L.cleCode(b.code) + ' existe déjà dans cette liste.');
         await s().enregistrer('PRESCRIPTIONS_LISTE', { liste: l.code, service: portee, mode: 'ajouter', elements: [b] });
         U.toast('Liste « ' + l.libelle + ' » mise à jour.'); if (apres) apres();
-      } }]);
+      } }], l.code === 'protocoles' ? { large: true } : undefined);
   }
 
   // ------------------------------------------------------------ Export et import
@@ -112,6 +114,7 @@
   function cellule(c, e) {
     if (c.type === 'voies') return h('td', {}, (e.voies || []).map(etiquetteVoie));
     if (c.type === 'oui') return h('td', { text: e[c.cle] ? 'Oui' : '' });
+    if (c.type === 'lignes') return h('td', {}, U.protocoles.resume(e, choix.portee));
     return h('td', { text: L.valeurTableur(c, e[c.cle]) });
   }
   function etiquetteVoie(code) { var v = L.voie(code); return v ? h('span', { class: 'voie voie-' + v.famille, title: v.libelle }, h('b', { text: v.code }), ' ' + v.libelle) : null; }

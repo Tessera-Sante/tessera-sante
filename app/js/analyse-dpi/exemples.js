@@ -155,19 +155,24 @@
       if (c[0]) { ecrire(c[0].length > 9 ? 92 : 96, y, 12, 0, c[0]); y += 9; return; }
       if (c.famille) { ecrire(9, y, 10, 0, c.famille); y += 7; return; }
       if (c.dit) { ecrire(c.x || 9, y, 9, 0, c.dit); y += 8; return; }
-      (c.droite || []).forEach(function (d, i) { ecrire(173, y - 1 + i * 5, 8, 0, d); });
-      c.titre.forEach(function (l, i) { ecrire(8, y + i * 4.5, 9, 1, l); }); y += Math.max(9, c.titre.length * 4.5 + 4);
-      if (c.texte) { ecrire(10, y, 8, 0, 'Manifestation /'); ecrire(10, y + 3.5, 8, 0, 'Commentaire'); c.texte.forEach(function (l, i) { ecrire(36, y + i * 3.5, 8, 0, l); }); y += Math.max(2, c.texte.length) * 3.5 + 5; }
+      // Statut et certitude de part et d'autre du milieu du titre, comme dans le document du DPI (0.192.0)
+      if (c.ligne) { c.ligne.forEach(function (z) { ecrire(z[0], y + (z[3] || 0), 8, z[2] ? 1 : 0, z[1]); }); y += c.haut || 7; return; }
+      var milieu = y + (c.titre.length - 1) * 2.75; (c.droite || []).forEach(function (d, i) { ecrire(173, milieu - 3.2 + i * 5.2, 8, 0, d); });
+      c.titre.forEach(function (l, i) { ecrire(8, y + i * 5.5, 9, 1, l); }); y += c.texte ? c.titre.length * 5.5 + 0.5 : c.titre.length * 5.5 + 7.5;
+      if (c.texte) { ecrire(10, y, 8, 0, 'Manifestation /'); ecrire(10, y + 3.5, 8, 0, 'Commentaire'); c.texte.forEach(function (l, i) { ecrire(36, y + i * 3.5, 8, 0, l); }); y += Math.max(2, c.texte.length) * 3.5 + 6; }
     });
     pages.forEach(function (q, i) { t = q; ecrire(11, 287, 8, 0, 'Imprimé le 24/12/2026 à 06:00'); ecrire(182, 287, 8, 0, 'Page ' + (i + 1) + '/' + pages.length); });
     return pdf(pages);
   }
+  var TABLEAU = { ligne: [[9, 'Libellé'], [49, 'Sévérité'], [74, 'Depuis'], [98, 'Manifestation/Commentaire'], [173, 'Inactif']] };
   function contenuAllergies(i) {
     return [
-      [['Allergies'], { famille: 'null' }, { titre: ['ARACHIDE (FICTIF)'], droite: ['Actif', 'Non Confirmé'], texte: ['Urticaire du visage', 'en 2019 (fictif).'] }, { titre: ['PENICILLINE (FICTIVE)'], droite: ['Actif', 'Confirmé'] },
-        ['Antécédents'], { famille: 'MEDICAL' }, { titre: ['Hypothyroïdie substituée depuis 2015, suivie par le', 'médecin traitant (fictif)'], droite: ['Actif', 'Confirmé'] }, { titre: ['Asthme (fictif)'], droite: ['Inactif', 'Confirmé'], texte: ['Dernière crise en 2008'] }, ['page'], { famille: 'CHIRURGICAL' }, { titre: ['Appendicectomie 1998 (fictif)'], droite: ['Actif', 'Confirmé'] }],
-      [['Allergies'], { dit: 'Allergies non renseignées.' }, ['Antécédents'], { dit: 'Antécédents non renseignés.' }],
-      [['Allergies'], { dit: 'Aucune allergie déclarée.' }, ['Antécédents'], { famille: 'MEDICAL' }, { titre: ['Migraine (fictif)'], droite: ['En sommeil'] }],
+      [['Allergies'], TABLEAU, { ligne: [[9, 'Medicamenteuses']], haut: 6 }, { ligne: [[8, 'PENICILLINE (FICTIVE)', 1]], haut: 5.8 },
+        { ligne: [[8, 'PRODUIT FICTIF', 1], [49, 'Modérée'], [98, 'Urticaire du visage, selon le patient']], haut: 5.2 }, { ligne: [[8, 'Classes ATC :'], [30, 'CLASSE FICTIVE']], haut: 5 }, { ligne: [[8, 'Composants :'], [30, 'SUBSTANCE FICTIVE']], haut: 7 },
+        { ligne: [[9, 'Alimentaires']], haut: 6 }, { ligne: [[8, 'ARACHIDE (FICTIF)', 1]], haut: 12 },
+        ['Antécédents'], { famille: 'MEDICAL' }, { titre: ['Hypothyroïdie substituée depuis 2015, suivie par le', 'médecin traitant (fictif)'], droite: ['Actif', 'Confirmé'] }, { titre: ['Asthme (fictif)'], droite: ['Inactif', 'Non Confirmé'], texte: ['Dernière crise en 2008'] }, ['page'], { famille: 'CHIRURGICAL' }, { titre: ['Appendicectomie 1998 (fictif)'], droite: ['Actif', 'Confirmé'] }],
+      [['Allergies'], { famille: 'null' }, ['Antécédents'], { dit: 'Antécédents non renseignés.' }],
+      [['Allergies'], { dit: 'Constat : aucune allergie déclarée, le 22/12/2026' }, ['Antécédents'], { famille: 'MEDICAL' }, { titre: ['Migraine (fictif)'], droite: ['En sommeil'] }],
       [['Allergies'], ['Antécédents'], { famille: 'CHIRURGICAL' }, { titre: ['Fracture du poignet 2011 (fictif)'], droite: ['Actif', 'Non Confirmé'] }]
     ][i % 4];
   }
@@ -177,6 +182,8 @@
       ['voie', 'Constantes et paramètres vitaux'], { nom: ['TEMPÉRATURE [Température]'], corps: ['1 suivi, matin, à partir du 12/12/2026 matin'].concat(SIGNEE), cases: fait },
       ['voie', 'Soins'], { nom: ['PERSONNE DE CONFIANCE : INFO DONNÉE'], corps: ['1 soin, à H0, 1 jour, , si patient souhaite', 'désigner une personne, le préciser'].concat(SIGNEE), cases: i % 2 ? [] : [[0, 69, '22/12/2026 09:15'], [0, 91, 'RAGONDEAU Philomène', -1.5], [0, 91, '(22/12/2026 10:00)', 1.2], [0, 120, '1 soin']] },
       { nom: ['PRÉCAUTIONS RISQUE SUICIDAIRE'], corps: ['1 soin en continu, à partir du 22/12/2026 9h'].concat(SIGNEE) },
+      // Liste des champs coupée par le DPI, sa fin en tête de la consigne ; puces écrites « ¿ » (0.192.0)
+      { nom: ['SOIN DE DRAIN FICTIF ( : compresse sèche ) [Site /', 'Aspect , Volume / Couleur'], corps: ['1 soin, matin, à partir du 20/12/2026 matin, , Odeur ,', 'Avis demandé]compresse sèche +/- bande ¿', 'désinfection du site ¿ Peau autour : crème.', '¿ pose du recueil : compresse sèche'].concat(SIGNEE) },
       ['voie', 'Examen(s) de biologie'], { nom: ['BILAN SANGUIN FICTIF (NFS, IONO)'], corps: ['Demandé le 22/12/2026', 'Au plus tard le 24/12/2026'].concat(SIGNEE) }
     ];
   }
@@ -186,7 +193,7 @@
     PAR_PATIENT.slice(0, 5).forEach(function (p, i) {
       var base = p.nom + p.prenom + (p.femme ? 'nee' : 'ne') + p.naissance + '_' + p.ipp + '/' + p.sejour + '/autres/';
       function ajouter(nom, faire) { l.push({ chemin: base + nom, taille: 9000, date: new Date(2026, 11, 24, 6, 0).getTime(), lire: faire }); }
-      ajouter('prescriptionsRealisation.pdf', function () { return prescriptionsPdf(p, contenuSoins(i), i ? null : [['Allergies :', 'ARACHIDE (FICTIF)'], ['Antécédents médicaux :', 'Hypothyroïdie substituée depuis 2015, suivie'], ['', 'par le médecin traitant (fictif), Asthme (fictif)']]); });
+      ajouter('prescriptionsRealisation.pdf', function () { return prescriptionsPdf(p, contenuSoins(i), i ? null : [['Allergies médicamenteuses :', 'PENICILLINE (FICTIVE), PRODUIT FICTIF'], ['Allergies alimentaires :', 'ARACHIDE (FICTIF)'], ['Antécédents médicaux :', 'Hypothyroïdie substituée depuis 2015, suivie'], ['', 'par le médecin traitant (fictif), Asthme (fictif)']]); });
       if (i < 4) ajouter('allergies_et_antecedents.pdf', function () { return allergiesPdf(p, contenuAllergies(i)); });
       if (i === 1) ajouter('antecedents_obstetricaux.pdf', function () { return allergiesPdf(p, [{ dit: 'Aucun antécédent obstétrical noté', x: 7 }], 'Antécédents obstétricaux'); });
     });

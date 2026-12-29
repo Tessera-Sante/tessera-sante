@@ -144,3 +144,46 @@ test('Lecture du journal : prescription médicale ou arrêt écrits sans en avoi
   assert.equal(d('PRESCRIPTION_ETAT', { id: 'R2', saisie: i.id, etat: 'arretee' }, 'IDE'), true);
   P.TYPES_PATIENT.concat(P.TYPES_PLAN).forEach((x) => assert.ok(P.contrat.saisies.sansAnnulation.includes(x)));
 });
+
+// ------------------------------------------------------------ Protocoles avec leur contenu (0.193.0)
+const CONTENU = ['soin S1 | une fois | pendant 2 jours | consigne : Présenter le service (fictif)', 'surveillance V1 | tous les 7 jours à 8h, 14 h 30', 'soin S3 | chaque jour | pendant 3 jours | si : accord du patient (fictif)', 'examen E2 | une fois | facultatif', 'surveillance V1 | toutes les 4 h', 'soin ABSENT | une fois'].join('\n');
+const PROTO = LISTES.concat([
+  ev('a', 'PRESCRIPTIONS_LISTE', { liste: 'surveillances', service: '*', mode: 'ajouter', elements: [{ code: 'V1', libelle: 'Poids', qui: 'as', mesures: ['poids'] }, { code: 'V2', libelle: 'Constantes', qui: 'as', mesures: ['poids', 'temp'] }] }),
+  ev('a', 'PRESCRIPTIONS_LISTE', { liste: 'protocoles', service: '*', mode: 'ajouter', elements: [{ code: 'PRO-1', libelle: 'Accueil (fictif)', lignes: CONTENU }, { code: 'PRO-2', libelle: 'Référence seule (fictif)' }] })]);
+
+test('Protocole : contenu écrit au tableur, aller-retour identique, fautes nommées, jamais écartées en silence', () => {
+  const st = P.reduire(PROTO), els = L.elements(st.listes, 'protocoles', '*'), x = els.find((e) => e.code === 'PRO-1').lignes;
+  assert.equal(x.length, 6);
+  assert.deepEqual(x[1], { liste: 'surveillances', element: 'V1', rythme: { type: 'jours', intervalle: 7, heures: ['08:00', '14:30'] }, jours: 0, facultatif: false, condition: '', consigne: '' });
+  assert.equal(x[2].condition, 'accord du patient (fictif)'); assert.equal(x[3].facultatif, true);
+  assert.deepEqual(els.find((e) => e.code === 'PRO-2').lignes, []);
+  const t = X.lireCSV(csv.ecrire(L.versLignes('protocoles', els))), r = L.lireTableau('protocoles', t, 0, L.reconnaitre('protocoles', t[0]), els, {});
+  assert.equal(r.inchanges, 2); assert.deepEqual(r.elements.find((e) => e.code === 'PRO-1').lignes, x);
+  for (const [t2, faute] of [['S1 | une fois', /commencez par/], ['soin S1 | parfois', /rythme non compris/], ['soin S1 | chaque jour à midi', /rythme non compris/], ['soin S1 | chaque jour à 25h', /rythme non compris/], ['soin S1 | une fois | bientôt', /non compris/], ['soin S1 | tous les 0 jours', /rythme/], ['soin S1 | une fois | pendant 999 jours', /durée/], ['soin S1 | toutes les 4 h | si : accord', /condition/]]) {
+    const y = L.lireLignes('soin S1 | une fois\n' + t2); assert.equal(y.lignes.length, 1, t2); assert.match(y.erreurs.join(), faute); assert.match(y.erreurs[0], /^prescription 2 /);
+    assert.throws(() => L.controler(st.listes, { liste: 'protocoles', service: '*', mode: 'ajouter', elements: [{ code: 'P', libelle: 'X', lignes: t2 }] }), faute);
+  }
+  assert.equal(L.lireLignes([{ liste: 'soins', element: 'S1', rythme: { type: 'une' }, consigne: 'a | b' }]).lignes[0].consigne, 'a / b');
+  assert.equal(L.lireLignes([{ liste: 'traitements', element: 'T1', rythme: { type: 'une' } }]).erreurs.length, 1, 'aucun médicament dans un protocole');
+});
+
+test('Protocole appliqué : droits de l’agent pour chaque ligne, heures du début, durée, prescription déjà en cours', () => {
+  const st = P.reduire(PROTO.concat([ev('m', 'PRESCRIPTION', soin({ id: 'V', liste: 'surveillances', element: 'V2', libelle: 'Constantes', origine: 'medicale', mesures: ['poids', 'temp'], dm: [] }))]));
+  const pro = L.trouver(st.listes, 'protocoles', 'U1', 'PRO-1'), t = new Date('2026-12-22T17:36').getTime(), debut = '2026-12-22T17:36';
+  const c = (...roles) => P.contenuProtocole(st.listes, 'U1', pro, roles, ACTIF, P.dePatient(st, 'P1', 'S1'), t);
+  assert.deepEqual(c('IDE').map((x) => x.origine), ['propre', 'propre', 'protocole', '', 'propre', '']);
+  assert.deepEqual(c('AS').map((x) => x.origine), ['', 'propre', '', '', 'propre', '']);
+  assert.deepEqual(c('MEDECIN').map((x) => x.origine), ['medicale', 'medicale', 'medicale', 'medicale', 'medicale', '']);
+  const l = c('IDE'); assert.equal(l[1].deja.id, 'V', 'poids déjà surveillé avec les constantes'); assert.equal(l[0].deja, null); assert.equal(l[5].e, null);
+  const v = l.filter((x) => x.e).map((x) => P.valeursLigne(x.ligne, x.e, debut));
+  assert.equal(v[0].fin, '2026-12-24T17:36'); assert.deepEqual(v[2].rythme, { type: 'heures', heures: ['17:36'], condition: 'accord du patient (fictif)' });
+  assert.deepEqual(v[1].rythme.heures, ['08:00', '14:30']); assert.equal(v[1].fin, ''); assert.deepEqual(v[1].mesures, ['poids']);
+  l.forEach((x) => { if (x.e && x.origine) P.controler('PRESCRIPTION', Object.assign({ id: 'N' + x.ligne.element, patientId: 'P1', sejour: 'S1', service: 'U1', categorie: 'soin', liste: x.ligne.liste, element: x.e.code, libelle: x.e.libelle, origine: x.origine, protocole: 'PRO-1' }, P.valeursLigne(x.ligne, x.e, debut)), ctx(agent('IDE'), st)); });
+});
+
+test('Soin prévu une seule fois, sous condition : proposé à son heure, jamais en retard', () => {
+  const st = P.reduire(LISTES.concat([ev('i', 'PRESCRIPTION', soin({ rythme: { type: 'une', condition: 'accord (fictif)' }, debut: '2026-12-22T08:00' }))])), p = st.prescriptions.R1;
+  assert.match(P.resume(p), /une seule fois, seulement si : accord/);
+  const PS = require('../app/js/plan-soins.js'), x = PS.plan(st.plan, [p], '2026-12-22T00:00', '2026-12-23T00:00', new Date('2026-12-22T20:00').getTime(), PS.options({}, 'U1'));
+  assert.equal(x.length, 1); assert.equal(x[0].statut, 'condition');
+});

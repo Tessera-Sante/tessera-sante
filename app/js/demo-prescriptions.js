@@ -26,7 +26,11 @@
       .map(function (x) { return { code: x[0], libelle: x[1], categorie: x[2] }; }));
     ['soins', 'surveillances'].forEach(function (k) { liste(k, L.DEPART[k]); });
     liste('examens', L.DEPART.examens.map(function (x) { return Object.assign({}, x, { lieu: x.type === 'biologie' ? 'Laboratoire (fictif)' : 'Plateau technique (fictif)', qui: ['EXA-ION', 'EXA-ECG'].indexOf(x.code) >= 0 ? 'proto' : 'med' }); }));
-    liste('protocoles', [['PRO-DOU-03', 'Prise en charge de la douleur (fictif)', 'medical'], ['PRO-HYP-01', 'Hypoglycémie : resucrage (fictif)', 'medical'], ['PRO-CHU-02', 'Prévention des chutes (fictif)', 'paramedical']].map(function (x) { return { code: x[0], libelle: x[1], type: x[2] }; }));
+    liste('protocoles', [['PRO-DOU-03', 'Prise en charge de la douleur (fictif)', 'medical'], ['PRO-HYP-01', 'Hypoglycémie : resucrage (fictif)', 'medical'], ['PRO-CHU-02', 'Prévention des chutes (fictif)', 'paramedical'],
+      // Protocole avec son contenu, appliqué en une fois (0.193.0) : une fois, chaque jour, sous condition, facultatif, réservé au médecin, déjà prescrit
+      ['PRO-ACC-01', 'Accueil dans l’unité (fictif)', 'paramedical', ['soin SOI-ENT | une fois | pendant 1 jour | consigne : Présenter l’unité et son fonctionnement (fictif).', 'surveillance SUR-PAR | chaque jour à 08:00, 18:00 | pendant 3 jours', 'surveillance SUR-POI | tous les 7 jours à 08:00',
+        'soin SOI-ACC | chaque jour | pendant 3 jours | si : premier séjour dans l’unité (fictif)', 'examen EXA-LIT | une fois', 'surveillance SUR-SOM | chaque jour à 07:00 | pendant 7 jours | facultatif', 'surveillance SUR-HYD | toutes les 4 h | pendant 2 jours | facultatif', 'examen EXA-ECG | une fois | facultatif'].join('\n')]]
+      .map(function (x) { return { code: x[0], libelle: x[1], type: x[2], lignes: x[3] || '' }; }));
     // Le cadre de l'Unité 1 a ajouté un soin à la liste de son service
     liste('soins', [{ code: 'U1-CAL', libelle: 'Accompagnement en salon d’apaisement (fictif)', qui: 'as' }], U1, -24 * 12);
 

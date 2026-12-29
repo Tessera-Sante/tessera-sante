@@ -15,6 +15,14 @@
     { version: '0.194.0', date: '2026-12-29', lignes: [
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'sauvegardes', fonction: 'copie-sauvegarde-dpi', texte: 'L’alerte « aucune nouvelle sauvegarde du DPI » est réglée à 12 heures par défaut, au lieu de 36. Un délai déjà enregistré ne change pas : vérifiez-le dans Gardien des postes.' }
     ] },
+    { version: '0.193.0', date: '2026-12-29', lignes: [
+      { module: 'prescriptions', onglet: 'ordonnance', texte: '« Appliquer un protocole… » : les soins, surveillances et examens d’un protocole sont prescrits en une seule fois. Vous décochez ce qui ne convient pas, vous réglez une ligne si besoin, puis vous signez.' },
+      { module: 'prescriptions', onglet: 'listes', roles: ['ADMIN', 'CADRE'], texte: 'Liste « Protocoles » : chaque protocole peut contenir ses soins, surveillances et examens, avec le rythme, la durée et ce qui est facultatif. Le contenu s’exporte et s’importe en tableur.' }
+    ] },
+    { version: '0.192.0', date: '2026-12-29', lignes: [
+      { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : la consigne d’un soin (pansement, par exemple) est séparée des champs à remplir du DPI, et ses étapes sont écrites l’une sous l’autre.' },
+      { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : chaque ligne montre qui l’a créée, planifiée et signée dans le DPI.' }
+    ] },
     { version: '0.191.0', date: '2026-12-29', lignes: [
       { module: 'prescriptions', onglet: 'plan', fonction: 'reprise-prescriptions-dpi', texte: '« Reprendre du DPI » : une prescription écrite en deux parties (« … ET … ») donne maintenant deux lignes, à contrôler et à reprendre toutes les deux.' }
     ] },
