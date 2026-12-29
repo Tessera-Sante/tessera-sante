@@ -135,6 +135,11 @@
     return r;
   }
 
+  /** Noms des dossiers d'unité rangés directement dans un dossier choisi (0.183.0) : ceux qui contiennent une liste de patients. */
+  async function unitesDe(dossier) {
+    var r = []; for await (var x of dossier.values()) if (x.kind === 'directory') { try { await x.getFileHandle(LISTE); r.push(x.name); } catch (e) { if (e.name !== 'NotFoundError') throw e; } }
+    return r.sort();
+  }
   /**
    * Tableau des changements sur plusieurs sauvegardes (0.181.0), de la plus ancienne à la plus récente. `liste` : [{ unites }] lues par
    * `lire` ; `seuils` : ceux d'`alertes`. Rend { colonnes: [{ patients, entrees, sorties, modifies, incomplete, alertes }], lignes: [{ patient,
@@ -180,5 +185,5 @@
     return { colonnes: cols.map(function (c) { return c.sortie; }), lignes: lignes };
   }
 
-  return { ecarts: ecarts, tableau: tableau, alertes: alertes, LISTE: LISTE, FICHE: FICHE, COLONNES: COLONNES, depuisArchive: depuisArchive, depuisDossier: depuisDossier, depuisFichiers: depuisFichiers, lire: lire, texte: texte };
+  return { ecarts: ecarts, tableau: tableau, unitesDe: unitesDe, alertes: alertes, LISTE: LISTE, FICHE: FICHE, COLONNES: COLONNES, depuisArchive: depuisArchive, depuisDossier: depuisDossier, depuisFichiers: depuisFichiers, lire: lire, texte: texte };
 });

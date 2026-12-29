@@ -258,7 +258,7 @@
     var o = SIC.gardien.options(cfg()), c = s().compteEffectif() || {}, roles = c.roles || [];
     if (!o.actif || !o.dpi.delai || !SIC.gardien.dpiActive(cfg()) || !o.dpiDepose || s().formation || s().apercu) return [];
     if (!s().peut('CONFIG') && !roles.some(function (r) { return /^CADRE/.test(r); })) return [];
-    return o.dpi.sources.map(function (x) { return x.service; }).filter(function (x, i, l) { return l.indexOf(x) === i && (s().peut('CONFIG') || (c.services || []).indexOf(x) >= 0); });
+    return o.dpi.sources.map(function (x) { return x.service; }).filter(function (x, i, l) { return x && l.indexOf(x) === i && (s().peut('CONFIG') || (c.services || []).indexOf(x) >= 0); });
   }
   /** Bandeau du cadre et de l'administrateur, rempli après la lecture des noms des copies (au plus toutes les 10 minutes) ; null s'ils n'en ont pas. */
   function bandeau() {
@@ -325,15 +325,41 @@
   /** Partie « sauvegarde du DPI » des réglages du gardien : { el, lire() }. `o` : réglages lus (gardien.js). */
   function reglagesPostes(o, frequence) {
     var actifIci = active(), lignes = [], corps = h('div', { class: 'pile' }), freq = frequence(o.frequence, 15), garde = h('input', { type: 'number', min: 1, max: 30, value: String(o.garde) }), delai = h('input', { type: 'number', min: 0, max: 720, value: String(o.delai) }), essai = h('div', { class: 'pile', 'aria-live': 'polite' }), rep = h('p', { class: 'muted' });
+    var AUCUN = '\u0001';   // choix « Ne pas copier », jamais un code de service
+    function choixService(service, vide) { return (vide || []).concat((cfg().services || []).map(function (y) { return { v: y.code, t: U.libService(y.code) }; })).map(function (y) { return h('option', { value: y.v, text: y.t, selected: y.v === service }); }); }
     function ajouter(x) {
-      var l = { poste: h('input', { type: 'text', maxlength: 60, value: x.poste, placeholder: 'POSTE-IDE-1' }), service: h('select', {}, (cfg().services || []).map(function (y) { return h('option', { value: y.code, text: U.libService(y.code), selected: y.code === x.service }); })), dossier: h('input', { type: 'text', maxlength: 240, value: x.dossier, placeholder: 'C:\\SauvegardeDPI\\unite-1' }) };
-      l.el = h('fieldset', { class: 'grille-2', 'data-dpi-source': '' }, h('legend', { text: 'Poste qui reçoit la sauvegarde' }), h('label', {}, 'Nom Windows du poste', l.poste), h('label', {}, 'Service', l.service), h('label', {}, 'Dossier de la sauvegarde de ce service (dossier de l’unité s’il y en a plusieurs)', l.dossier), h('button', { class: 'btn', type: 'button', onclick: function () { lignes.splice(lignes.indexOf(l), 1); l.el.remove(); } }, 'Retirer ce poste'));
-      lignes.push(l); corps.appendChild(l.el);
+      var plusieurs = !!x.unites, l = { unites: [], poste: h('input', { type: 'text', maxlength: 60, value: x.poste, placeholder: 'POSTE-IDE-1' }), dossier: h('input', { type: 'text', maxlength: 240, value: x.dossier, placeholder: 'C:\\SauvegardeDPI' }), service: h('select', {}, choixService(x.service)),
+        sorte: h('select', { onchange: montrer }, h('option', { value: 'service', text: 'Un seul service', selected: !plusieurs }), h('option', { value: 'unites', text: 'Plusieurs unités, un dossier pour chacune', selected: plusieurs })) };
+      var nomDossier = h('span', {}), lService = h('label', {}, 'Service', l.service), liste = h('div', { class: 'pile' }), dit = h('p', { class: 'muted', role: 'status' });
+      var zone = h('div', { class: 'pile large', 'data-dpi-unites': '' }, h('p', { class: 'muted', text: 'Chaque unité est copiée à part, pour son seul service. Une unité qui n’est pas dans cette liste n’est pas copiée : le gardien la signale.' }), liste,
+        h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: trouver }, 'Trouver les unités…'), h('button', { class: 'btn', type: 'button', onclick: function () { unite({ unite: '', service: null }); } }, 'Ajouter une unité')), dit);
+      function montrer() { var p = l.sorte.value === 'unites'; lService.hidden = p; zone.hidden = !p; nomDossier.textContent = p ? 'Dossier qui contient toutes les unités' : 'Dossier de la sauvegarde de ce service'; }
+      function unite(y) {
+        var u = { nom: h('input', { type: 'text', maxlength: 120, value: y.unite }), service: h('select', {}, choixService(y.service === '' ? AUCUN : y.service || '', [{ v: '', t: 'À choisir' }, { v: AUCUN, t: 'Ne pas copier' }])) };
+        u.el = h('div', { class: 'grille-3', 'data-dpi-unite': '' }, h('label', {}, 'Dossier de l’unité', u.nom), h('label', {}, 'Service de l’unité', u.service), h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { l.unites.splice(l.unites.indexOf(u), 1); u.el.remove(); } }, 'Retirer cette unité')));
+        l.unites.push(u); liste.appendChild(u.el);
+      }
+      /** Sur le poste qui reçoit la sauvegarde : seuls les noms des dossiers d'unité sont lus. */
+      async function trouver() {
+        if (!window.showDirectoryPicker) { dit.textContent = 'Ce navigateur ne permet pas de choisir un dossier : ajoutez les unités à la main.'; return; }
+        var d, n = 0, vues = 0; try { d = await window.showDirectoryPicker({ id: 'sauvegarde-dpi', mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') dit.textContent = 'Le dossier n’a pas pu être ouvert.'; return; }
+        try { for (var nom of await SIC.lectureDpi.unitesDe(d)) { vues++; if (!l.unites.some(function (u) { return u.nom.value.trim().toLowerCase() === nom.toLowerCase(); })) { unite({ unite: nom, service: null }); n++; } } }
+        catch (e) { dit.textContent = 'Le dossier n’a pas pu être lu.'; return; }
+        dit.textContent = !vues ? 'Aucune unité dans ce dossier : choisissez celui qui contient les dossiers des unités.' : n ? n + (n > 1 ? ' unités ajoutées' : ' unité ajoutée') + ' : choisissez le service de chacune.' : 'Toutes les unités de ce dossier sont déjà dans la liste.';
+      }
+      l.el = h('fieldset', { class: 'grille-2', 'data-dpi-source': '' }, h('legend', { text: 'Poste qui reçoit la sauvegarde' }), h('label', {}, 'Nom Windows du poste', l.poste), h('label', {}, 'Ce dossier contient', l.sorte), h('label', {}, nomDossier, l.dossier), lService, zone, h('button', { class: 'btn', type: 'button', onclick: function () { lignes.splice(lignes.indexOf(l), 1); l.el.remove(); } }, 'Retirer ce poste'));
+      (x.unites || []).forEach(unite); montrer(); lignes.push(l); corps.appendChild(l.el);
     }
-    o.sources.forEach(ajouter);
+    // Un cadre par poste et par dossier : les unités d'un même dossier sont réunies
+    var groupes = [], parDossier = {};
+    o.sources.forEach(function (x) {
+      if (x.unite === undefined) { groupes.push(x); return; }
+      var k = x.poste + '|' + x.dossier.toLowerCase(), g = parDossier[k]; if (!g) groupes.push(g = parDossier[k] = { poste: x.poste, service: '', dossier: x.dossier, unites: [] }); g.unites.push({ unite: x.unite, service: x.service });
+    });
+    groupes.forEach(ajouter);
     async function verifier() {
       U.vider(essai).appendChild(h('p', { class: 'muted', text: 'Vérification…' }));
-      var svs = o.sources.map(function (x) { return x.service; }).filter(function (x, i, l) { return l.indexOf(x) === i; }), res = [];
+      var svs = o.sources.map(function (x) { return x.service; }).filter(function (x, i, l) { return x && l.indexOf(x) === i; }), res = [];
       for (var i = 0; i < svs.length; i++) {
         var rang = D.rangement(svs[i]), dit = U.libService(svs[i]) + ' : ';
         try {
@@ -349,10 +375,13 @@
     if (actifIci && s().detientCle(D.CLE)) s().cleSauvegardeDpi().then(function (c) { return D.repere(c.publique); }).then(function (r) { rep.textContent = 'Repère de la clé, à comparer avec celui affiché par le gardien : ' + r + '.'; }).catch(function (e) { rep.textContent = e.message; });
     var el = h('div', { class: 'pile', 'data-dpi-postes': '' }, h('h3', { text: 'Sauvegarde du dossier patient informatisé (DPI)' }),
       h('p', { class: 'muted', text: 'Pour ne pas dépendre du seul poste qui reçoit la sauvegarde du DPI. Le gardien de ce poste en fait une copie chiffrée dans les données de Tessera, reprise par les copies locales, le dossier de secours et les clés USB. L’original est seulement lu : il n’est ni modifié, ni déplacé, ni supprimé. La copie se lit dans Secours du DPI.' }),
-      actifIci ? [corps, h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { ajouter({ poste: '', service: '', dossier: '' }); } }, 'Ajouter un poste'), h('button', { class: 'btn', type: 'button', onclick: verifier }, 'Vérifier les copies')), essai,
+      actifIci ? [corps, h('div', { class: 'actions gauche' }, h('button', { class: 'btn', type: 'button', onclick: function () { ajouter({ poste: '', service: '', dossier: '' }); } }, 'Ajouter un poste ou un dossier'), h('button', { class: 'btn', type: 'button', onclick: verifier }, 'Vérifier les copies')), essai,
         h('div', { class: 'grille-2' }, h('label', {}, 'Chercher une nouvelle sauvegarde', freq), h('label', {}, 'Garder les anciennes copies (jours, 30 au plus)', garde), h('label', {}, 'Prévenir sans nouvelle sauvegarde depuis (heures ; 0 : jamais)', delai)), h('small', { class: 'muted', text: 'Une falsification plus ancienne que cette durée toucherait toutes les copies : plus elle est longue, plus vous pourrez remonter avant une attaque. Pendant un incident, aucune ancienne copie n’est retirée.' }), rep]
         : h('p', { class: 'muted', 'data-dpi-inactif': '', text: 'Fonction désactivée. Elle s’active dans Validations, après les avis demandés par l’établissement.' }));
-    return { el: el, lire: function () { return { frequence: +freq.value, garde: garde.value === '' ? NaN : Number(garde.value), delai: delai.value === '' ? NaN : Number(delai.value), sources: lignes.map(function (l) { return { poste: l.poste.value.trim().toUpperCase(), service: l.service.value, dossier: l.dossier.value.trim().replace(/\\+$/, '') }; }) }; } };
+    return { el: el, lire: function () { return { frequence: +freq.value, garde: garde.value === '' ? NaN : Number(garde.value), delai: delai.value === '' ? NaN : Number(delai.value), sources: [].concat.apply([], lignes.map(function (l) {
+        var poste = l.poste.value.trim().toUpperCase(), dossier = l.dossier.value.trim().replace(/\\+$/, ''); if (l.sorte.value !== 'unites') return [{ poste: poste, service: l.service.value, dossier: dossier }];
+        return (l.unites.length ? l.unites : [{ nom: { value: '' }, service: { value: AUCUN } }]).map(function (u) { return { poste: poste, service: u.service.value === '' ? null : u.service.value === AUCUN ? '' : u.service.value, dossier: dossier, unite: u.nom.value.trim() }; });
+      })) }; } };
   }
   /** Clé remise aux postes au prochain enregistrement, ou null si la fonction est désactivée. */
   async function cleADeposer() { return active() ? s().cleSauvegardeDpi() : null; }

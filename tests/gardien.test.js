@@ -98,6 +98,14 @@ test('Sauvegarde du DPI : saisies refusées, mêmes bornes que le script', () =>
   assert.match(g({ sources: [Object.assign({}, x, { poste: '' })] }), /nom Windows/);
   assert.match(g({ sources: [Object.assign({}, x, { dossier: 'C:\\' })] }), /chemin complet/);
   assert.match(g({ sources: [x, x] }), /deux fois/);
+  // Un dossier à plusieurs unités (0.183.0) : un service par unité, ou aucun (« ne pas copier »)
+  const u = (unite, service) => Object.assign({}, x, { unite, service }), racine = [u('uf_1_FICTIF', 'U1'), u('uf_2_FICTIF', 'U2'), u('uf_3_FICTIF', '')];
+  assert.equal(g({ sources: racine }), ''); assert.match(g({ sources: [u('uf_1_FICTIF', null)] }), /choisissez le service de l’unité « uf_1_FICTIF »/);
+  for (const n of ['', '..', 'a\\b', 'C:', 'uf_1 ']) assert.match(g({ sources: [u(n, 'U1')] }), /nom du dossier de chaque unité/, n);
+  assert.match(g({ sources: [racine[0], u('UF_1_fictif', 'U2')] }), /figure deux fois/); assert.match(g({ sources: [x, racine[0]] }), /deux fois/);
+  const lu = G.options({ gardien: { dpi: { sources: racine.concat(u('..', 'U1')) } } }).dpi.sources; assert.deepEqual(lu, racine); assert.ok(!('unite' in G.options({ gardien: { dpi: { sources: [x] } } }).dpi.sources[0]), 'réglage d’un seul service inchangé');
+  const f = JSON.parse(G.fichier({ gardien: { dpi: { sources: racine }, dpiDepose: CLE_DPI }, validations: { etats: { 'copie-sauvegarde-dpi': { etat: 'accord', date: '2026-12-24', auteur: 'Direction (fictif)', dpoInforme: '2026-12-23' } } } })).dpi.sources;
+  assert.deepEqual(f.map((y) => [y.unite, y.service, y.rangement]), [['uf_1_FICTIF', 'U1', 'U1'], ['uf_2_FICTIF', 'U2', 'U2'], ['uf_3_FICTIF', '', '']]);
   assert.match(g({ garde: 0 }), /1 à 30/); assert.match(g({ delai: 721 }), /0 à 720/);
   const d = SIC.model.CONFIG_DEFAUT.gardien.dpi;
   assert.ok(PS.includes('(Nombre $d.frequence ' + d.frequence + ' 15 1440)') && PS.includes('(Nombre $d.garde ' + d.garde + ' 1 30)') && PS.includes('(Nombre $d.delai ' + d.delai + ' 0 720)'));

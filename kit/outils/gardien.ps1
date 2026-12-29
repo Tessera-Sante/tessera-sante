@@ -42,7 +42,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $UTF8 = New-Object System.Text.UTF8Encoding($false)
-$VERSION = '0.4.0'
+$VERSION = '0.5.0'
 $DOSSIER = Join-Path $env:LOCALAPPDATA 'Tessera\gardien'
 $F_ETAT = Join-Path $DOSSIER 'etat.json'; $F_JOURNAL = Join-Path $DOSSIER 'journal.txt'
 $F_COMMUNS = Join-Path $DOSSIER 'reglages-recus.json'; $F_CHOIX = Join-Path $DOSSIER 'choix.json'
@@ -78,8 +78,18 @@ function Chemin-Valide([string]$c) {
   return ''
 }
 function Sources-Dpi($l) {
-  # Dossiers de sauvegarde du DPI reçus par CE poste : service, dossier d'origine, sous-dossier de rangement
-  return @($l | Where-Object { $_ -and [string]$_.poste -eq $env:COMPUTERNAME -and [string]$_.service -and (Chemin-Valide ([string]$_.dossier)) -and [string]$_.rangement -match '^[A-Za-z0-9_-]{1,122}$' } | ForEach-Object { @{ service = [string]$_.service; dossier = (Chemin-Valide ([string]$_.dossier)); rangement = [string]$_.rangement } })
+  # Dossiers de sauvegarde du DPI reçus par CE poste : service, dossier d'origine, sous-dossier de rangement. Avec « unite » : dossier de
+  # cette unité dans un dossier qui en contient plusieurs
+  return @($l | Where-Object { $_ -and [string]$_.poste -eq $env:COMPUTERNAME -and [string]$_.service -and (Chemin-Valide ([string]$_.dossier)) -and [string]$_.rangement -match '^[A-Za-z0-9_-]{1,122}$' -and ($null -eq $_.unite -or (Unite-Valide ([string]$_.unite))) } | ForEach-Object {
+    $d = Chemin-Valide ([string]$_.dossier); @{ service = [string]$_.service; dossier = $(if ($null -ne $_.unite) { $d + '\' + [string]$_.unite } else { $d }); rangement = [string]$_.rangement }
+  })
+}
+function Unite-Valide([string]$n) { return ($n -match '^[^\\/:*?"<>|\x00-\x1f]{1,120}$' -and $n -notmatch '[. ]$') }
+function Racines-Dpi($l) {
+  # Dossiers à plusieurs unités de ce poste, avec le nom des unités connues (celles à ne pas copier comprises)
+  $r = @{}
+  foreach ($s in @($l | Where-Object { $_ -and [string]$_.poste -eq $env:COMPUTERNAME -and $null -ne $_.unite })) { $d = Chemin-Valide ([string]$s.dossier); if ($d) { if (-not $r.ContainsKey($d)) { $r[$d] = @() }; $r[$d] += [string]$s.unite } }
+  return $r
 }
 function Normaliser($o) {
   # Réglages communs contrôlés : une valeur inattendue reprend la valeur par défaut, un chemin inattendu est ignoré
@@ -94,7 +104,7 @@ function Normaliser($o) {
     relais = (Chemin-Valide ([string]$e.relais)); navette = ($e.navette -eq $true); delai = (Nombre $e.delai 2 0 60); echange = (Nombre $e.frequence 2 1 60)
     usb = ($u.actif -eq $true); usbDelai = (Nombre $u.delai 72 1 720); usbFrequence = (Nombre $u.frequence 240 30 1440); usbChiffree = ($u.chiffree -eq $true)
     usbCles = @($u.cles | Where-Object { [string]$_ -match '^[0-9A-Fa-f]{8}$' } | ForEach-Object { ([string]$_).ToUpperInvariant() })
-    dpiActif = ($d.actif -eq $true -and [string]$d.cle.publique -match '^[A-Za-z0-9+/]{87}=$'); dpiCle = [string]$d.cle.publique; dpiGeneration = (Nombre $d.cle.g 0 1 1000000); dpiSources = @(Sources-Dpi $d.sources)
+    dpiActif = ($d.actif -eq $true -and [string]$d.cle.publique -match '^[A-Za-z0-9+/]{87}=$'); dpiCle = [string]$d.cle.publique; dpiGeneration = (Nombre $d.cle.g 0 1 1000000); dpiSources = @(Sources-Dpi $d.sources); dpiRacines = (Racines-Dpi $d.sources)
     dpi = (Nombre $d.frequence 60 15 1440); dpiGarde = (Nombre $d.garde 7 1 30); dpiDelai = (Nombre $d.delai 36 0 720)
     cles = @($e.cles | Where-Object { [string]$_ -match '^[0-9A-Fa-f]{8}$' } | ForEach-Object { ([string]$_).ToUpperInvariant() })
   }
@@ -612,11 +622,17 @@ function Faire-Dpi($communs) {
   # Empreintes déjà calculées par cette session, pour ne relire que les fichiers nouveaux ou changés
   $f_vus = Join-Path $DOSSIER 'dpi-vus.json'; $vus = @{}; $ancien = Lire-Json $f_vus; if ($ancien) { foreach ($x in $ancien.PSObject.Properties) { $vus[$x.Name] = [string]$x.Value } }
   $gardes = @{}; $racineDpi = Join-Path $data 'sauvegarde-dpi'
+  # Dossier à plusieurs unités : une unité inconnue des réglages n'est jamais copiée en silence, ni oubliée
+  foreach ($r in @($communs.dpiRacines.Keys)) {
+    if (-not (Test-Path -LiteralPath $r)) { continue }
+    $connues = $communs.dpiRacines[$r]; $neuves = @(Get-ChildItem -LiteralPath $r -Directory | Where-Object { $connues -notcontains $_.Name -and (Test-Path -LiteralPath (Join-Path $_.FullName $DPI_LISTE)) } | ForEach-Object { $_.Name } | Sort-Object)
+    if ($neuves.Count) { $ano += ('Sauvegarde du DPI : unité(s) sans service dans les réglages, non copiée(s) : ' + ($neuves -join ', ') + '.') }
+  }
   foreach ($s in $communs.dpiSources) {
     if (-not (Test-Path -LiteralPath $s.dossier)) { $ano += ('Sauvegarde du DPI : dossier introuvable sur ce poste (' + $s.dossier + ').'); continue }
     $dossier = (New-Object System.IO.DirectoryInfo $s.dossier).FullName; $cible = Join-Path $racineDpi $s.rangement; [void][System.IO.Directory]::CreateDirectory($cible)
     $noms = New-Object 'System.Collections.Generic.HashSet[string]'; $derniere = $null; $lot = Test-Path -LiteralPath (Join-Path $dossier $DPI_LISTE)
-    if (-not $lot -and @(Get-ChildItem -LiteralPath $dossier -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName $DPI_LISTE) }).Count) { $ano += ('Sauvegarde du DPI : ' + $s.dossier + ' contient plusieurs unités. Dans les réglages, indiquer le dossier de l''unité du service.'); continue }
+    if (-not $lot -and @(Get-ChildItem -LiteralPath $dossier -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName $DPI_LISTE) }).Count) { $ano += ('Sauvegarde du DPI : ' + $s.dossier + ' contient plusieurs unités. Dans les réglages, choisir « Plusieurs unités » et associer chacune à son service.'); continue }
     if ($lot) {
       try {
         $x = Copier-Lot $dossier $cible $communs $s; $derniere = $x.date

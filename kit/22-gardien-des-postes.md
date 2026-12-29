@@ -88,7 +88,7 @@ Certains établissements reçoivent, sur un poste du service, une sauvegarde du 
 - le gardien fait **une seule archive chiffrée par sauvegarde** ; dans Tessera, on choisit le patient, puis le document ;
 - il attend deux minutes après l'arrivée du dernier fichier, et **ne copie pas une sauvegarde où le dossier d'un patient manque** : il le signale et garde les copies précédentes ;
 - toutes les sauvegardes des deux derniers jours sont gardées, puis la dernière de chaque jour, jusqu'à la fin de la durée de garde ;
-- indiquer **le dossier de l'unité du service**, pas le dossier qui contient toutes les unités : il est refusé.
+- **plusieurs unités** : choisir « Plusieurs unités, un dossier pour chacune », indiquer le dossier qui les contient toutes, puis *Trouver les unités…* (sur le poste qui reçoit la sauvegarde) et donner à chacune son service, ou « Ne pas copier ». Chaque service a sa propre copie. Une unité absente de la liste n'est pas copiée, et le gardien la signale. Le gardien doit être en version 0.5.0 : mettre à jour les outils du dossier réseau avant d'enregistrer ce réglage.
 
 **Limites** : une session doit être ouverte sur le poste ; les documents et les sauvegardes de plus de 500 Mo sont laissés de côté ; un document que Tessera ne sait pas afficher est téléchargé **en clair** sur le poste, à supprimer après lecture. Une copie ne prouve pas son origine : comparer le repère affiché par Tessera et par le gardien à la mise en place. Clé du module renouvelée : enregistrer de nouveau les réglages.
 

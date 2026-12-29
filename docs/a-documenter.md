@@ -126,3 +126,13 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 - **Nouveau** : cette page ouvre maintenant les dossiers `documents` (numérisés compris), seulement pour cet essai ; le texte reste en mémoire jusqu'à la fermeture. À signaler au délégué à la protection des données et au service informatique avant l'essai.
 - **Fichiers** : `app/js/analyse-dpi/comparaison.js`, `app/js/analyse-dpi/ecran-comparaison.js` (nouveaux), `ecran.js`, `exemples.js`. Tests : `tests/comparaison-dpi.test.js`, parcours des écrans partie 11.
 - À reporter : `docs/fiche-technique.md`, `kit/14`, `docs/architecture.md`.
+
+## 0.183.0 — sauvegarde du DPI : un dossier pour plusieurs unités (29 décembre 2026)
+
+- **Demande du porteur** (29 décembre 2026) : une sauvegarde peut contenir plusieurs services ; pouvoir indiquer le dossier qui les contient tous.
+- **Écran** : *Administration → Sauvegardes et exports → Gardien des postes*, partie « Sauvegarde du dossier patient informatisé » : « Ce dossier contient » un seul service (comme avant) ou plusieurs unités ; « Trouver les unités… » lit seulement les noms des dossiers d'unité ; un service par unité, ou « Ne pas copier ».
+- **Règles** : une copie séparée par service (cloisonnement inchangé, dans l'impression, le tableau et la lecture) ; unité absente de la liste jamais copiée, signalée par le gardien ; réglages d'un seul service inchangés ; archives de même nom qu'avant, donc rien n'est recopié en passant d'un réglage à l'autre.
+- **Réglage** : `gardien.dpi.sources[].unite` (nom du dossier de l'unité) ; service vide avec `unite` : ne pas copier.
+- **Fichiers** : `gardien.js`, `ui-sauvegarde-dpi.js`, `lecture-dpi.js` (`unitesDe`), `kit/outils/gardien.ps1` (0.5.0), `kit/outils/tester-poste.ps1`. Tests : `tests/gardien.test.js`, `tests/gardien-windows.ps1`, parcours partie 2.
+- **À savoir** : un gardien plus ancien refuse le dossier à plusieurs unités (il le signale, rien n'est copié) : mettre à jour les outils du dossier réseau d'abord.
+- `kit/22` § 6 à jour. À reporter : `CHANGELOG.md`, `docs/historique-decisions.md`, `docs/architecture.md`, `docs/fiche-technique.md`, `kit/14`, `kit/15`, PDF.

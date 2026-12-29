@@ -369,7 +369,7 @@ Essai 'F04' 'Tessera ouvert depuis ce poste' { $a = $(if ($aLocal) { Join-Path $
 
 # ------------------------------------------------------------------ G. Sauvegarde du DPI : forme seulement
 Famille 'G. Sauvegarde du DPI (forme des fichiers, aucun nom ni contenu)'
-$dossiersDpi = @(); if ($DossierDpi) { $dossiersDpi = @($DossierDpi) } elseif ($communs -and $communs.dpi.sources) { $dossiersDpi = @($communs.dpi.sources | Where-Object { "$($_.poste)" -eq $env:COMPUTERNAME } | ForEach-Object { "$($_.dossier)" }) }
+$dossiersDpi = @(); if ($DossierDpi) { $dossiersDpi = @($DossierDpi) } elseif ($communs -and $communs.dpi.sources) { $dossiersDpi = @($communs.dpi.sources | Where-Object { "$($_.poste)" -eq $env:COMPUTERNAME } | ForEach-Object { $(if ($null -ne $_.unite) { "$($_.dossier)\$($_.unite)" } else { "$($_.dossier)" }) }) }
 if (-not $dossiersDpi.Count -and -not $SansQuestion) { $x = "$(Read-Host 'Dossier où le DPI dépose sa sauvegarde sur ce poste, ou Entrée s''il n''y en a pas')".Trim('" '); if ($x) { $dossiersDpi = @($x) } }
 function Forme([string]$nom) { return ([regex]::Replace(($nom -replace '\p{L}+', 'A'), '\d+', { param($m) '9' * [math]::Min($m.Value.Length, 14) })) }
 $k = 0
