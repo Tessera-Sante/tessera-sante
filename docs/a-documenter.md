@@ -4,12 +4,18 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 27 décembre 2026 (version 0.176.1) : le contenu des versions 0.166.0 à 0.176.1 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
-## 0.192.0 — soins du DPI : consigne séparée des champs à remplir (29 décembre 2026)
+## 0.192.0 — soins, allergies et antécédents du DPI : lecture corrigée (29 décembre 2026)
 
 - Demande du porteur (29 décembre 2026, 17 h 17, d'après un soin de pansement contrôlé à l'écran) : lecture attendue = nom du soin, puis consigne en étapes.
 - **Champs du DPI** (`lireSoin`, `prescriptions-lecture.js`) : la liste entre crochets qui suit le nom est celle des champs à remplir. Coupée dans le nom, sa fin arrive en tête de la consigne, jusqu'au « ] » : elle est remise avec la liste. Fin introuvable : ligne à relire (`champs`).
 - Porteur, 17 h 19 : ce qui est entre crochets, pour tous les soins, « correspond aux rubriques à remplir lorsqu'on coche le soin ». Elles sont montrées à part, dans l'essai et dans la reprise, et restent dans la source (titre et texte du DPI). « DOULEUR : ÉVALUATION » : titre gardé, rattaché à la mesure de la douleur. Leur saisie dans Tessera n'est pas faite : question posée au porteur.
 - **Étapes** (`etapes`) : « ¿ » entre deux espaces et suivi d'un mot = puce, une étape par ligne ; suivi d'un nombre, il peut remplacer un signe de comparaison : à relire (`signe`). Précision du nom répétée à la fin de la consigne : retirée. « +/- » et les autres mots du DPI sont gardés. Le texte du DPI affiché à côté ne change pas.
+- **Bilan du porteur sur 26 dossiers** (0.190.0) : causes déduites des emplacements masqués, à confirmer sur de vrais documents.
+- **Antécédents, statut** : « Actif » est écrit au-dessus du milieu du titre et la certitude au-dessous ; « Actif » était donné à l'élément du dessus. Rattachement au titre le plus proche en hauteur ; à égale distance : à relire.
+- **Allergies** : tableau à colonnes reconnu à son en-tête ; familles « Médicamenteuses », « Alimentaires »… ; cases rangées sous leur intitulé ; ligne en plus gardée en « précision ». La case « Inactif » n'est pas du texte : elle n'est pas lue, chaque allergie du tableau reste à relire.
+- **Partie vide (« null »)** : la phrase écrite en tête des prescriptions est citée (« Allergies non renseignées »). « Aucune allergie déclarée » et « Allergies non renseignées » restent deux informations distinctes ; écrites ensemble, les deux sont montrées (`deux`).
+- **Soins « par jour »** et « à H0 » une seule fois : ne sont plus à relire (l'IDE choisit l'heure, comme décidé pour la reprise) ; les traitements le restent.
+- Bilan : cases du tableau des allergies (emplacements, mots masqués), nom retrouvé en partie.
 - Consigne affichée avec ses retours à la ligne dans l'essai, la reprise, l'ordonnance et le plan de soins. Une condition s'arrête à la fin de sa ligne.
 - À reporter : avec la 0.190.0.
 

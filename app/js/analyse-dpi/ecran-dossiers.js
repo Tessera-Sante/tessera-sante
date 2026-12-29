@@ -28,7 +28,7 @@
     function element(e, x) {
       var v = N.retrouve(e.titre, x.rappel), c = e.raisons.length ? NIVEAUX.relire : ['ok', 'Lu'];
       return h('article', { class: 'rx-lue', 'data-element': true }, h('div', { class: 'rx-face' }, h('strong', { text: e.titre }), ' ', h('span', { class: 'badge ' + c[0], text: c[1] }), raisons(e.raisons.map(function (z) { return N.RAISONS[z]; })),
-        liste([['Statut', e.statut], ['Certitude', e.certitude], ['Autre mention', e.autres.join(' ; ')], ['Famille', e.famille], ['Commentaire, recopié', e.commentaire], ['Page', String(e.page)], ['En tête des prescriptions', v === null ? '' : v ? 'même nom retrouvé' : 'nom non retrouvé, à comparer']])), h('div', { class: 'rx-face' }, controle(e)));
+        liste([['Statut', e.statut], ['Certitude', e.certitude], ['Autre mention', e.autres.join(' ; ')], ['Famille', e.famille], ['Commentaire, recopié', e.commentaire], ['Précision, recopiée', e.precision]].concat((e.cases || []).map(function (c) { return [c.nom || 'Autre case', c.t]; })).concat([ ['Page', String(e.page)], ['En tête des prescriptions', v === null ? '' : v ? 'même nom retrouvé' : 'nom non retrouvé, à comparer']]))), h('div', { class: 'rx-face' }, controle(e)));
     }
     function soin(p) {
       var c = NIVEAUX[p.niveau], d = D.derniere(p), doute = p.faits.some(function (f) { return f.doute; });

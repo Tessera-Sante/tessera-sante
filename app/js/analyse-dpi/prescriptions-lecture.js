@@ -393,6 +393,9 @@
     function une(y, k, texte, faits, part) {
       var pos = lirePosologie(texte), detail = null, soin = /^\d+ (suivi|soin|examen)s?(?!\p{L})/iu.test(texte), traitement = !!pos.voie || (!soin && /voie|injection|perfusion|inhal|traitement|m[ée]dicament/i.test(x.categorie)), seul = y.composants.length === 1 && !!x.titre && sansAccent(y.composants[0]).indexOf(sansAccent(propre(x.titre))) === 0, prod = traitement && (!y.composants.length || seul) ? lireProduit(x.titre) : null;
       if (!traitement) { detail = lireSoin(x.titre, texte); if (detail.texte !== propre(texte)) pos = lirePosologie(detail.texte); pos.consigne = etapes(pos.consigne, detail.nom); }
+      // « 1 soin, par jour » : l'IDE choisit l'heure, la phrase est comprise ; « à H0 » seul : une seule fois, à la prescription (0.192.0)
+      if (!traitement && pos.rythme === 'jour') pos.raisons = pos.raisons.filter(function (z) { return z !== 'sans-horaire'; });
+      if (!traitement && pos.rythme === 'relatif' && pos.relatifs.length === 1 && !pos.relatifs[0] && !pos.jours && /^(1 jour)?$/.test(pos.duree)) { pos.raisons = pos.raisons.filter(function (z) { return z !== 'relatif'; }); pos.uneFois = true; }
       // Soin ou surveillance d'une durée donnée (« 1 soin sur 30 min ») : la durée reste dite, ce n'est pas une perfusion ; « en continu » reste à relire
       if (!traitement && pos.sur && pos.sur.indexOf(',') < 0) pos.raisons = pos.raisons.filter(function (z) { return z !== 'perfusion'; });
       var raisons = pos.raisons.slice(); function dire(z) { if (raisons.indexOf(z) < 0) raisons.push(z); }

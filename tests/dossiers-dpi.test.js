@@ -12,16 +12,19 @@ const lire = async (contenu) => N.lireAllergies(await P.lire(await E.allergiesPd
 
 test('allergies et antécédents : famille, statut, certitude, commentaire et titre sur deux lignes', async () => {
   const d = await lire(E.contenuAllergies(0)), a = d.allergies.elements, b = d.antecedents.elements;
-  assert.deepEqual(a.map((x) => [x.titre, x.statut, x.certitude, x.commentaire, x.raisons.join()]), [['ARACHIDE (FICTIF)', 'Actif', 'Non Confirmé', 'Urticaire du visage en 2019 (fictif).', 'famille'], ['PENICILLINE (FICTIVE)', 'Actif', 'Confirmé', '', 'famille']]);
+  assert.deepEqual(a.map((x) => [x.titre, x.statut, x.certitude, x.commentaire, x.raisons.join()]), [['ARACHIDE (FICTIF)', '', '', 'Urticaire du visage en 2019 (fictif).', 'inactif'], ['PENICILLINE (FICTIVE)', '', '', '', 'inactif']]);
+  assert.deepEqual(a.map((x) => [x.famille, x.cases, x.precision || '']), [['Alimentaires', [{ nom: 'Sévérité', t: 'Modérée' }], ''], ['Medicamenteuses', [], 'Substances : exemple un, exemple deux (fictif)']], 'chaque case sous sa colonne');
   assert.deepEqual(b.map((x) => [x.famille, x.titre, x.statut, x.page, x.raisons.length]), [['MEDICAL', 'Hypothyroïdie substituée depuis 2015, suivie par le médecin traitant (fictif)', 'Actif', 1, 0], ['MEDICAL', 'Asthme (fictif)', 'Inactif', 1, 0], ['CHIRURGICAL', 'Appendicectomie 1998 (fictif)', 'Actif', 2, 0]]);
   assert.deepEqual(d.horsTexte, []);
 });
 
 test('une absence n’est jamais dite « aucune allergie » sans les mots du DPI', async () => {
   const x = (d) => ({ docs: { allergies: { doc: d } } });
-  const non = await lire(E.contenuAllergies(1)), aucune = await lire(E.contenuAllergies(2)), vide = await lire(E.contenuAllergies(3));
+  const non = await lire([['Allergies'], { dit: 'Allergies non renseignées.' }, ['Antécédents'], { dit: 'Antécédents non renseignés.' }]), nul = await lire(E.contenuAllergies(1)), aucune = await lire(E.contenuAllergies(2)), vide = await lire(E.contenuAllergies(3));
   assert.deepEqual([non.allergies.sens, non.antecedents.sens, aucune.allergies.sens, vide.allergies.sens], ['nonRenseigne', 'nonRenseigne', 'aucun', '']);
-  assert.match(D.etat(x(vide), 'allergies'), /cela ne veut pas dire/); assert.match(D.etat({ docs: {} }, 'allergies'), /cela ne veut pas dire/); assert.match(D.etat(x(aucune), 'allergies'), /Le DPI écrit : « Aucune allergie déclarée/);
+  assert.match(D.etat(x(vide), 'allergies'), /cela ne veut pas dire/); assert.match(D.etat({ docs: {} }, 'allergies'), /cela ne veut pas dire/); assert.match(D.etat(x(aucune), 'allergies'), /Le DPI écrit : « Constat : aucune allergie déclarée, le/);
+  assert.match(D.etat(x(nul), 'allergies'), /cela ne veut pas dire/); assert.match(D.etat(Object.assign(x(nul), { rappel: [{ intitule: 'Antécédents non renseignés', texte: '' }, { intitule: 'Allergies non renseignées', texte: '' }] }), 'allergies'), /En tête des prescriptions, le DPI écrit : « Allergies non renseignées »/);
+  const les2 = await lire([['Allergies'], { dit: 'Constat : aucune allergie déclarée, le 22/12/2026' }, { dit: 'Allergies non renseignées.' }]); assert.equal(les2.allergies.sens, 'deux'); assert.match(D.etat(x(les2), 'allergies'), /aucune allergie déclarée.*Allergies non renseignées.*ne disent pas la même chose/);
   const deux = await lire([['Allergies'], { dit: 'Allergies non renseignées' }, { titre: ['LATEX (FICTIF)'], droite: ['Actif', 'Confirmé'] }]); assert.equal(deux.allergies.sens, 'contradiction'); assert.match(D.etat(x(deux), 'allergies'), /mais des éléments sont lus/);
 });
 
@@ -41,6 +44,19 @@ test('soins : en continu, prise unique, réalisations rattachées à leur date',
   assert.match(x[0].faits[0].par, /RAGONDEAU/, 'nom de la colonne « Validé par », absent du bilan (essai suivant)');
   const ambigu = R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], [['voie', 'Soins'], { nom: ['SOIN FICTIF'], corps: ['1 soin, matin, à partir du 12/12/2026 matin'], cases: [[0, 69, '23/12/2026 08:00'], [1, 120, 'entre deux'], [2, 69, '24/12/2026 08:00']] }]), { pages: 200 }));
   assert.ok(ambigu.prescriptions[0].faits.every((f) => f.doute));
+});
+
+test('statut et certitude vont au titre dont ils entourent le milieu, jamais à l’élément voisin (0.192.0)', async () => {
+  const el = (n, s, c) => ({ titre: [].concat(n), droite: [s, c] });
+  const d = await lire([['Antécédents'], { famille: 'MEDICAL' }, el('Un (fictif)', 'Actif', 'Confirmé'), el('Deux (fictif)', 'Inactif', 'Non Confirmé'), el(['Trois, sur quatre lignes', 'deuxième', 'troisième', 'quatrième (fictif)'], 'Actif', 'Non Confirmé'), el('Quatre (fictif)', 'Inactif', 'Confirmé')]);
+  assert.deepEqual(d.antecedents.elements.map((x) => [x.titre.split(' ')[0].replace(',', ''), x.statut, x.certitude, x.raisons.length]), [['Un', 'Actif', 'Confirmé', 0], ['Deux', 'Inactif', 'Non Confirmé', 0], ['Trois', 'Actif', 'Non Confirmé', 0], ['Quatre', 'Inactif', 'Confirmé', 0]]);
+  assert.deepEqual(d.horsTexte, []);
+});
+
+test('soins « par jour » ou « à H0 » : compris, l’IDE choisit l’heure (0.192.0)', async () => {
+  const lu = async (corps, voie) => R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], [['voie', voie || 'Soins'], { nom: ['FICTIF 5 MG CPR'], corps: [corps] }]), { pages: 200 })).prescriptions[0];
+  assert.deepEqual((await lu('1 soin, par jour, à partir du 20/12/2026 9h')).raisons, []); assert.deepEqual((await lu('1 soin, à H0, 1 jour,')).raisons, []);
+  assert.ok((await lu('1 suivi, à H0, 3 jours,')).raisons.includes('relatif')); assert.ok((await lu('Voie orale : 1 cpr, par jour, à partir du 20/12/2026', 'Voie orale')).raisons.includes('sans-horaire'), 'traitement : toujours à relire');
 });
 
 test('soins : liste des champs du DPI coupée, consigne en étapes (0.192.0)', async () => {
