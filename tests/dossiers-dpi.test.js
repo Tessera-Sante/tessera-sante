@@ -68,6 +68,14 @@ test('statut et certitude vont au titre dont ils entourent le milieu, jamais à 
   assert.deepEqual(d.horsTexte, []);
 });
 
+test('antécédents : cadres du DPI, code et libellé sur une ou deux lignes (0.192.0)', async () => {
+  // Hauteurs relevées sur la mise en page du DPI ; contenu inventé
+  const un = (t, s, c) => ({ ligne: [[8, t, 1], [173, s, 0, -2.6], [173, c, 0, 2.4]], haut: 10.9 }), deux = (t, u, s, c) => ({ ligne: [[8, t, 1], [8, u, 1, 4.8], [173, s, 0, -0.5], [173, c, 0, 4.2]], haut: 13.4 });
+  const d = await lire([['Antécédents'], { famille: 'MEDICAL' }, un('Z991 - Exemple fictif', 'Actif', 'Non Confirmé'), deux('Z992 - Autre exemple, (sans mention de complication', 'fictive)', 'Inactif', 'Confirmé'), deux('Z993 - Troisième exemple, libellé', 'long (fictif)', 'Actif', 'Non Confirmé'), un('Z994 - Dernier (fictif)', 'Inactif', 'Confirmé')]);
+  assert.deepEqual(d.antecedents.elements.map((x) => [x.titre, x.statut, x.certitude, x.raisons.length]), [['Z991 - Exemple fictif', 'Actif', 'Non Confirmé', 0], ['Z992 - Autre exemple, (sans mention de complication fictive)', 'Inactif', 'Confirmé', 0], ['Z993 - Troisième exemple, libellé long (fictif)', 'Actif', 'Non Confirmé', 0], ['Z994 - Dernier (fictif)', 'Inactif', 'Confirmé', 0]]);
+  assert.deepEqual(d.horsTexte, []);
+});
+
 test('soins « par jour » ou « à H0 » : compris, l’IDE choisit l’heure (0.192.0)', async () => {
   const lu = async (corps, voie) => R.lireDocument(await P.lire(await E.prescriptionsPdf(E.PAR_PATIENT[0], [['voie', voie || 'Soins'], { nom: ['FICTIF 5 MG CPR'], corps: [corps] }]), { pages: 200 })).prescriptions[0];
   assert.deepEqual((await lu('1 soin, par jour, à partir du 20/12/2026 9h')).raisons, []); assert.deepEqual((await lu('1 soin, à H0, 1 jour,')).raisons, []);
