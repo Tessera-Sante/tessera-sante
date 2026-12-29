@@ -76,3 +76,42 @@ test('Comparaison des traitements entre deux sauvegardes', async () => {
 test('Droit de reprendre : IDE ou médecin, fonction activée', () => {
   assert.equal(P.peutReprendre(['IDE'], {}), true); assert.equal(P.peutReprendre(['AS'], {}), false); assert.equal(P.peutReprendre(['MEDECIN'], {}), true);
 });
+
+// ---- Soins, surveillances et examens (0.188.0)
+const soin = (titre, texte, x) => { const pos = R.lirePosologie(texte); return Object.assign({ titre, texte, categorie: 'Soins', posologie: pos, produit: null, composants: [], mentions: [], evenements: ev, arretPrevu: null, signee: true, etat: 'encours', page: 1, raisons: pos.raisons, traitement: false }, x); };
+
+test('Soin : fréquence sans heure, heures proposées et modifiables, sans attendre le médecin ; quantité jamais comparée', () => {
+  const r = soin('TRANSIT', '1 suivi, 2 fois par jour, à partir du 24/12/2026'), x = RD.proposer(r, T), c = x.champs;
+  assert.deepEqual([c.categorie, c.rythme.heures, c.voie, c.quantite], ['soin', ['08:00', '18:00'], undefined, undefined]); assert.match(x.points[0], /ne donne pas d’heure/); assert.equal(P.manque(c, {}), '');
+  const deplace = future(r, x, { rythme: { type: 'heures', heures: ['09:00', '20:00'] } }); assert.deepEqual(P.ecartsDpi(deplace), []); assert.equal(P.attenteSignature(deplace, {}), '');
+  assert.deepEqual(P.ecartsDpi(future(r, x, { rythme: { type: 'heures', heures: ['08:00', '12:00', '18:00'] } })).map((e) => [e.quoi, e.dpi]), [['Passage à 18:00', 'aucun']]);
+  assert.match(RD.proposer(soin('X', '2 soin, matin, à partir du 24/12/2026'), T).champs.consigne, /quantité dans le DPI : 2/i);
+});
+
+test('Soin prévu une seule fois : à part s’il est antérieur, à son heure s’il est à venir ; H0, H4 non traduits', () => {
+  const a = RD.proposer(soin('ENTRETIEN', '1 soin, à H0, à partir du 26/12/2026 10h'), T), b = RD.proposer(soin('ENTRETIEN', '1 soin, à H0, à partir du 30/12/2026 10h'), T);
+  assert.deepEqual([a.ponctuel, a.champs.rythme, b.ponctuel, b.champs.debut], [true, { type: 'une' }, false, '2026-12-30T10:00']);
+  const c = RD.proposer(soin('X', '1 soin, à H0, H4, à partir du 30/12/2026 10h'), T); assert.equal(c.lu, null); assert.match(P.manque(c.champs, {}), /heure/);
+});
+
+test('Examen : recopié, jamais interprété ; médicament « H0 » inchangé', () => {
+  const x = RD.proposer(soin('LITHIEMIE', 'Prélèvement à jeun', { categorie: 'Examens de biologie', posologie: R.lirePosologie(''), raisons: ['examen'] }), T);
+  assert.deepEqual([x.champs.categorie, x.champs.precision, x.champs.rythme.type, x.lu, x.ponctuel], ['examen', 'Prélèvement à jeun', 'une', null, true]); assert.equal(P.manque(x.champs, {}), '');
+  assert.equal(RD.proposer(rx('LOXAPINE 25 MG CPR', 'Voie orale : 1 cpr, à H0, à partir du 30/12/2026 10h'), T).lu, null);
+});
+
+test('Place dans les listes : nom entier seulement ; mesures de la pancarte reconnues', () => {
+  const l = { soins: [{ code: 'S1', libelle: 'Aide à la toilette', qui: 'as' }], surveillances: [{ code: 'V1', libelle: 'Température', mesures: ['temp'] }], examens: [] };
+  assert.equal(RD.placer(soin('AIDE A LA TOILETTE [Précision]', ''), l).element, 'S1'); assert.equal(RD.placer(soin('AIDE A LA TOILETTE AU LIT', ''), l).element, '');
+  const p = RD.placer(soin('PRESSION ARTERIELLE [Systolique / Diastolique]', ''), l); assert.deepEqual([p.liste, p.element, p.libelle, p.mesures], ['surveillances', '', 'Pression artérielle', ['pas', 'pad']]);
+  assert.deepEqual(RD.mesures('PRESSION ARTERIELLE DEBOUT'), []);
+});
+
+test('Rôle propre : une mesure du DPI suit les droits de la surveillance qui la contient, et garde le texte du DPI', () => {
+  const st = P.reduire([{ id: 'l', at: '2026-12-29T08:00:00Z', by: 'a', type: 'PRESCRIPTIONS_LISTE', data: { liste: 'surveillances', service: '*', mode: 'ajouter', elements: [{ code: 'V', libelle: 'Paramètres vitaux', qui: 'as', mesures: ['pas', 'pad', 'fc'] }, { code: 'W', libelle: 'Conscience', qui: 'med', mesures: ['gcs'] }] } }]);
+  const r = soin('PRESSION ARTERIELLE', '1 suivi, matin, à partir du 24/12/2026 matin'), x = RD.proposer(r, T), src = RD.source(r, x.lu, { date: '2026-12-29T06:00', copie: 'c', iep: '1', fichier: 'f.pdf' });
+  const d = (v) => Object.assign({}, x.champs, { id: 'R1', patientId: 'P', sejour: 'S', service: 'U1', origine: 'propre', liste: 'surveillances', element: '', libelle: 'Pression artérielle', mesures: ['pas', 'pad'], source: src }, v), ctx = { config: {}, compte: { id: 'i', roles: ['IDE'], services: ['U1'] }, etat: st, maintenant: T };
+  P.controler('PRESCRIPTION', d(), ctx);
+  assert.throws(() => P.controler('PRESCRIPTION', d({ mesures: ['gcs'] }), ctx), /réservée au médecin/); assert.throws(() => P.controler('PRESCRIPTION', d({ mesures: [] }), ctx), /réservée au médecin/); assert.throws(() => P.controler('PRESCRIPTION', d({ source: undefined }), ctx), /réservée au médecin/);
+  const p = P.reduire([{ id: 'e', at: '2026-12-29T09:00:00Z', by: 'i', type: 'PRESCRIPTION', data: d() }]).prescriptions.R1; assert.equal(p.source.fichier, 'f.pdf'); assert.equal(P.aSigner(p), false);
+});

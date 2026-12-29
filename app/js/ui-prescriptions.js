@@ -393,7 +393,7 @@
     var bouton = function (t, fn, aria) { return h('button', { class: 'btn petit', type: 'button', 'aria-label': aria + ' ' + p.libelle, onclick: fn }, t); };
     return h('li', { class: 'rx-ligne rx-' + stt, 'data-rx': p.id },
       h('div', { class: 'rx-tete' }, h('b', { class: 'rx-nom', text: p.libelle }), p.dosage ? h('span', { text: p.dosage }) : null, p.voie ? U.listesSoins.etiquetteVoie(p.voie) : null,
-        h('span', { class: 'badge ' + BADGES[stt], text: P.STATUTS[stt] }), P.aSigner(p) ? h('span', { class: 'badge warn', text: 'Non signée' }) : null, p.stupefiant ? h('span', { class: 'badge bad', text: 'Stupéfiant' }) : null, !p.element ? h('span', { class: 'badge', text: 'Hors liste' }) : null),
+        h('span', { class: 'badge ' + BADGES[stt], text: P.STATUTS[stt] }), P.aSigner(p) ? h('span', { class: 'badge warn', text: 'Non signée' }) : null, p.stupefiant ? h('span', { class: 'badge bad', text: 'Stupéfiant' }) : null, !p.element && p.origine !== 'propre' ? h('span', { class: 'badge', text: 'Hors liste' }) : null),
       h('div', { text: resume(p) }), p.consigne ? h('div', {}, h('b', { text: 'Consigne : ' }), p.consigne) : null,
       p.suspension && stt === 'suspendue' ? h('div', { class: 'rx-attention', text: 'Suspendue le ' + quand(p.suspension.le) + (p.suspension.motif ? ' : ' + p.suspension.motif : '') }) : null,
       p.arret ? h('div', { text: 'Arrêtée le ' + quand(p.arret.le) + ' par ' + auteur(p.arret.par, p.arret.nom) + (p.arret.motif ? ' : ' + p.arret.motif : '') }) : null,

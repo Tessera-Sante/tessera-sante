@@ -159,8 +159,10 @@
   function cleDosages(l) { return (l || []).map(function (d) { return sansAccent(d.s) + '|' + nombre(d.v) + '|' + d.u + '|' + d.pu + '|' + (d.pu ? nombre(d.pv) : ''); }).join('+'); }
   /** Écarts entre une prescription et ce que dit le DPI : [{ quoi, dpi, tessera }]. L'indication et la consigne n'en sont pas. */
   function ecarts(t, lu) {
-    var r = [], dit = function (q, u) { return String(q || '?').replace('.', ',') + ' ' + accorder(q, u || ''); };
+    var soin = !!t.categorie && t.categorie !== 'traitement', prise = soin ? 'Passage ' : 'Prise ', aucune = soin ? 'aucun' : 'aucune', r = [], dit = function (q, u) { return soin ? 'prévu' : String(q || '?').replace('.', ',') + ' ' + accorder(q, u || ''); };
     function noter(quoi, a, b) { r.push({ quoi: quoi, dpi: a || 'rien', tessera: b || 'rien' }); }
+    // Soin, surveillance ou examen : ni quantité ni unité à comparer
+    function pareil(a, qa, b, qb) { return soin || memeQuantite(a, qa, b, qb); }
     if (!lu) return r;
     if (cleDosages(lu.dosages) !== cleDosages(t.dosages)) noter('Dosage', lu.dosages.map(libDosage).join(' + '), (t.dosages || []).map(libDosage).join(' + '));
     if (lu.forme && lu.forme !== t.forme) noter('Forme', lu.forme, t.forme);
@@ -175,7 +177,7 @@
     }
     if (!lu.prises.length || (type !== 'heures' && type !== 'jours')) {
       var h = t.quantites ? ry.heures : [''];
-      h.forEach(function (x) { if (!memeQuantite(lu, lu.quantite, t, quantiteA(t, x))) noter('Quantité' + (x ? ' de ' + x : ''), dit(lu.quantite, lu.unite), dit(quantiteA(t, x), t.unite)); });
+      h.forEach(function (x) { if (!pareil(lu, lu.quantite, t, quantiteA(t, x))) noter('Quantité' + (x ? ' de ' + x : ''), dit(lu.quantite, lu.unite), dit(quantiteA(t, x), t.unite)); });
       return r;
     }
     var libres = (ry.heures || []).slice();
@@ -184,11 +186,11 @@
       var i = -1;
       libres.some(function (x, k) { var ok = p.h ? x === p.h : p.mot ? x >= TRANCHES[p.mot][0] && x < TRANCHES[p.mot][1] : true; if (ok) i = k; return ok; });
       var nom = p.h ? 'à ' + p.h : p.mot || 'sans heure';
-      if (i < 0) { noter('Prise ' + nom, dit(p.q, lu.unite), 'aucune'); return; }
+      if (i < 0) { noter(prise + nom, dit(p.q, lu.unite), aucune); return; }
       var x = libres.splice(i, 1)[0];
-      if (!memeQuantite(lu, p.q, t, quantiteA(t, x))) noter('Quantité de ' + x, dit(p.q, lu.unite), dit(quantiteA(t, x), t.unite));
+      if (!pareil(lu, p.q, t, quantiteA(t, x))) noter('Quantité de ' + x, dit(p.q, lu.unite), dit(quantiteA(t, x), t.unite));
     });
-    libres.forEach(function (x) { noter('Prise à ' + x, 'aucune', dit(quantiteA(t, x), t.unite)); });
+    libres.forEach(function (x) { noter(prise + 'à ' + x, aucune, dit(quantiteA(t, x), t.unite)); });
     return r;
   }
 
