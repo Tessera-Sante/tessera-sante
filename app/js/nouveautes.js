@@ -12,6 +12,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var LISTE = [
+    { version: '0.195.0', date: '2026-12-30', lignes: [
+      { module: 'prescriptions', onglet: 'listes', roles: ['ADMIN', 'CADRE'], texte: '« Importer un kit… » : toutes les listes (traitements, soins, surveillances, protocoles…) s’importent en une seule fois, depuis un fichier Excel qui a une feuille par liste.' }
+    ] },
     { version: '0.194.0', date: '2026-12-29', lignes: [
       { roles: ['ADMIN'], module: 'admin', onglet: 'admin', sous: 'sauvegardes', fonction: 'copie-sauvegarde-dpi', texte: 'L’alerte « aucune nouvelle sauvegarde du DPI » est réglée à 12 heures par défaut, au lieu de 36. Un délai déjà enregistré ne change pas : vérifiez-le dans Gardien des postes.' }
     ] },
