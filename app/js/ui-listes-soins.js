@@ -110,6 +110,48 @@
       } }], { large: true });
   }
 
+  /** Kit (0.195.0) : un ou plusieurs classeurs, une feuille par liste ; tout est vérifié, puis enregistré liste par liste. */
+  function modaleKit(portee, apres) {
+    var kit = null, zone = h('div', { class: 'pile', 'aria-live': 'polite' });
+    var fichier = h('input', { type: 'file', accept: '.xlsx', multiple: true, 'aria-label': 'Fichiers du kit', onchange: ouvrir });
+    async function ouvrir() {
+      U.vider(zone); kit = null;
+      var fs = Array.prototype.slice.call(fichier.files || []), feuilles = [];
+      if (!fs.length) return;
+      try {
+        for (var i = 0; i < fs.length; i++) { var cl = (await SIC.xlsx.lire(await fs[i].arrayBuffer())).feuilles; Object.keys(cl).forEach(function (n) { feuilles.push({ fichier: fs[i].name, nom: n, lignes: cl[n] }); }); }
+      } catch (e) { zone.appendChild(h('p', { class: 'alerte', role: 'alert', text: 'Fichier illisible : ' + (e.message || e) })); return; }
+      kit = L.lireKit(feuilles, etat().listes, portee);
+      kit.erreurs.forEach(function (t) { zone.appendChild(h('p', { class: 'alerte', role: 'alert', text: t })); });
+      if (!kit.parties.length && !kit.erreurs.length) zone.appendChild(h('p', { class: 'alerte', role: 'alert', text: 'Aucune liste reconnue. Chaque feuille doit porter le nom de sa liste : ' + L.LISTES.map(function (x) { return x.libelle; }).join(', ') + '.' }));
+      if (kit.parties.length) zone.appendChild(h('div', { class: 'table-wrap' }, h('table', { class: 'rx-kit' }, h('thead', {}, h('tr', {}, ['Liste', 'Nouveaux', 'Modifiés', 'Inchangés', 'Écartés'].map(function (t) { return h('th', { scope: 'col', text: t }); }))),
+        h('tbody', {}, kit.parties.map(function (p) { return h('tr', { 'data-kit': p.liste }, h('th', { scope: 'row', text: L.liste(p.liste).libelle }), [p.res.nouveaux, p.res.modifies, p.res.inchanges, p.res.rejets.length].map(function (n) { return h('td', { text: String(n) }); })); })))));
+      kit.parties.forEach(function (p) {
+        if (p.res.rejets.length) zone.appendChild(h('details', { open: true }, h('summary', { text: L.liste(p.liste).libelle + ' : ' + p.res.rejets.length + ' ligne(s) écartée(s)' }), h('ul', {}, p.res.rejets.slice(0, 50).map(function (r) { return h('li', { text: 'Ligne ' + r.ligne + ' : ' + r.raison }); }), p.res.rejets.length > 50 ? h('li', { text: '… et ' + (p.res.rejets.length - 50) + ' autres' }) : null)));
+        if (p.inconnus.length) zone.appendChild(h('p', { class: 'alerte', text: 'Protocoles : codes absents des listes, ces lignes ne pourront pas être prescrites : ' + p.inconnus.slice(0, 20).join(', ') + (p.inconnus.length > 20 ? '…' : '') + '.' }));
+      });
+      if (kit.parties.some(function (p) { return p.res.modifies; })) zone.appendChild(h('p', { class: 'info', text: 'Les éléments modifiés prendront le contenu du fichier : une correction faite depuis dans Tessera serait remplacée.' }));
+      if (kit.ignorees.length) zone.appendChild(h('p', { class: 'muted', text: 'Feuilles laissées de côté : ' + kit.ignorees.join(', ') + '.' }));
+    }
+    return U.modale('Importer un kit (' + libPortee(portee) + ')', h('div', { class: 'pile' },
+      h('p', { class: 'muted', text: 'Un ou plusieurs fichiers Excel (.xlsx), une feuille par liste, au nom de la liste. Rien n’est retiré : les nouveaux éléments sont ajoutés, ceux qui ont le même code sont mis à jour. Les fichiers sont lus dans le navigateur, jamais copiés sur le partage.' }), fichier, zone),
+      [{ texte: 'Annuler' }, { texte: 'Tout importer', classe: 'primaire', action: async function () {
+        if (!kit) throw new Error('Choisissez d’abord le fichier du kit.');
+        if (kit.erreurs.length) throw new Error('Corrigez d’abord le fichier : rien n’a été importé.');
+        var aFaire = kit.parties.filter(function (p) { return p.res.nouveaux || p.res.modifies; }), faits = [];
+        if (!aFaire.length) throw new Error('Rien à importer : les listes contiennent déjà ces éléments.');
+        for (var i = 0; i < aFaire.length; i++) {
+          var p = aFaire[i], nom = L.liste(p.liste).libelle;
+          try { await s().enregistrer('PRESCRIPTIONS_LISTE', { liste: p.liste, service: portee, mode: 'ajouter', elements: p.res.elements, fichier: p.fichier.slice(0, 160) }); } catch (e) {
+            if (apres) apres();
+            throw new Error('« ' + nom + ' » : ' + e.message + (faits.length ? ' Déjà importé : ' + faits.join(', ') + '.' : ' Rien n’a été importé.') + ' Vous pouvez relancer le même kit.');
+          }
+          faits.push(nom);
+        }
+        U.toast('Kit importé : ' + faits.join(', ') + '.'); if (apres) apres();
+      } }], { large: true });
+  }
+
   // ------------------------------------------------------------ Tableau
   function cellule(c, e) {
     if (c.type === 'voies') return h('td', {}, (e.voies || []).map(etiquetteVoie));
@@ -153,6 +195,7 @@
         h('label', { class: 'en-ligne' }, 'Rechercher', h('input', { type: 'search', value: choix.recherche, oninput: function (e) { choix.recherche = e.target.value; lignes(); } })),
         ecrit ? h('button', { class: 'btn primaire', type: 'button', onclick: function () { modaleElement(choix.portee, null, dessiner); } }, 'Ajouter ' + l.un) : null,
         ecrit ? h('button', { class: 'btn', type: 'button', onclick: function () { modaleImport(choix.portee, dessiner); } }, 'Importer…') : null,
+        ecrit ? h('button', { class: 'btn', type: 'button', onclick: function () { modaleKit(choix.portee, dessiner); } }, 'Importer un kit…') : null,
         !s().apercu ? h('button', { class: 'btn', type: 'button', onclick: function () { exporter(choix.portee, 'xlsx'); } }, 'Exporter (Excel)') : null,
         !s().apercu ? h('button', { class: 'btn', type: 'button', onclick: function () { exporter(choix.portee, 'csv'); } }, 'Exporter (CSV)') : null,
         ecrit && choix.portee === '*' && L.DEPART[l.code] && !tous.length ? h('button', { class: 'btn', type: 'button', onclick: async function () {

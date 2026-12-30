@@ -330,7 +330,48 @@
     return res;
   }
 
+  // ------------------------------------------------------------ Kit : plusieurs listes en une fois (0.195.0)
+  /** Liste désignée par le nom d'une feuille (« Soins », « 2 - Soins », « Traitements »), ou null. */
+  function listeDeFeuille(nom) {
+    var p = plat(nom).replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (p === 'medicaments') return 'traitements';
+    var l = LISTES.filter(function (x) { return p === x.code || p === plat(x.libelle).replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim(); })[0];
+    return l ? l.code : null;
+  }
+  /**
+   * Kit : `feuilles` [{ fichier, nom, lignes }] ; une feuille par liste, reconnue à son nom. Rend { parties (ordre d'enregistrement :
+   * les protocoles en dernier, ils citent les autres), ignorees, erreurs }. Une partie : { liste, fichier, nom, res (lireTableau),
+   * inconnus (codes cités par un protocole et absents des listes) }.
+   */
+  function lireKit(feuilles, listes, portee) {
+    var r = { parties: [], ignorees: [], erreurs: [] }, vues = {};
+    (feuilles || []).forEach(function (f) {
+      var code = listeDeFeuille(f.nom);
+      if (!code) { r.ignorees.push(f.nom); return; }
+      var l = liste(code), lignes = f.lignes || [];
+      if (vues[code]) { r.erreurs.push('Deux feuilles pour la liste « ' + l.libelle + ' » : gardez-en une seule.'); return; }
+      vues[code] = 1;
+      if (!lignes.length) { r.ignorees.push(f.nom + ' (vide)'); return; }
+      var t = ligneTitres(lignes, code), col = reconnaitre(code, lignes[t]), manque = l.colonnes.filter(function (c) { return c.requis && col[c.cle] === undefined; });
+      if (manque.length) { r.erreurs.push('Feuille « ' + f.nom + ' » : colonne ' + manque.map(function (c) { return '« ' + c.libelle + ' »'; }).join(' et ') + ' introuvable.'); return; }
+      var actuels = elements(listes, code, portee).filter(function (e) { return e.portee === portee; });
+      r.parties.push({ liste: code, fichier: f.fichier || '', nom: f.nom, res: lireTableau(code, lignes, t, col, actuels, codesPris(listes, code)), inconnus: [] });
+    });
+    var lus = {};
+    r.parties.forEach(function (p) { lus[p.liste] = {}; p.res.elements.forEach(function (e) { lus[p.liste][e.code] = 1; }); });
+    if (lus.traitements && lus.dm && Object.keys(lus.traitements).some(function (c) { return lus.dm[c]; })) r.erreurs.push('Un même code est utilisé dans les traitements et dans les dispositifs médicaux.');
+    r.parties.forEach(function (p) {
+      if (p.liste !== 'protocoles') return;
+      var connus = {}, vu = {};
+      LIGNES_LISTES.forEach(function (x) { connus[x.code] = Object.assign({}, lus[x.code]); elements(listes, x.code, portee).forEach(function (e) { connus[x.code][e.code] = 1; }); });
+      p.res.elements.forEach(function (e) { (e.lignes || []).forEach(function (x) { if (!connus[x.liste][x.element] && !vu[x.element]) { vu[x.element] = 1; p.inconnus.push(x.element); } }); });
+    });
+    var ordre = LISTES.map(function (x) { return x.code; });
+    r.parties.sort(function (a, b) { return ordre.indexOf(a.liste) - ordre.indexOf(b.liste); });
+    return r;
+  }
+
   return { LISTES: LISTES, VOIES: VOIES, UNITES: UNITES, DEPART: DEPART, MAX_IMPORT: MAX_IMPORT, liste: liste, voie: voie, plat: plat, cleCode: cleCode, lireVoies: lireVoies, LIGNES_LISTES: LIGNES_LISTES, lireHeures: lireHeures, lireLignes: lireLignes, rythmeEcrit: rythmeEcrit, lireElement: lireElement, etatInitial: etatInitial,
     appliquer: appliquer, elements: elements, trouver: trouver, codesPris: codesPris, chercher: chercher, controler: controler, versLignes: versLignes, valeurTableur: valeurTableur, reconnaitre: reconnaitre, autreListe: autreListe,
-    ligneTitres: ligneTitres, lireTableau: lireTableau };
+    ligneTitres: ligneTitres, lireTableau: lireTableau, listeDeFeuille: listeDeFeuille, lireKit: lireKit };
 });

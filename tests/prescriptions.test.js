@@ -187,3 +187,19 @@ test('Soin prévu une seule fois, sous condition : proposé à son heure, jamais
   const PS = require('../app/js/plan-soins.js'), x = PS.plan(st.plan, [p], '2026-12-22T00:00', '2026-12-23T00:00', new Date('2026-12-22T20:00').getTime(), PS.options({}, 'U1'));
   assert.equal(x.length, 1); assert.equal(x[0].statut, 'condition');
 });
+
+test('Kit (0.195.0) : une feuille par liste, protocoles en dernier, codes absents signalés, second passage sans effet', () => {
+  const f = [
+    { fichier: 'kit.xlsx', nom: 'Lisez-moi', lignes: [['Kit (fictif)']] },
+    { fichier: 'kit.xlsx', nom: 'Protocoles', lignes: [['Code', 'Protocole', 'Contenu', 'En clair'], ['K-P1', 'Accueil (fictif)', 'soin K-S1 | une fois\nsoin K-ABSENT | une fois', 'à relire']] },
+    { fichier: 'kit.xlsx', nom: '2 - Soins', lignes: [['Code', 'Soin', 'Qui peut le prescrire'], ['K-S1', 'Bracelet (fictif)', 'Médecin ou IDE'], ['', 'Sans code', '']] },
+    { fichier: 'kit.xlsx', nom: 'Médicaments', lignes: [['Code', 'DCI'], ['K-T1', 'Fictivine (fictif)']] }
+  ];
+  const k = L.lireKit(f, {}, '*');
+  assert.deepEqual(k.parties.map((p) => [p.liste, p.res.nouveaux, p.res.rejets.length]), [['traitements', 1, 0], ['soins', 1, 1], ['protocoles', 1, 0]]);
+  assert.deepEqual([k.ignorees, k.erreurs, k.parties[2].inconnus], [['Lisez-moi'], [], ['K-ABSENT']]);
+  const listes = {}; k.parties.forEach((p) => L.appliquer(listes, { liste: p.liste, service: '*', mode: 'ajouter', elements: p.res.elements }, 'x', 'a'));
+  assert.ok(L.lireKit(f, listes, '*').parties.every((p) => p.res.nouveaux === 0 && p.res.modifies === 0));
+  assert.match(L.lireKit([f[2], f[2]], {}, '*').erreurs[0], /Deux feuilles/); assert.match(L.lireKit([{ nom: 'Soins', lignes: [['Code', 'Durée']] }], {}, '*').erreurs[0], /« Soin »/);
+  assert.match(L.lireKit([f[3], { nom: 'Dispositifs médicaux', lignes: [['Code', 'Dispositif médical'], ['K-T1', 'Compresse (fictif)']] }], {}, '*').erreurs[0], /même code/);
+});

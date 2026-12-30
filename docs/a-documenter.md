@@ -4,6 +4,13 @@ Mise à jour des documents reportable (décision du porteur du 11 novembre 2026)
 
 *Vidé le 27 décembre 2026 (version 0.176.1) : le contenu des versions 0.166.0 à 0.176.1 est repris dans les documents de référence et gardé en détail dans `docs/historique-decisions.md`.*
 
+## 0.195.0 — listes des prescriptions : importer un kit (30 décembre 2026)
+
+- **Demande du porteur** (30 décembre 2026) : « un kit d'import, avec les fichiers et un script qui les importe ». Un script extérieur ne peut pas écrire dans Tessera (données chiffrées, saisies signées par l'agent connecté) : le bouton « Importer un kit… » des listes joue ce rôle.
+- **Kit** : un ou plusieurs classeurs .xlsx, une feuille par liste, reconnue à son nom (`listeDeFeuille`, « Médicaments » accepté pour « Traitements ») ; les autres feuilles sont laissées de côté et citées. Bilan par liste avant d'enregistrer, codes cités par un protocole mais absents des listes signalés. Mode « compléter » seulement, jamais de retrait ; protocoles enregistrés en dernier ; relancer le même kit ne change rien.
+- **Fichiers** : `listes-soins.js` (`lireKit`), `ui-listes-soins.js` (`modaleKit`). Aucune saisie ni réglage nouveau.
+- À reporter : avec la 0.193.0.
+
 ## 0.194.0 — sauvegarde du DPI : alerte après 12 heures (29 décembre 2026)
 
 - **Décision du porteur (29 décembre 2026)** : « il faut réduire ce délai à 12 heures » (36 heures jusqu'ici), pour l'alerte « sans nouvelle sauvegarde ».

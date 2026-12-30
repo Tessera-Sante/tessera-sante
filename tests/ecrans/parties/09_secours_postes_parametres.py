@@ -194,6 +194,14 @@ with parcours() as (a, ctx, nav):
     dp.locator('input[type=file]').set_input_files({'name': 'dm.csv', 'mimeType': 'text/csv', 'buffer': 'Code;Dispositif médical\nX1;Bande (fictif)'.encode('utf-8')}); time.sleep(0.8)
     verifier(dp.locator('.alerte').count() >= 1, 'prescriptions : fichier de dispositifs médicaux refusé dans la liste des traitements')
     a.keyboard.press('Escape'); time.sleep(0.5)
+    # Kit (0.195.0) : une feuille par liste, tout importé en une fois
+    kit = a.evaluate("""() => { const f = (nom, l) => { const c = {}; l.forEach((x, i) => x.forEach((v, j) => { c[SIC.tableur.nom(i, j)] = { v: v }; })); return { nom: nom, cellules: c }; }; return Array.from(new Uint8Array(SIC.documentsExport.xlsx({ feuilles: [f('Notes', [['Kit (fictif)']]), f('Protocoles', [['Code', 'Protocole', 'Contenu'], ['KIT-P1', 'Protocole du kit (fictif)', 'soin KIT-S1 | une fois']]), f('Soins', [['Code', 'Soin'], ['KIT-S1', 'Soin du kit (fictif)']])] }, { titre: 'Kit (fictif)' }))); }""")
+    a.get_by_role('button', name='Importer un kit…').click(); time.sleep(0.4)
+    dp.locator('input[type=file]').set_input_files({'name': 'kit.xlsx', 'mimeType': 'application/octet-stream', 'buffer': bytes(kit)}); dp.locator('table.rx-kit').wait_for(timeout=15000)
+    verifier(dp.locator('[data-kit]').count() == 2 and 'Notes' in dp.inner_text(), 'kit : listes reconnues, autre feuille laissée de côté'); capture(a, 'prescriptions-kit')
+    dp.get_by_role('button', name='Tout importer').click(); dp.wait_for(state='detached', timeout=20000); time.sleep(0.6)
+    a.locator('[data-liste=protocoles]').click(); time.sleep(0.4)
+    verifier('Protocole du kit (fictif)' in a.locator('table.rx-liste').inner_text(), 'kit : protocole importé')
     # Paramètres par groupes (0.131.0) : groupes à gauche, cartes, page de détail, recherche, réglages personnels
     groupe('Paramètres')
     def reglages(nom): a.locator('.parametres-groupes button', has_text=nom).first.click(); time.sleep(0.8)
